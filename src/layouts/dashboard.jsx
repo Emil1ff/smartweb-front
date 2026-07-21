@@ -9,6 +9,7 @@ import { canOpenPage } from "@/utils/accessControl";
 import { DashboardNavbar, Footer, Sidenav } from "@/widgets/layout";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
+import { RouteErrorBoundary } from "@/components/common";
 
 export function Dashboard({ area = "studio" }) {
   useDocumentTitle();
@@ -49,7 +50,7 @@ export function Dashboard({ area = "studio" }) {
             <Route index element={<Navigate replace to="home" />} />
             {pages.map((page) => (
               <Route
-                element={page.element}
+                element={<RouteErrorBoundary>{page.element}</RouteErrorBoundary>}
                 key={page.path}
                 path={page.path.replace(/^\//, "")}
               />
