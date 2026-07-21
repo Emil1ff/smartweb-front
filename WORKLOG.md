@@ -1,0 +1,294 @@
+# Smart Front iş jurnalı
+
+## 2026-07-17 — Platform panelinin ilk skeleti
+
+- Frontend üçün Tailwind CSS məcburi texniki standart seçildi.
+- Tailwind CSS və rəsmi Vite plugin-i quraşdırıldı.
+- Birbaşa AdminKit CSS istifadəsi çıxarıldı; AdminKit yalnız vizual referans kimi
+  saxlanıldı və bütün panel Tailwind utility class-ları ilə yenidən yazıldı.
+- Vite demo səhifəsi çıxarıldı.
+- AdminKit-in MIT lisenziyası yoxlanıldı və mövcud AdminKit CSS asset-i React
+  panelində istifadə edildi.
+- Responsive sidebar, workspace switcher, axtarış, bildiriş və profil sahələri
+  quruldu.
+- Dashboard statistikaları, recent users, activity və security score hazırlandı.
+- Applications, Workspaces, Users, Roles, Permissions, Modules, Audit və Settings
+  bölmələri arasında işlək keçid əlavə edildi.
+- Bu mərhələdə dashboard məlumatları UI skeleti üçündür; API inteqrasiyası növbəti
+  mərhələdir.
+- Backend və production server dəyişdirilmədi.
+
+Yoxlama:
+
+- Frontend ESLint uğurlu.
+- Production build uğurlu.
+
+## 2026-07-18 — Redux əsaslı işlək frontend nüvəsi
+
+- Statik və saxta məlumatlı tək `App.jsx` maketi tam çıxarıldı.
+- `@reduxjs/toolkit`, `react-redux`, `react-router-dom` və `lucide-react` əlavə edildi.
+- Redux store real istifadə sahələrinə görə `auth`, `workspaces` və `ui` state-lərinə
+  bölündü; boş və gələcək üçün yaradılmış feature qovluqları əlavə edilmədi.
+- Login, sessiyanın bərpası, access token bitdikdə refresh, cari user və logout
+  axınları Smart Back endpoint-lərinə bağlandı.
+- Route guard əlavə edildi; sessiyası olmayan istifadəçi `/login` səhifəsinə qaytarılır.
+- Responsive root dashboard shell, mobil sidebar, light/dark theme və `az/en/ru`
+  seçimləri quruldu. UI seçimləri Redux üzərindən idarə olunur və saxlanılır.
+- Dashboard-dakı saxta statistikalar çıxarıldı; workspace sayı və hesab statusu real
+  API cavabından hesablanır.
+- Workspace list/create/update/soft-delete/restore UI axınları backend-in DTO və
+  optimistic version kontraktına uyğun qoşuldu.
+- Loading, empty, API error və mutation error vəziyyətləri ayrıca işlək göstərilir.
+- API client JSON olmayan xəta cavablarını da təhlükəsiz emal edir və secure-context
+  olmayan mühit üçün request ID fallback yaradır.
+- Vite development serveri `3001` portuna və `/api -> localhost:3000` proxy-sinə
+  sazlandı; production üçün eyni-origin `/api` bazası seçildi.
+- Köhnə `App.css`, Vite/React demo asset-ləri, istifadə olunmayan hero və icon asset-i
+  silindi. `src` altında boş qovluq saxlanılmadı.
+- Backend və production server dəyişdirilmədi.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta.
+- `npm run build` — uğurlu, 1808 modul build edildi.
+- Vite runtime `/login` — HTTP 200 və root mount təsdiqləndi.
+- API proxy işlək route-a yönləndi; yoxlama anında lokal backend bağlı olduğuna görə
+  proxy gözlənilən `502` qaytardı.
+
+## 2026-07-18 — SmartLife-web standartına tam frontend restrukturizasiyası
+
+Referans: `D:\vivex\projects\SmartLife-web`
+
+- Əvvəlki `src/app` və `src/features` arxitekturası tam çıxarıldı.
+- Frontend referans layihənin işlək bölgüsünə keçirildi: `pages`, `layouts`, `configs`,
+  `routes.jsx`, `services`, `store/slices`, `store/hooks`, `i18n`, `hooks`, `utils`,
+  `components/common`, `components/ui` və `widgets/layout`.
+- Səhifələr referansdakı `pages/<layout>/<page>/index.jsx` qaydasına keçirildi.
+  Workspace və Users səhifəsinə aid modallar həmin səhifələrin `components` qovluğuna
+  yerləşdirildi.
+- Dashboard layout-u ayrıca `Sidenav`, `DashboardNavbar` və `Footer` widget-lərinə
+  bölündü. Kliklənirmiş kimi görünən, amma işləməyən statik workspace switcher çıxarıldı.
+- Route kataloqu `src/routes.jsx`, lazy page import-ları `src/configs` altında toplandı.
+- `@` import alias-ı Vite və `jsconfig.json` səviyyəsində tətbiq edildi.
+- Redux referansdakı formada `store/index.js`, `store/exports.js`, `store/hooks.js`,
+  `store/hooks/useAuth.js` və `store/slices` strukturuna keçirildi.
+- API qatları `services/http.js` və `services/api.js` altında ayrıldı. Validation
+  cavabındakı `errors[]` artıq gizlədilmir və istifadəçiyə konkret xəta göstərilir.
+- Workspace növü backend enum-u ilə uyğunlaşdırıldı: UI-dakı səhv `TEAM/ENTERPRISE`
+  dəyərləri çıxarıldı, yalnız `PERSONAL/COMPANY` saxlanıldı.
+- Real HTTP ssenarisində `COMPANY` workspace create və delete uğurlu yoxlanıldı.
+- Auth səhifəsi SmartLife-web sign-in ekranının iki sütunlu kompozisiyası, animasiyası,
+  dil menyusu, mobil xəbərdarlığı, store badge-ləri, QR paneli və footer quruluşuna uyğun
+  yenidən yazıldı; SmartWeb branding tətbiq edildi.
+- İstəyə uyğun olaraq auth səhifəsindən dark-mode switch və bütün auth dark-mode
+  variantları çıxarıldı.
+- Referansdakı App Store və Google Play light badge asset-ləri lokal layihədən götürüldü
+  və işlək auth səhifəsində istifadə edildi.
+- Referansdakı saxta xarici QR şəkli istifadə edilmədi. Auth səhifəsi Smart Back-in
+  `auth/qr/sessions`, status polling və exchange endpoint-lərinə qoşuldu; QR kod backend
+  tərəfindən data URL kimi yaradılır.
+- QR StrictMode və yenidən-yaratma yarışlarına qarşı generation guard və timer cleanup
+  əlavə edildi.
+- `az`, `en`, `ru` auth tərcümələri ayrıca JSON fayllarında yaradıldı və i18next Redux
+  dili ilə sinxronlaşdırıldı.
+- `ReduxInitializer`, protected dashboard, privacy policy və 404 axınları işlək route-lara
+  çevrildi.
+- Köhnə importlar və boş qovluqlar tam təmizləndi.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu, 2266 modul build edildi.
+
+## 2026-07-18 — Frontend skeleti və tam yeni auth dizaynı
+
+Struktur:
+
+- `App.jsx` SmartLife yanaşmasına uyğun yalnız əsas router və `Suspense` sərhədi saxlayan
+  22 sətirlik tətbiq girişinə çevrildi; səhifə və dashboard təqdimat kodu buradan çıxarıldı.
+- Müvəqqəti statik `/dashboard/prototype` route-u və böyük dashboard prototipi əsas tətbiq
+  girişindən çıxarıldı. Real səhifələr yenə `routes` və layout modulları ilə idarə olunur.
+- Login daxilində yığılmış QR polling/countdown məntiqi `useQrLogin` hook-una, QR görünüşü
+  isə `QrLoginCard` komponentinə ayrıldı.
+- Bütün auth səhifələrinin istifadə etdiyi `AuthFormPage`, form field, password field,
+  feedback və submit komponentləri yenidən quruldu.
+
+Yeni dizayn:
+
+- SmartLife auth görünüşü kopyalanmadı; SmartWeb üçün sıfırdan fərqli “access workspace”
+  konsepti hazırlandı.
+- Desktop-da tünd navy məhsul/QR paneli, ağ form paneli, incə grid teksturası və mavi-cyan
+  işıq effektləri yaradıldı; əvvəlki qırmızı/pink görünüş tam çıxarıldı.
+- Məhsul panelində no-code platformanın vizual builder, auth/permission və layihə izolyasiyası
+  üstünlükləri göstərilir.
+- Login üçün real QR statusları, 20 saniyəlik countdown, scan/confirm/expired halları və
+  manual refresh vahid kartda göstərilir.
+- Mobil görünüşdə sol panel gizlənir və QR giriş əlçatan, yığıla bilən ayrıca bölmədə qalır.
+- Form input, focus, loading, error/success, disabled Google OAuth və primary action halları
+  vahid mavi komponent dili ilə yeniləndi.
+- Dil seçimi və bütün yeni auth mətnləri Azərbaycan, ingilis və rus JSON fayllarına əlavə
+  edildi; dark-mode switch auth ekranına əlavə edilmədi.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu, 1881 modul transform edildi.
+- `/auth/sign-in` Vite runtime — HTTP 200.
+- Sign-in source modulunun Vite transform-u — HTTP 200.
+- Brauzer inteqrasiyası bu sessiyada mövcud browser instance qaytarmadığı üçün avtomatik
+  screenshot yoxlaması aparılmadı; lint, production build və runtime yoxlamaları tamamlandı.
+- Production serverə dəyişiklik edilmədi.
+
+## 2026-07-18 — Auth split-screen və mobil QR qaydası
+
+- Əvvəlki floating glass-card kompozisiyası çıxarıldı; auth ekranı real məhsul tipli tam
+  hündürlüklü split-screen quruluşa keçirildi.
+- Sol tərəf tam ağ, fokuslanmış auth iş sahəsidir; logo, dil seçimi, form və footer burada
+  vahid şaquli sistemlə yerləşdirildi.
+- Sağ tərəf ayrıca tünd visual studio sahəsidir; Three.js səhnəsi, platforma mesajı və
+  desktop QR terminalı yalnız bu hissədə göstərilir.
+- Süni orb/noise/glass effektləri auth formundan çıxarıldı, tipoqrafiya və boşluqlar daha
+  sakit editorial məhsul dilinə keçirildi.
+- Telefon və tablet görünüşündən QR bölməsi tam çıxarıldı; əvvəlki mobil `<details>` QR
+  komponenti silindi.
+- Mobil cihazda QR sadəcə gizlədilmir: `useQrLogin(language, enabled)` kontraktı əlavə
+  edildi və `min-width: 1024px` media query ödənmədikdə QR create/poll/countdown işləmir.
+- Ekran desktop-dan mobilə dəyişdikdə mövcud QR polling timer-i və generation dərhal
+  dayandırılır; desktop-a qayıtdıqda yeni challenge təhlükəsiz şəkildə yaradılır.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu.
+- Mobil QR markup-u sign-in səhifəsindən çıxarıldı və QR hook desktop media şərti ilə
+  qorundu.
+- In-app browser aktiv instance qaytarmadığı üçün avtomatik desktop/mobile screenshot
+  yoxlaması aparılmadı.
+- Production serverə dəyişiklik edilmədi.
+
+## 2026-07-18 — Three.js auth studio redesign
+
+- Əvvəlki klassik split-card auth görünüşü tam çıxarıldı və bütöv qaranlıq “visual system
+  studio” kompozisiyası ilə əvəz edildi.
+- Layihəyə `three` dependency-si əlavə edildi; 3D kod React-dan birbaşa, əlavə render
+  framework-u olmadan idarə olunur.
+- `AuthScene.jsx` yaradıldı: əlaqəli node-lar, wireframe sistem nüvəsi, səhifə blokları,
+  məlumat əlaqələri və particle sahəsi platformanın no-code məntiqini vizuallaşdırır.
+- 3D dünya pointer hərəkətinə yumşaq parallax reaksiyası verir; `prefers-reduced-motion`
+  aktiv olduqda davamlı animasiya minimuma endirilir.
+- Canvas ölçüsü `ResizeObserver` ilə konteynerə uyğunlaşır, device pixel ratio limitlənir və
+  unmount zamanı geometry/material/renderer resursları tam dispose olunur.
+- WebGL yaradıla bilməyən cihazlar üçün təhlükəsiz CSS fallback saxlanıldı; auth formunun
+  işləməsi 3D səhnədən asılı deyil.
+- Three.js səhnəsi `React.lazy` ilə ayrıca chunk-a ayrıldı və dashboard bundle-na daxil edilmir.
+- Auth layout üzən ağ iş panelinə, qlobal şüşə dil seçiminə və yeni indigo/blue/cyan form
+  komponent dilinə keçirildi.
+- Login QR paneli daha kompakt təhlükəsizlik terminalı kimi yenidən quruldu; real QR,
+  countdown, scanned/expired və refresh funksiyaları qorundu.
+- Mobil görünüşdə 3D canvas yüklənmir/göstərilmir, form tam en istifadə edir və QR giriş
+  əvvəlki kimi ayrıca açılan bölmədən əlçatandır.
+
+Yoxlama:
+
+- `npm install three` — uğurlu, audit nəticəsi 0 vulnerability.
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu; Three.js ayrıca lazy chunk kimi yaradıldı.
+- `/auth/sign-in` Vite runtime — HTTP 200.
+- `AuthScene.jsx` Vite transform — HTTP 200.
+- Three.js səhnəsi ayrıca 136.79 kB gzip lazy chunk-dır; Vite minified chunk ölçüsü üçün
+  500 kB məlumat warning-i verir, lakin build uğurla tamamlanır və bu chunk yalnız auth
+  desktop səhnəsi tələb ediləndə yüklənir.
+- In-app browser bu sessiyada aktiv browser instance qaytarmadığı üçün avtomatik screenshot
+  yoxlaması aparılmadı.
+- Production serverə dəyişiklik edilmədi.
+
+## 2026-07-18 — Backend auth imkanlarının tam frontend inteqrasiyası
+
+Public auth səhifələri:
+
+- Login səhifəsinə register, forgot password, email verification və Google OAuth keçidləri
+  əlavə edildi.
+- Register səhifəsi backend-in username/email/password/phone/profile contract-ına qoşuldu
+  və uğurlu qeydiyyatdan sonra yaranan sessiyanı Redux-da aktivləşdirir.
+- Forgot password və reset password səhifələri real request/reset endpoint-lərinə bağlandı.
+- Email verification səhifəsi həm məktub istəmə, həm token confirmation rejimini dəstəkləyir.
+- Login `requiresTwoFactor` qaytardıqda challenge sessionStorage-da saxlanılır və ayrıca 2FA
+  səhifəsində TOTP və ya recovery code ilə giriş tamamlanır.
+- Google callback səhifəsi URL-də token daşımayan birdəfəlik handoff ticket-i exchange edir.
+- Bütün public auth səhifələri responsive, ortaq auth form komponentləri və `az/en/ru`
+  JSON tərcümələri ilə quruldu.
+
+Authenticated auth idarəsi:
+
+- Dashboard-a `Hesab və təhlükəsizlik` səhifəsi əlavə edildi.
+- Hesab məlumatları, email verification request, password change, TOTP setup/enable/disable,
+  recovery code regenerate, aktiv session list/revoke, logout-all və auth audit UI-ları real
+  endpoint-lərə qoşuldu.
+- QR mobile deep-link/token üçün scan → device review → approve/deny səhifəsi əlavə edildi.
+- Password və 2FA security rotation-dan sonra etibarsız qalan sessiya UI-dan da düzgün
+  təmizlənir və istifadəçi login səhifəsinə yönləndirilir.
+
+Sessiya və router:
+
+- HTTP qatına access-token bitdikdə tək refresh request işlədən concurrency-safe rotation,
+  request retry, Redux token synchronization və uğursuz refresh zamanı avtomatik session
+  cleanup əlavə edildi.
+- Protected route-un səhv `/login` redirect-i `/auth/sign-in` ilə düzəldildi.
+- Paralel yaradılmış statik root dashboard prototipi silinmədi; `/dashboard/prototype`
+  route-unda qorundu və əsas React Router yenidən aktivləşdirildi.
+- Google düyməsi `VITE_GOOGLE_OAUTH_ENABLED` flag-i ilə server konfiqurasiyasına bağlandı.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu, 2281 modul build edildi.
+- `az/en/ru` JSON parse — uğurlu.
+- Boş frontend source qovluğu — 0.
+- Production preview-də 10 auth/security/prototype route-u — 10/10 HTTP 200 və app root.
+- Backend real system audit — 105/105 HTTP ssenarisi uğurlu.
+- Backend xüsusi auth audit — 28/28 auth ssenarisi uğurlu.
+- Test prosesləri dayandırıldı, test database məlumatları cleanup edildi və production
+  serverə dəyişiklik edilmədi.
+
+## 2026-07-18 — QR yenilənmə müddəti
+
+- QR login kodunun frontend sayğacı backend-in 20 saniyəlik real etibarlılıq müddətinə
+  bağlandı.
+- Müddət tamamlandıqdan 250 ms sonra frontend avtomatik yeni QR challenge yaradır;
+  istifadəçinin manual refresh düyməsinə basması tələb olunmur.
+- `npm run lint` və `npm run build` uğurlu tamamlandı.
+- Boş source qovluğu — 0.
+- Köhnə `features/app/router/api-client` import referansı — 0.
+- `/auth/sign-in` Vite runtime — HTTP 200.
+- Auth source modulunun Vite transform-u — HTTP 200.
+- Frontend `/api` proxy üzərindən real QR create — uğurlu və PNG data URL təsdiqləndi.
+- Backend QR create/status ayrıca yoxlandı: status `CREATED`, poll intervalı 1500 ms.
+- In-app browser səthi mövcud olmadığı üçün avtomatik vizual screenshot müqayisəsi
+  aparılmadı; build, runtime, modul transform və API inteqrasiya yoxlamaları tamamlandı.
+- Production serverə dəyişiklik edilmədi.
+
+## 2026-07-18 — Auth ekranının referensə uyğunlaşdırılması
+
+- Sign-in kartının desktop hündürlüyü referens kompozisiyaya uyğunlaşdırıldı: header,
+  604px əsas content sahəsi və ayrıca footer quruldu.
+- QR hissəsindəki çəhrayı fon tam çıxarıldı; panel ağ fonda, sol sərhəd xətti ilə login
+  formasından ayrıldı.
+- Login düyməsi referensdəki qırmızı, böyük hərfli və yüngül kölgəli formaya gətirildi.
+- QR kartının ölçüsü və kölgəsi referensə yaxınlaşdırıldı, backend-in `expiresAt` dəyərindən
+  hesablanan real saniyəlik geri sayım əlavə edildi.
+- QR status və geri sayım mətnləri hardcode saxlanmadı; `az`, `en`, `ru` JSON
+  tərcümələrinə keçirildi.
+- Azərbaycan dili üçün başlıq və identifier sahəsi referens mətnlərinə uyğunlaşdırıldı.
+- Əvvəlki tələbə əsasən dark-mode switch əlavə edilmədi.
+
+Yoxlama:
+
+- `npm run lint` — uğurlu, 0 xəta və 0 warning.
+- `npm run build` — uğurlu, 2266 modul build edildi.
+## 2026-07-19 — Google OAuth frontend activation contract
+
+- Frontend Google login düyməsinin yalnız backend Google credential-ləri hazır olduqdan sonra
+  aktivləşdirilməsi `.env.example` daxilində açıq qeyd edildi.
+- Aktivləşdirmə contract-ı `VITE_GOOGLE_OAUTH_ENABLED=true` olaraq saxlanıldı; real secret
+  frontend-ə əlavə edilmir.
+- Google Client Secret yalnız backend `.env` daxilində qalır.

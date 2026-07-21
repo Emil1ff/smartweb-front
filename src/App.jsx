@@ -1,0 +1,62 @@
+import { Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import {
+  AreaRoute,
+  AuthenticatedEntry,
+  ProtectedRoute,
+} from "@/components/common";
+import { Admin, Auth, Studio } from "@/layouts";
+import { NotFound } from "@/pages/404";
+import PrivacyPolicyPage from "@/pages/privacy-policy";
+import { PanelTransitionProvider } from "@/components/transitions/PanelTransitionProvider";
+
+function PageLoader() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-slate-50">
+      <div className="size-9 animate-spin rounded-full border-2 border-slate-200 border-b-blue-600" />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PanelTransitionProvider>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route
+            element={
+              <ProtectedRoute>
+                <AuthenticatedEntry />
+              </ProtectedRoute>
+            }
+            path="/"
+          />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AreaRoute area="admin">
+                  <Admin />
+                </AreaRoute>
+              </ProtectedRoute>
+            }
+            path="/admin/*"
+          />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AreaRoute area="studio">
+                  <Studio />
+                </AreaRoute>
+              </ProtectedRoute>
+            }
+            path="/studio/*"
+          />
+          <Route element={<Navigate replace to="/" />} path="/dashboard/*" />
+          <Route element={<Auth />} path="/auth/*" />
+          <Route element={<PrivacyPolicyPage />} path="/privacy-policy" />
+          <Route element={<NotFound />} path="*" />
+        </Routes>
+      </Suspense>
+    </PanelTransitionProvider>
+  );
+}

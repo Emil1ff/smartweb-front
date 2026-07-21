@@ -1,0 +1,223 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #2563eb;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { font-family: var(--font-sans); }
+  body { min-width: 320px; margin: 0; background: #f8fafc; }
+  button, select, input { font: inherit; }
+}
+
+@layer components {
+  .field {
+    min-height: 2.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid #cbd5e1;
+    background: white;
+    padding: 0.5rem 0.75rem;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  .field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgb(59 130 246 / 15%); }
+  .dark .field { border-color: #334155; background: #0f172a; color: #f8fafc; }
+  .auth-input {
+    width: 100%;
+    min-height: 3rem;
+    border-radius: 0.75rem;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    padding: 0.7rem 0.875rem;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+  .auth-input::placeholder { color: #94a3b8; }
+  .auth-input:focus { border-color: #6366f1; box-shadow: 0 0 0 4px rgb(99 102 241 / 10%); }
+  .auth-shell,
+  .auth-canvas {
+    position: relative;
+    min-height: 100vh;
+    overflow: hidden;
+    background: #fff;
+  }
+  .auth-visual { background: radial-gradient(circle at 52% 47%, #10234c 0%, #071225 40%, #020617 78%); }
+  .auth-visual-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0.11; background-image: linear-gradient(rgb(148 163 184 / 20%) 1px, transparent 1px), linear-gradient(90deg, rgb(148 163 184 / 20%) 1px, transparent 1px); background-size: 64px 64px; mask-image: linear-gradient(to bottom right, black, transparent 78%); }
+  .auth-primary-button { display: flex; min-height: 3rem; width: 100%; align-items: center; justify-content: center; gap: 0.625rem; border-radius: 0.75rem; background: linear-gradient(135deg, #4f46e5, #2563eb 58%, #0891b2); padding: 0.75rem 1rem; color: white; font-size: 0.875rem; font-weight: 700; box-shadow: 0 12px 28px rgb(79 70 229 / 24%); transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+  .auth-primary-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 16px 34px rgb(79 70 229 / 32%); }
+  .auth-primary-button:disabled { cursor: not-allowed; opacity: 0.58; }
+
+  .dashboard-shell {
+    --dashboard-accent: #4f46e5;
+    --dashboard-accent-soft: rgb(79 70 229 / 10%);
+    min-height: 100vh;
+    background-color: #f4f6fa;
+    background-image:
+      radial-gradient(circle at 76% 8%, var(--dashboard-accent-soft), transparent 26rem),
+      radial-gradient(circle at 1px 1px, rgb(100 116 139 / 10%) 1px, transparent 0);
+    background-size: auto, 24px 24px;
+  }
+  .dashboard-shell--studio {
+    --dashboard-accent: #0891b2;
+    --dashboard-accent-soft: rgb(8 145 178 / 10%);
+    background-color: #f3f8fa;
+  }
+  .dashboard-main { position: relative; }
+  .dashboard-page { animation: dashboard-page-enter 420ms cubic-bezier(.2,.8,.2,1) both; }
+
+  .dashboard-page > header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 10.5rem;
+    border: 1px solid rgb(226 232 240 / 86%);
+    border-radius: 1.75rem;
+    background: linear-gradient(135deg, rgb(255 255 255 / 98%), rgb(248 250 252 / 92%));
+    padding: 1.75rem 2rem;
+    box-shadow: 0 20px 50px -34px rgb(15 23 42 / 42%);
+  }
+  .dashboard-page > header::before {
+    position: absolute;
+    z-index: -1;
+    top: -5rem;
+    right: -3rem;
+    width: 18rem;
+    height: 18rem;
+    border-radius: 9999px;
+    background: radial-gradient(circle, var(--dashboard-accent-soft), transparent 68%);
+    content: '';
+  }
+  .dashboard-page > header::after {
+    position: absolute;
+    z-index: -1;
+    right: 2.25rem;
+    bottom: -2.5rem;
+    width: 9rem;
+    height: 7rem;
+    border: 1px solid color-mix(in srgb, var(--dashboard-accent) 18%, transparent);
+    border-radius: 1.75rem;
+    transform: rotate(-10deg);
+    content: '';
+  }
+  .dashboard-page > header h1 { letter-spacing: -0.035em; }
+  .dashboard-page > header > div,
+  .dashboard-page > header > button { position: relative; z-index: 1; }
+
+  .dashboard-surface,
+  .dashboard-card,
+  .dashboard-table,
+  .dashboard-toolbar,
+  .dashboard-state {
+    border: 1px solid rgb(226 232 240 / 88%);
+    background: rgb(255 255 255 / 94%);
+    box-shadow: 0 18px 45px -34px rgb(15 23 42 / 48%);
+    backdrop-filter: blur(14px);
+  }
+  .dashboard-surface,
+  .dashboard-card,
+  .dashboard-table,
+  .dashboard-state { border-radius: 1.5rem; }
+  .dashboard-toolbar { border-radius: 1.25rem; padding: 1rem; }
+  .dashboard-card { transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease; }
+  .dashboard-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--dashboard-accent) 28%, #e2e8f0);
+    box-shadow: 0 24px 48px -32px color-mix(in srgb, var(--dashboard-accent) 32%, #0f172a);
+  }
+
+  .dashboard-metric {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    min-height: 10rem;
+    border: 1px solid rgb(226 232 240 / 90%);
+    border-radius: 1.5rem;
+    background: linear-gradient(145deg, #fff, #fbfdff);
+    padding: 1.25rem;
+    box-shadow: 0 18px 42px -34px rgb(15 23 42 / 55%);
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  }
+  .dashboard-metric::after {
+    position: absolute;
+    top: -3rem;
+    right: -3rem;
+    width: 8rem;
+    height: 8rem;
+    border-radius: 9999px;
+    background: var(--dashboard-accent-soft);
+    content: '';
+  }
+  .dashboard-metric:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--dashboard-accent) 28%, #e2e8f0);
+    box-shadow: 0 26px 50px -34px color-mix(in srgb, var(--dashboard-accent) 36%, #0f172a);
+  }
+  .dashboard-metric__line {
+    position: absolute;
+    inset-inline: 1.25rem;
+    bottom: 0;
+    height: 3px;
+    border-radius: 9999px 9999px 0 0;
+    background: linear-gradient(90deg, var(--dashboard-accent), transparent);
+    opacity: .7;
+  }
+
+  .dashboard-table { overflow: hidden; }
+  .dashboard-table thead { background: linear-gradient(180deg, #f8fafc, #f1f5f9); }
+  .dashboard-table th {
+    padding-block: .9rem;
+    color: #64748b;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+  }
+  .dashboard-table tbody tr { transition: background-color 160ms ease; }
+  .dashboard-table tbody tr:hover { background: color-mix(in srgb, var(--dashboard-accent) 4%, white); }
+  .dashboard-table td { padding-block: 1rem; }
+
+  .dashboard-page .field {
+    min-height: 2.75rem;
+    border-color: #dbe2ea;
+    border-radius: .875rem;
+    background: rgb(248 250 252 / 82%);
+  }
+  .dashboard-page .field:focus {
+    border-color: var(--dashboard-accent);
+    background: white;
+    box-shadow: 0 0 0 4px var(--dashboard-accent-soft);
+  }
+
+  .dark .dashboard-shell { background-color: #090f1c; background-image: radial-gradient(circle at 76% 8%, var(--dashboard-accent-soft), transparent 28rem), radial-gradient(circle at 1px 1px, rgb(148 163 184 / 8%) 1px, transparent 0); }
+  .dark .dashboard-page > header,
+  .dark .dashboard-surface,
+  .dark .dashboard-card,
+  .dark .dashboard-table,
+  .dark .dashboard-toolbar,
+  .dark .dashboard-state,
+  .dark .dashboard-metric { border-color: rgb(51 65 85 / 80%); background: rgb(15 23 42 / 92%); }
+  .dark .dashboard-table thead { background: #111c2f; }
+  .dark .dashboard-table tbody tr:hover { background: rgb(30 41 59 / 70%); }
+
+  @keyframes dashboard-page-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 640px) {
+    .dashboard-page > header { min-height: auto; border-radius: 1.25rem; padding: 1.25rem; }
+    .dashboard-page > header::after { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard-page { animation: none; }
+    .dashboard-card,
+    .dashboard-metric { transition: none; }
+  }
+}

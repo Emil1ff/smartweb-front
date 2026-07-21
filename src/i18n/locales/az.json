@@ -1,0 +1,130 @@
+{
+  "auth": {
+    "shell": {
+      "memberPortal": "SmartWeb hesab mərkəzi",
+      "secure": "Şifrələnmiş və təhlükəsiz giriş",
+      "rights": "Bütün hüquqlar qorunur.",
+      "badge": "Kod yazmadan qur",
+      "title": "İdeyanı işlək sistemə çevir.",
+      "subtitle": "Səhifələri, məlumat modellərini, əlaqələri və giriş qaydalarını bir vizual iş sahəsində qurun.",
+      "points": {
+        "visual": "Vizual səhifə və dashboard qurucusu",
+        "secure": "Hazır auth və icazə infrastrukturu",
+        "scalable": "Hər layihə üçün müstəqil sistem"
+      }
+    },
+    "signIn": {
+      "eyebrow": "Hesab mərkəzi",
+      "title": "Daxil ol",
+      "subtitle": "Hesabınıza daxil olaraq davam edin",
+      "identifierLabel": "Email, istifadəçi adı, telefon və ya ad",
+      "identifierPlaceholder": "Daxil edin",
+      "identifierRequired": "Email, istifadəçi adı, telefon və ya ad daxil edin",
+      "passwordLabel": "Şifrə",
+      "passwordRequired": "Şifrə daxil edin",
+      "submit": "Daxil ol",
+      "loading": "Yüklənir...",
+      "forgot": "Şifrəni unutmusunuz?",
+      "google": "Google ilə davam et",
+      "googleDisabled": "Google girişi server konfiqurasiyasında aktiv deyil.",
+      "register": "Yeni hesab yarat",
+      "verify": "E-poçtu təsdiqlə",
+      "or": "və ya",
+      "privacy": "Məxfilik siyasəti",
+      "open": "QR-i göstər"
+    },
+    "qr": {
+      "title": "QR ilə giriş",
+      "subtitle": "Mobil tətbiq ilə QR kodu skan et və saniyələr içində hesabına daxil ol.",
+      "step1": "1. SmartWeb mobil tətbiqini aç",
+      "step2": "2. QR scan bölməsində kodu oxut",
+      "step3": "3. Təsdiqlə və avtomatik daxil ol",
+      "expired": "QR kodun vaxtı bitdi",
+      "refresh": "Yeni QR yarat",
+      "scanned": "Telefonda təsdiq gözlənilir...",
+      "countdown": "QR {{seconds}} saniyəyə yenilənəcək",
+      "shortSubtitle": "Telefonla sürətli və təhlükəsiz giriş",
+      "waiting": "Skan gözlənilir",
+      "mobileStep1": "Tətbiqi aç",
+      "mobileStep2": "QR-i oxut",
+      "mobileStep3": "Təsdiqlə",
+      "confirmOnPhone": "Telefonda təsdiqləyin",
+      "open": "QR-i göstər"
+    },
+    "common": {
+      "email": "E-poçt",
+      "loading": "Yüklənir...",
+      "backToLogin": "Giriş səhifəsinə qayıt",
+      "passwordMismatch": "Şifrələr eyni deyil."
+    },
+    "register": {
+      "title": "Hesab yarat",
+      "subtitle": "SmartWeb platformasında işə başlamaq üçün məlumatlarınızı daxil edin.",
+      "firstName": "Ad",
+      "lastName": "Soyad",
+      "username": "İstifadəçi adı",
+      "email": "E-poçt",
+      "phone": "Telefon (istəyə bağlı)",
+      "password": "Şifrə (minimum 12 simvol)",
+      "confirmPassword": "Şifrəni təkrarla",
+      "submit": "Qeydiyyatdan keç",
+      "hasAccount": "Artıq hesabınız var?",
+      "signIn": "Daxil olun"
+    },
+    "forgot": {
+      "title": "Şifrəni unutmusunuz?",
+      "subtitle": "Hesab e-poçtunuzu daxil edin. Hesab mövcuddursa sıfırlama linki göndəriləcək.",
+      "submit": "Sıfırlama linki göndər"
+    },
+    "reset": {
+      "title": "Yeni şifrə təyin edin",
+      "subtitle": "E-poçtla aldığınız tokeni və yeni güclü şifrənizi daxil edin.",
+      "token": "Şifrə sıfırlama tokeni",
+      "password": "Yeni şifrə",
+      "submit": "Şifrəni yenilə"
+    },
+    "verify": {
+      "title": "E-poçt təsdiqi",
+      "subtitle": "Təsdiq məktubu istəyin və ya məktubdakı tokenlə hesabınızı təsdiqləyin.",
+      "requestTab": "Məktub göndər",
+      "confirmTab": "Tokeni təsdiqlə",
+      "token": "E-poçt təsdiq tokeni",
+      "requestSubmit": "Təsdiq məktubu göndər",
+      "confirmSubmit": "E-poçtu təsdiqlə"
+    },
+    "twoFactorLogin": {
+      "title": "İki mərhələli təsdiq",
+      "subtitle": "Authenticator tətbiqindəki 6 rəqəmli kodu və ya recovery code daxil edin.",
+      "code": "Təsdiq kodu",
+      "hint": "Recovery code yalnız bir dəfə istifadə olunur.",
+      "submit": "Girişi tamamla",
+      "missing": "Aktiv 2FA giriş sorğusu tapılmadı. Yenidən daxil olun."
+    },
+    "oauth": {
+      "title": "Google girişi",
+      "subtitle": "Google hesabınız SmartWeb sessiyasına təhlükəsiz qoşulur.",
+      "processing": "Giriş tamamlanır...",
+      "missing": "Birdəfəlik Google giriş ticket-i tapılmadı."
+    }
+  },
+  "security": {
+    "eyebrow": "Hesab idarəetməsi",
+    "title": "Hesab və təhlükəsizlik",
+    "subtitle": "Profilinizi, giriş üsullarını, aktiv sessiyaları və audit tarixçəsini idarə edin.",
+    "account": { "title": "Hesab məlumatları", "description": "Cari hesab və doğrulama vəziyyəti.", "verify": "Təsdiq məktubu göndər", "username": "İstifadəçi adı", "email": "E-poçt", "phone": "Telefon", "emailStatus": "E-poçt statusu", "verified": "Təsdiqlənib", "pending": "Gözləyir", "session": "Cari sessiya", "twoFactor": "İki mərhələli təsdiq", "enabled": "Aktivdir", "disabled": "Deaktivdir" },
+    "password": { "title": "Şifrəni dəyiş", "description": "Şifrə dəyişdikdən sonra bütün sessiyalar təhlükəsizlik məqsədilə bağlanacaq.", "current": "Cari şifrə", "new": "Yeni şifrə", "confirm": "Yeni şifrəni təkrarla", "submit": "Şifrəni dəyiş" },
+    "twoFactor": { "title": "İki mərhələli təsdiq (2FA)", "description": "TOTP və birdəfəlik recovery code-larla hesabınızı qoruyun.", "setup": "2FA quraşdır", "scan": "QR kodu authenticator tətbiqində oxudun və yaranan kodu daxil edin.", "code": "Authenticator və ya recovery kodu", "password": "Cari şifrə", "enable": "2FA aktiv et", "disable": "2FA deaktiv et", "regenerate": "Recovery code-ları yenilə", "saveCodes": "Bu recovery code-ları təhlükəsiz yerdə saxlayın. Onlar yenidən göstərilməyəcək.", "signInAgain": "Kodları saxladım, yenidən daxil ol" },
+    "sessions": { "title": "Aktiv sessiyalar", "description": "Hesabınıza daxil olmuş cihazları görün və ayrıca bağlayın.", "logoutAll": "Hamısından çıx", "confirmAll": "Bütün cihazlardakı sessiyalar bağlansın?", "loading": "Sessiyalar yüklənir", "empty": "Aktiv sessiya yoxdur.", "unknown": "Naməlum cihaz", "current": "Cari", "revoke": "Sessiyanı bağla" },
+    "audit": { "title": "Auth audit tarixçəsi", "description": "Hesabınızla bağlı təhlükəsizlik əməliyyatları.", "refresh": "Yenilə", "loading": "Audit məlumatları yüklənir", "empty": "Audit hadisəsi yoxdur.", "action": "Əməliyyat", "resource": "Resurs", "status": "Status", "ip": "IP ünvan", "date": "Tarix" }
+  },
+  "qrApproval": {
+    "eyebrow": "Mobil təhlükəsizlik",
+    "title": "QR giriş təsdiqi",
+    "subtitle": "Desktop girişində göstərilən QR deep-link-i oxudun, cihazı yoxlayın və qərar verin.",
+    "token": "QR deep-link və ya challenge token",
+    "browser": "Giriş tələb edən cihaz",
+    "scan": "Kodu oxut",
+    "approve": "Girişi təsdiqlə",
+    "deny": "Girişi rədd et"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "auth": {
+    "shell": {
+      "memberPortal": "SmartWeb account center",
+      "secure": "Encrypted and secure access",
+      "rights": "All rights reserved.",
+      "badge": "Build without code",
+      "title": "Turn an idea into a working system.",
+      "subtitle": "Build pages, data models, relationships and access rules in one visual workspace.",
+      "points": {
+        "visual": "Visual page and dashboard builder",
+        "secure": "Ready authentication and permissions",
+        "scalable": "An independent system for every project"
+      }
+    },
+    "signIn": {
+      "eyebrow": "Account center",
+      "title": "Sign in to your account",
+      "subtitle": "Sign in to continue",
+      "identifierLabel": "Email or username",
+      "identifierPlaceholder": "Enter your email or username",
+      "identifierRequired": "Enter your email or username",
+      "passwordLabel": "Password",
+      "passwordRequired": "Enter your password",
+      "submit": "Sign in",
+      "loading": "Loading...",
+      "forgot": "Forgot password?",
+      "google": "Continue with Google",
+      "googleDisabled": "Google sign-in is not enabled in the server configuration.",
+      "register": "Create an account",
+      "verify": "Verify email",
+      "or": "or",
+      "privacy": "Privacy policy",
+      "open": "Show QR"
+    },
+    "qr": {
+      "title": "Sign in with QR",
+      "subtitle": "Scan the QR code with the mobile app and sign in within seconds.",
+      "step1": "1. Open the SmartWeb mobile app",
+      "step2": "2. Scan the code from QR scan",
+      "step3": "3. Approve and sign in automatically",
+      "expired": "The QR code has expired",
+      "refresh": "Create a new QR",
+      "scanned": "Waiting for confirmation on your phone...",
+      "countdown": "QR refreshes in {{seconds}} seconds",
+      "shortSubtitle": "Fast and secure sign in with your phone",
+      "waiting": "Waiting to be scanned",
+      "mobileStep1": "Open the app",
+      "mobileStep2": "Scan the QR",
+      "mobileStep3": "Approve",
+      "confirmOnPhone": "Approve on your phone",
+      "open": "Show QR"
+    },
+    "common": { "email": "Email", "loading": "Loading...", "backToLogin": "Back to sign in", "passwordMismatch": "Passwords do not match." },
+    "register": { "title": "Create an account", "subtitle": "Enter your details to start using SmartWeb.", "firstName": "First name", "lastName": "Last name", "username": "Username", "email": "Email", "phone": "Phone (optional)", "password": "Password (minimum 12 characters)", "confirmPassword": "Confirm password", "submit": "Register", "hasAccount": "Already have an account?", "signIn": "Sign in" },
+    "forgot": { "title": "Forgot your password?", "subtitle": "Enter your account email. If it exists, a reset link will be sent.", "submit": "Send reset link" },
+    "reset": { "title": "Set a new password", "subtitle": "Enter the token from your email and a new strong password.", "token": "Password reset token", "password": "New password", "submit": "Reset password" },
+    "verify": { "title": "Email verification", "subtitle": "Request a verification email or confirm your account with its token.", "requestTab": "Send email", "confirmTab": "Confirm token", "token": "Email verification token", "requestSubmit": "Send verification email", "confirmSubmit": "Verify email" },
+    "twoFactorLogin": { "title": "Two-factor verification", "subtitle": "Enter the 6-digit authenticator code or a recovery code.", "code": "Verification code", "hint": "A recovery code can only be used once.", "submit": "Complete sign in", "missing": "No active 2FA sign-in request was found. Sign in again." },
+    "oauth": { "title": "Google sign in", "subtitle": "Your Google account is being securely connected to SmartWeb.", "processing": "Completing sign in...", "missing": "The one-time Google sign-in ticket is missing." }
+  },
+  "security": {
+    "eyebrow": "Account management", "title": "Account and security", "subtitle": "Manage your profile, sign-in methods, active sessions and audit history.",
+    "account": { "title": "Account details", "description": "Current account and verification status.", "verify": "Send verification email", "username": "Username", "email": "Email", "phone": "Phone", "emailStatus": "Email status", "verified": "Verified", "pending": "Pending", "session": "Current session", "twoFactor": "Two-factor authentication", "enabled": "Enabled", "disabled": "Disabled" },
+    "password": { "title": "Change password", "description": "All sessions will be signed out after a password change.", "current": "Current password", "new": "New password", "confirm": "Confirm new password", "submit": "Change password" },
+    "twoFactor": { "title": "Two-factor authentication (2FA)", "description": "Protect your account with TOTP and one-time recovery codes.", "setup": "Set up 2FA", "scan": "Scan the QR code in your authenticator app and enter the generated code.", "code": "Authenticator or recovery code", "password": "Current password", "enable": "Enable 2FA", "disable": "Disable 2FA", "regenerate": "Regenerate recovery codes", "saveCodes": "Store these recovery codes safely. They will not be shown again.", "signInAgain": "I saved the codes, sign in again" },
+    "sessions": { "title": "Active sessions", "description": "Review and revoke devices signed in to your account.", "logoutAll": "Sign out all", "confirmAll": "Sign out all sessions on every device?", "loading": "Loading sessions", "empty": "There are no active sessions.", "unknown": "Unknown device", "current": "Current", "revoke": "Revoke session" },
+    "audit": { "title": "Authentication audit", "description": "Security events related to your account.", "refresh": "Refresh", "loading": "Loading audit events", "empty": "There are no audit events.", "action": "Action", "resource": "Resource", "status": "Status", "ip": "IP address", "date": "Date" }
+  },
+  "qrApproval": { "eyebrow": "Mobile security", "title": "Approve QR sign in", "subtitle": "Scan the QR deep link shown on desktop, review the device and decide.", "token": "QR deep link or challenge token", "browser": "Device requesting access", "scan": "Scan code", "approve": "Approve sign in", "deny": "Deny sign in" }
+}
