@@ -68,8 +68,37 @@ function PagesSection({ applicationId, builder, setDialog, dispatch }) {
 function CreateDialog({ type, applicationId, builder, dispatch, onClose }) {
   const [form, setForm] = useState(() => initialForm(type, builder));
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-  async function save(event) { event.preventDefault(); let action; if (type === "model") action = createModel({ applicationId, input: form }); if (type === "panel") action = createPanel({ applicationId, input: form }); if (type === "page") action = createPage({ applicationId, input: form }); if (type === "field") { const { modelId, ...input } = form; action = createField({ applicationId, modelId, input }); } if (type === "relation") action = createRelation({ applicationId, input: form }); const result = await dispatch(action); if (!result.type.endsWith("/rejected")) onClose(); }
-  return <Modal title={{ model: "Yeni cədvəl", panel: "Yeni panel", page: "Yeni səhifə", field: "Yeni sütun", relation: "Yeni əlaqə" }[type]} onClose={onClose}><form className="space-y-4 p-6" onSubmit={save}>{type === "page" && <Select label="Panel" value={form.panelId} options={builder.panels.map((item) => [item.id, item.name])} onChange={(v) => set("panelId", v)} />}{type === "field" && <Select label="Cədvəl" value={form.modelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("modelId", v)} />}{type === "relation" && <><Select label="Mənbə" value={form.sourceModelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("sourceModelId", v)} /><Select label="Hədəf" value={form.targetModelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("targetModelId", v)} /></>}<Input label="Ad" value={form.name ?? form.label ?? ""} onChange={(v) => type === "field" ? (set("label", v), set("key", slug(v))) : (set("name", v), set("key", slug(v)), set("slug", slug(v)), type === "model" && set("pluralName", `${v} siyahısı`), type === "relation" && (set("sourceKey", `${slug(v)}_list`), set("targetKey", slug(v))))} />{type === "model" && <Select label="Sahiblik" value={form.ownershipMode} options={[["SHARED", "Ortaq"], ["OWNER", "Yaradana məxsus"], ["ASSIGNED", "Təyin edilən"]]} onChange={(v) => set("ownershipMode", v)} />}{type === "page" && <Select label="Tip" value={form.type} options={[["CUSTOM", "Boş"], ["DASHBOARD", "Dashboard"], ["DATA_TABLE", "Cədvəl"], ["FORM", "Form"]]} onChange={(v) => set("type", v)} />}{type === "field" && <Select label="Tip" value={form.type} options={["TEXT", "LONG_TEXT", "INTEGER", "DECIMAL", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "PHONE", "URL", "SELECT", "IMAGE", "FILE"].map((v) => [v, v])} onChange={(v) => set("type", v)} />}{type === "relation" && <Select label="Əlaqə tipi" value={form.type} options={[["ONE_TO_ONE", "Bir-bir"], ["ONE_TO_MANY", "Bir-çox"], ["MANY_TO_MANY", "Çox-çox"]]} onChange={(v) => set("type", v)} />}<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button type="submit">Yarat</Button></div></form></Modal>;
+  async function save(event) {
+    event.preventDefault();
+    let action;
+    if (type === "model") {
+      const { key, name, pluralName, ownershipMode, fields } = form;
+      action = createModel({ applicationId, input: { key, name, pluralName, ownershipMode, fields } });
+    }
+    if (type === "panel") {
+      const { key, name, slug: panelSlug, layoutType } = form;
+      action = createPanel({ applicationId, input: { key, name, slug: panelSlug, layoutType } });
+    }
+    if (type === "page") action = createPage({ applicationId, input: form });
+    if (type === "field") {
+      const { modelId, ...input } = form;
+      action = createField({ applicationId, modelId, input });
+    }
+    if (type === "relation") {
+      const { sourceModelId, targetModelId, name, sourceKey, targetKey, type: relationType, onDelete, required } = form;
+      action = createRelation({ applicationId, input: { sourceModelId, targetModelId, name, sourceKey, targetKey, type: relationType, onDelete, required } });
+    }
+    const result = await dispatch(action);
+    if (!result.type.endsWith("/rejected")) onClose();
+  }
+  function changeName(value) {
+    const normalized = slug(value);
+    if (type === "field") return setForm((current) => ({ ...current, label: value, key: normalized }));
+    if (type === "model") return setForm((current) => ({ ...current, name: value, key: normalized, pluralName: `${value} siyahısı` }));
+    if (type === "relation") return setForm((current) => ({ ...current, name: value, sourceKey: `${normalized}_list`, targetKey: normalized }));
+    return setForm((current) => ({ ...current, name: value, key: normalized, slug: normalized }));
+  }
+  return <Modal title={{ model: "Yeni cədvəl", panel: "Yeni panel", page: "Yeni səhifə", field: "Yeni sütun", relation: "Yeni əlaqə" }[type]} onClose={onClose}><form className="space-y-4 p-6" onSubmit={save}>{type === "page" && <Select label="Panel" value={form.panelId} options={builder.panels.map((item) => [item.id, item.name])} onChange={(v) => set("panelId", v)} />}{type === "field" && <Select label="Cədvəl" value={form.modelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("modelId", v)} />}{type === "relation" && <><Select label="Mənbə" value={form.sourceModelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("sourceModelId", v)} /><Select label="Hədəf" value={form.targetModelId} options={builder.models.map((item) => [item.id, item.name])} onChange={(v) => set("targetModelId", v)} /></>}<Input label="Ad" value={form.name ?? form.label ?? ""} onChange={changeName} />{type === "model" && <Select label="Sahiblik" value={form.ownershipMode} options={[["SHARED", "Ortaq"], ["OWNER", "Yaradana məxsus"], ["ASSIGNED", "Təyin edilən"]]} onChange={(v) => set("ownershipMode", v)} />}{type === "page" && <Select label="Tip" value={form.type} options={[["CUSTOM", "Boş"], ["DASHBOARD", "Dashboard"], ["DATA_TABLE", "Cədvəl"], ["FORM", "Form"]]} onChange={(v) => set("type", v)} />}{type === "field" && <Select label="Tip" value={form.type} options={["TEXT", "LONG_TEXT", "INTEGER", "DECIMAL", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "PHONE", "URL", "SELECT", "IMAGE", "FILE"].map((v) => [v, v])} onChange={(v) => set("type", v)} />}{type === "relation" && <Select label="Əlaqə tipi" value={form.type} options={[["ONE_TO_ONE", "Bir-bir"], ["ONE_TO_MANY", "Bir-çox"], ["MANY_TO_MANY", "Çox-çox"]]} onChange={(v) => set("type", v)} />}<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button type="submit">Yarat</Button></div></form></Modal>;
 }
 
 function initialForm(type, builder) { if (type === "model") return { key: "", name: "", pluralName: "", ownershipMode: "SHARED", fields: [] }; if (type === "panel") return { key: "", name: "", layoutType: "SIDEBAR" }; if (type === "page") return { panelId: builder.panels[0]?.id ?? "", name: "", key: "", slug: "", type: "CUSTOM", isHome: false }; if (type === "field") return { modelId: builder.models[0]?.id ?? "", key: "", label: "", type: "TEXT", required: false, unique: false, searchable: true, sortable: true }; return { sourceModelId: builder.models[0]?.id ?? "", targetModelId: builder.models[1]?.id ?? "", name: "", sourceKey: "", targetKey: "", type: "ONE_TO_MANY", onDelete: "RESTRICT", required: false }; }
