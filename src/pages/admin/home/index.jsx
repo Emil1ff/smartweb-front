@@ -70,11 +70,7 @@ export default function AdminHomePage() {
       </header>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ label, value, icon: Icon, href, iconClass }) => (
-          <Link
-            className="dashboard-metric group"
-            key={label}
-            to={href}
-          >
+          <Link className="dashboard-metric group" key={label} to={href}>
             <span
               className={`grid size-11 place-items-center rounded-xl ${iconClass}`}
             >

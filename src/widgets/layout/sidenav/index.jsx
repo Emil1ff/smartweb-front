@@ -29,8 +29,7 @@ export function Sidenav({
   const theme = admin
     ? {
         panel: "bg-[#080d1a]",
-        aura:
-          "bg-[radial-gradient(circle_at_14%_3%,rgba(99,102,241,0.23),transparent_25%),radial-gradient(circle_at_90%_48%,rgba(79,70,229,0.12),transparent_30%)]",
+        aura: "bg-[radial-gradient(circle_at_14%_3%,rgba(99,102,241,0.23),transparent_25%),radial-gradient(circle_at_90%_48%,rgba(79,70,229,0.12),transparent_30%)]",
         brand: "from-indigo-500 via-violet-500 to-blue-600",
         accent: "text-indigo-300",
         scope: "border-indigo-400/15 bg-indigo-400/[0.07]",
@@ -42,8 +41,7 @@ export function Sidenav({
       }
     : {
         panel: "bg-[#07171c]",
-        aura:
-          "bg-[radial-gradient(circle_at_14%_3%,rgba(6,182,212,0.2),transparent_25%),radial-gradient(circle_at_90%_48%,rgba(20,184,166,0.12),transparent_30%)]",
+        aura: "bg-[radial-gradient(circle_at_14%_3%,rgba(6,182,212,0.2),transparent_25%),radial-gradient(circle_at_90%_48%,rgba(20,184,166,0.12),transparent_30%)]",
         brand: "from-cyan-500 via-teal-500 to-emerald-600",
         accent: "text-cyan-300",
         scope: "border-cyan-300/15 bg-cyan-300/[0.07]",
@@ -62,7 +60,9 @@ export function Sidenav({
         <div
           className={`relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-white/[0.08] text-slate-300 shadow-[0_30px_80px_-30px_rgba(2,6,23,0.85)] ${theme.panel}`}
         >
-          <div className={`pointer-events-none absolute inset-0 ${theme.aura}`} />
+          <div
+            className={`pointer-events-none absolute inset-0 ${theme.aura}`}
+          />
           <div className="pointer-events-none absolute inset-0 opacity-[0.035] [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:18px_18px]" />
 
           <header className="relative flex h-20 shrink-0 items-center justify-between border-b border-white/[0.07] px-4">
@@ -97,7 +97,9 @@ export function Sidenav({
             </button>
           </header>
 
-          <section className={`relative m-3 rounded-2xl border p-3.5 ${theme.scope}`}>
+          <section
+            className={`relative m-3 rounded-2xl border p-3.5 ${theme.scope}`}
+          >
             <div className="flex items-center gap-3">
               <span
                 className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset ${theme.scopeIcon}`}
@@ -119,7 +121,6 @@ export function Sidenav({
               </div>
               <Sparkles className={`size-4 ${theme.accent}`} />
             </div>
-
           </section>
 
           <nav className="relative flex-1 overflow-y-auto px-3 pb-3 [scrollbar-width:none]">
@@ -167,20 +168,24 @@ export function Sidenav({
 
           <footer className="relative m-3 mt-0 rounded-2xl border border-white/[0.08] bg-white/[0.035] p-2.5">
             <div className="flex items-center gap-2.5">
-              <NavLink className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition hover:bg-white/[0.06]" onClick={onClose} to={`${basePath}/profile`}>
-              <span
-                className={`grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-xs font-black text-white shadow-lg ${theme.avatar}`}
+              <NavLink
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition hover:bg-white/[0.06]"
+                onClick={onClose}
+                to={`${basePath}/profile`}
               >
-                {initials}
-              </span>
-              <div className="min-w-0 flex-1">
-                <strong className="block truncate text-xs font-bold text-white">
-                  {displayName}
-                </strong>
-                <small className="block truncate text-[10px] text-slate-500">
-                  {user?.email}
-                </small>
-              </div>
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-xs font-black text-white shadow-lg ${theme.avatar}`}
+                >
+                  {initials}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-xs font-bold text-white">
+                    {displayName}
+                  </strong>
+                  <small className="block truncate text-[10px] text-slate-500">
+                    {user?.email}
+                  </small>
+                </div>
               </NavLink>
               <button
                 aria-label="Hesabdan çıx"

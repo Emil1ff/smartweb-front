@@ -1,13 +1,23 @@
-import { lazy } from 'react'
+import { lazy } from "react";
 
-export const HomePage = lazy(() => import('@/pages/dashboard/home'))
-export const AdminHomePage = lazy(() => import('@/pages/admin/home'))
-export const AdminAuditPage = lazy(() => import('@/pages/admin/audit'))
-export const IamPage = lazy(() => import('@/pages/admin/access-control'))
-export const WorkspacesPage = lazy(() => import('@/pages/dashboard/workspaces'))
-export const UsersPage = lazy(() => import('@/pages/dashboard/users'))
-export const SecurityPage = lazy(() => import('@/pages/dashboard/security'))
-export const QrLoginApprovalPage = lazy(() => import('@/pages/dashboard/qr-login'))
-export const ProfilePage = lazy(() => import('@/pages/dashboard/profile'))
-export const AdminNotificationsPage = lazy(() => import('@/pages/admin/notifications'))
-export const NotificationsInboxPage = lazy(() => import('@/pages/dashboard/notifications'))
+export const HomePage = lazy(() => import("@/pages/dashboard/home"));
+export const AdminHomePage = lazy(() => import("@/pages/admin/home"));
+export const AdminAuditPage = lazy(() => import("@/pages/admin/audit"));
+export const IamPage = lazy(() => import("@/pages/admin/access-control"));
+export const WorkspacesPage = lazy(
+  () => import("@/pages/dashboard/workspaces"),
+);
+export const UsersPage = lazy(() => import("@/pages/dashboard/users"));
+export const SecurityPage = lazy(() => import("@/pages/dashboard/security"));
+export const QrLoginApprovalPage = lazy(
+  () => import("@/pages/dashboard/qr-login"),
+);
+export const ProfilePage = lazy(() => import("@/pages/dashboard/profile"));
+export const AdminNotificationsPage = lazy(
+  () => import("@/pages/admin/notifications"),
+);
+export const NotificationsInboxPage = lazy(
+  () => import("@/pages/dashboard/notifications"),
+);
+export const ApplicationsPage = lazy(() => import("@/pages/studio/applications"));
+export const ApplicationStudioPage = lazy(() => import("@/pages/studio/application"));

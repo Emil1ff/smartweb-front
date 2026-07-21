@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  ExternalLink,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -148,6 +149,20 @@ export function WorkspacesPage({ adminMode = false }) {
                       </Button>
                     ) : (
                       <>
+                        <Button
+                          aria-label="Studioya keç"
+                          className="px-3 text-indigo-600"
+                          onClick={() =>
+                            window.open(
+                              `/studio/workspaces/${workspace.id}/applications`,
+                              "_blank",
+                              "noopener,noreferrer",
+                            )
+                          }
+                          variant="ghost"
+                        >
+                          <ExternalLink className="size-4" />
+                        </Button>
                         <Button
                           aria-label="Redaktə et"
                           className="px-3"

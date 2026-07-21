@@ -1,0 +1,169 @@
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { builderApi, publishingApi, schemaApi } from "@/services/api";
+
+function context(getState) {
+  const state = getState();
+  return { language: state.ui.language, token: state.auth.tokens?.accessToken };
+}
+
+function rejected(error, rejectWithValue) {
+  return rejectWithValue({ code: error.code, status: error.status, message: error.message });
+}
+
+export const bootstrapBuilder = createAsyncThunk(
+  "builder/bootstrap",
+  async (applicationId, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      const [panels, pages, models, relations, registry, templates, draft, versions] =
+        await Promise.all([
+          builderApi.panels(language, token, applicationId),
+          builderApi.pages(language, token, applicationId),
+          schemaApi.models(language, token, applicationId),
+          schemaApi.relations(language, token, applicationId),
+          builderApi.componentRegistry(language, token, applicationId),
+          builderApi.pageTemplates(language, token, applicationId),
+          publishingApi.draft(language, token, applicationId),
+          publishingApi.versions(language, token, applicationId),
+        ]);
+      return {
+        applicationId,
+        panels: panels.data.panels,
+        pages: pages.data.pages,
+        models: models.data.models,
+        relations: relations.data.relations,
+        registry: registry.data.components ?? registry.data.registry ?? [],
+        templates: templates.data.templates,
+        draft: draft.data.draft,
+        versions: versions.data.versions,
+      };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+
+function createMutation(type, call, select) {
+  return createAsyncThunk(type, async (payload, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      const response = await call(language, token, payload);
+      return select(response.data, payload);
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  });
+}
+
+export const createPanel = createMutation(
+  "builder/createPanel",
+  (language, token, { applicationId, input }) => builderApi.createPanel(language, token, applicationId, input),
+  (data) => data.panel,
+);
+export const createPage = createMutation(
+  "builder/createPage",
+  (language, token, { applicationId, input }) => builderApi.createPage(language, token, applicationId, input),
+  (data) => data.page,
+);
+export const createModel = createMutation(
+  "builder/createModel",
+  (language, token, { applicationId, input }) => schemaApi.createModel(language, token, applicationId, input),
+  (data) => data.model,
+);
+export const createField = createMutation(
+  "builder/createField",
+  (language, token, { applicationId, modelId, input }) => schemaApi.createField(language, token, applicationId, modelId, input),
+  (data, payload) => ({ modelId: payload.modelId, model: data.model, field: data.field }),
+);
+export const createRelation = createMutation(
+  "builder/createRelation",
+  (language, token, { applicationId, input }) => schemaApi.createRelation(language, token, applicationId, input),
+  (data) => data.relation,
+);
+export const publishApplication = createMutation(
+  "builder/publish",
+  (language, token, { applicationId, expectedRevision }) => publishingApi.publish(language, token, applicationId, { expectedRevision }),
+  (data) => data.version,
+);
+export const fetchPageComponents = createMutation(
+  "builder/fetchComponents",
+  (language, token, { applicationId, pageId }) => builderApi.components(language, token, applicationId, pageId),
+  (data, payload) => ({ pageId: payload.pageId, components: data.components }),
+);
+export const createPageComponent = createMutation(
+  "builder/createComponent",
+  (language, token, { applicationId, pageId, input }) => builderApi.createComponent(language, token, applicationId, pageId, input),
+  (data, payload) => ({ pageId: payload.pageId, component: data.component }),
+);
+
+const initialState = {
+  applicationId: null,
+  panels: [],
+  pages: [],
+  models: [],
+  relations: [],
+  registry: [],
+  templates: [],
+  draft: null,
+  versions: [],
+  componentsByPage: {},
+  status: "idle",
+  mutationStatus: "idle",
+  error: null,
+};
+
+const builderSlice = createSlice({
+  name: "builder",
+  initialState,
+  reducers: { resetBuilder: () => initialState },
+  extraReducers: (builder) => {
+    builder
+      .addCase(bootstrapBuilder.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(bootstrapBuilder.fulfilled, (state, action) => {
+        Object.assign(state, action.payload, { status: "succeeded", error: null });
+      })
+      .addCase(createPanel.fulfilled, (state, action) => { state.panels.push(action.payload); })
+      .addCase(createPage.fulfilled, (state, action) => { state.pages.push(action.payload); })
+      .addCase(createModel.fulfilled, (state, action) => { state.models.push(action.payload); })
+      .addCase(createField.fulfilled, (state, action) => {
+        const index = state.models.findIndex((model) => model.id === action.payload.modelId);
+        if (index >= 0) {
+          if (action.payload.model) state.models[index] = action.payload.model;
+          else state.models[index].fields = [...(state.models[index].fields ?? []), action.payload.field];
+        }
+      })
+      .addCase(createRelation.fulfilled, (state, action) => { state.relations.push(action.payload); })
+      .addCase(publishApplication.fulfilled, (state, action) => {
+        state.versions.unshift(action.payload);
+        state.draft = state.draft ? { ...state.draft, dirty: false } : state.draft;
+      })
+      .addCase(fetchPageComponents.fulfilled, (state, action) => {
+        state.componentsByPage[action.payload.pageId] = action.payload.components;
+      })
+      .addCase(createPageComponent.fulfilled, (state, action) => {
+        (state.componentsByPage[action.payload.pageId] ??= []).push(action.payload.component);
+      })
+      .addMatcher(
+        (action) => action.type.startsWith("builder/") && action.type.endsWith("/pending") && action.type !== bootstrapBuilder.pending.type,
+        (state) => { state.mutationStatus = "loading"; state.error = null; },
+      )
+      .addMatcher(
+        (action) => action.type.startsWith("builder/") && action.type.endsWith("/fulfilled") && action.type !== bootstrapBuilder.fulfilled.type,
+        (state) => { state.mutationStatus = "succeeded"; },
+      )
+      .addMatcher(
+        (action) => action.type.startsWith("builder/") && action.type.endsWith("/rejected"),
+        (state, action) => {
+          state.status = state.status === "loading" ? "failed" : state.status;
+          state.mutationStatus = "failed";
+          state.error = action.payload;
+        },
+      );
+  },
+});
+
+export const { resetBuilder } = builderSlice.actions;
+export default builderSlice.reducer;
