@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { recordsApi } from "@/services/api";
+import { filesApi, recordsApi } from "@/services/api";
 
 const emptyPagination = { page: 1, total: 0, pages: 0 };
 
@@ -118,16 +118,61 @@ function RecordForm({ applicationId, fields, language, model, models, onCancel, 
       setStatus("saved"); onSaved?.(); if (!record) setForm(initialForm(fields));
     } catch (requestError) { setError(requestError.code === "RECORD_VERSION_CONFLICT" ? "Qeyd başqa pəncərədə dəyişdirilib. Siyahını yeniləyib təkrar yoxlayın." : requestError.message); setStatus("error"); }
   }
-  return <form className="p-6" onSubmit={submit}><div className="grid gap-4 sm:grid-cols-2">{fields.map((field) => <RuntimeInput field={field} key={field.id} onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))} value={form[field.key]} />)}{Object.entries(relationOptions).map(([key, item]) => <RelationInput item={item} key={key} onChange={(value) => setRelationValues((current) => ({ ...current, [key]: value }))} value={relationValues[key] ?? []} />)}</div>{error && <InlineError message={error} />}<div className="mt-6 flex justify-end gap-3">{onCancel && <Button variant="secondary" onClick={onCancel}>Ləğv et</Button>}<Button disabled={status === "saving"} type="submit">{status === "saving" ? "Saxlanılır..." : submitLabel ?? "Yadda saxla"}</Button></div></form>;
+  return <form className="p-6" onSubmit={submit}><div className="grid gap-4 sm:grid-cols-2">{fields.map((field) => <RuntimeInput applicationId={applicationId} field={field} key={field.id} language={language} modelKey={model.key} onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))} token={token} value={form[field.key]} />)}{Object.entries(relationOptions).map(([key, item]) => <RelationInput item={item} key={key} onChange={(value) => setRelationValues((current) => ({ ...current, [key]: value }))} value={relationValues[key] ?? []} />)}</div>{error && <InlineError message={error} />}<div className="mt-6 flex justify-end gap-3">{onCancel && <Button variant="secondary" onClick={onCancel}>Ləğv et</Button>}<Button disabled={status === "saving"} type="submit">{status === "saving" ? "Saxlanılır..." : submitLabel ?? "Yadda saxla"}</Button></div></form>;
 }
 
-function RuntimeInput({ field, value, onChange }) {
+function RuntimeInput({ applicationId, field, language, modelKey, value, onChange, token }) {
+  if (["IMAGE", "FILE", "MULTIPLE_FILES"].includes(field.type)) return <RuntimeFileInput applicationId={applicationId} field={field} language={language} modelKey={modelKey} onChange={onChange} token={token} value={value} />;
   if (field.type === "BOOLEAN") return <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700"><input checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} type="checkbox" />{field.label}</label>;
   if (["LONG_TEXT", "RICH_TEXT"].includes(field.type)) return <label className="text-sm font-bold text-slate-700 sm:col-span-2">{field.label}<textarea className="mt-2 min-h-28 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} value={value ?? ""} onChange={(event) => onChange(event.target.value)} /></label>;
   if (["SELECT", "MULTI_SELECT"].includes(field.type)) { const options = field.presentation?.options ?? field.validation?.options ?? []; const multiple = field.type === "MULTI_SELECT"; return <label className="text-sm font-bold text-slate-700">{field.label}<select className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" multiple={multiple} required={field.required} value={multiple ? (Array.isArray(value) ? value : []) : value ?? ""} onChange={(event) => onChange(multiple ? [...event.target.selectedOptions].map((option) => option.value) : event.target.value)}>{!multiple && <option value="">Seçin</option>}{options.map((option) => { const key = typeof option === "object" ? option.value : option; return <option key={String(key)} value={key}>{typeof option === "object" ? option.label : option}</option>; })}</select></label>; }
   const numeric = ["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field.type);
   const type = numeric ? "number" : field.type === "DATE" ? "date" : field.type === "DATETIME" ? "datetime-local" : field.type === "TIME" ? "time" : field.type === "EMAIL" ? "email" : field.type === "URL" ? "url" : field.type === "PHONE" ? "tel" : "text";
   return <label className="text-sm font-bold text-slate-700">{field.label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} type={type} value={value ?? ""} onChange={(event) => onChange(numeric && event.target.value !== "" ? Number(event.target.value) : event.target.value)} /></label>;
+}
+
+function RuntimeFileInput({ applicationId, field, language, modelKey, onChange, token, value }) {
+  const multiple = field.type === "MULTIPLE_FILES";
+  const ids = multiple ? (Array.isArray(value) ? value : []) : value ? [value] : [];
+  const assetIdsKey = ids.join("|");
+  const [assets, setAssets] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const requestedIds = assetIdsKey ? assetIdsKey.split("|") : [];
+    if (!requestedIds.length) return () => { active = false; };
+    Promise.all(requestedIds.map((id) => filesApi.get(language, token, applicationId, id)))
+      .then((responses) => { if (active) setAssets(responses.map((response) => response.data.asset)); })
+      .catch((requestError) => { if (active) setError(requestError.message); });
+    return () => { active = false; };
+  }, [applicationId, assetIdsKey, language, token]);
+
+  async function upload(event) {
+    const selectedFiles = [...event.target.files];
+    if (!selectedFiles.length) return;
+    setBusy(true); setError("");
+    try {
+      const uploaded = [];
+      for (const file of selectedFiles) {
+        const response = await filesApi.upload(language, token, applicationId, file, { modelKey, fieldKey: field.key });
+        uploaded.push(response.data.asset);
+      }
+      const next = multiple ? [...assets, ...uploaded] : uploaded.slice(-1);
+      setAssets(next);
+      onChange(multiple ? next.map((asset) => asset.id) : next[0]?.id ?? "");
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); event.target.value = ""; }
+  }
+
+  function removeAsset(assetId) {
+    const next = assets.filter((asset) => asset.id !== assetId);
+    setAssets(next);
+    onChange(multiple ? next.map((asset) => asset.id) : "");
+  }
+
+  return <fieldset className="rounded-xl border border-slate-200 p-4 sm:col-span-2"><legend className="px-1 text-sm font-bold text-slate-700">{field.label}</legend><div className="space-y-2">{assets.map((asset) => <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2" key={asset.id}><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-700">{asset.originalName}</p><p className="text-xs text-slate-400">{asset.mimeType} · {formatBytes(asset.sizeBytes)}</p></div><button className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50" onClick={() => removeAsset(asset.id)} type="button">Çıxart</button></div>)}</div><label className="mt-3 flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold text-slate-500 hover:border-[var(--runtime-primary)] hover:text-[var(--runtime-primary)]"><input accept={field.type === "IMAGE" ? "image/*" : undefined} className="sr-only" disabled={busy} multiple={multiple} onChange={upload} type="file" />{busy ? "Yüklənir..." : multiple ? "Faylları seç" : "Fayl seç"}</label>{error && <p className="mt-2 text-xs font-bold text-rose-600">{error}</p>}</fieldset>;
 }
 
 function RelationInput({ item, value, onChange }) {
@@ -142,3 +187,4 @@ function initialForm(fields, record) { return Object.fromEntries(fields.map((fie
 function visibleFields(model, keys) { const fields = (model?.fields ?? []).filter((field) => !field.isSystem && field.type !== "RELATION"); return Array.isArray(keys) && keys.length ? fields.filter((field) => keys.includes(field.key)) : fields; }
 function renderValue(value, type) { if (value === null || value === undefined || value === "") return "—"; if (type === "BOOLEAN") return value ? "Bəli" : "Xeyr"; if (Array.isArray(value)) return value.join(", "); return typeof value === "object" ? JSON.stringify(value) : String(value); }
 function recordLabel(record, model) { const field = (model.fields ?? []).find((item) => !item.isSystem && ["TEXT", "EMAIL", "PHONE"].includes(item.type)); return field && record[field.key] ? String(record[field.key]) : record.id; }
+function formatBytes(value) { const bytes = Number(value ?? 0); if (bytes < 1024) return `${bytes} B`; if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`; return `${(bytes / 1024 ** 2).toFixed(1)} MB`; }
