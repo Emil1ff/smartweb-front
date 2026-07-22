@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { publishApplication } from "@/store/slices/builderSlice";
 import { loadPreview, loadPublishedRuntime } from "@/store/slices/runtimeSlice";
-import { recordsApi } from "@/services/api";
 import { applicationAccessApi, applicationSystemApi } from "@/services/api";
+import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
 
 export function PreviewRuntimePage() {
   const { lang = "az", previewToken, panelSlug, pageSlug } = useParams();
@@ -79,7 +79,7 @@ function RuntimePage({ mode, lang, previewToken, applicationId, panelSlug, pageS
             </div>
           </header>
           <main className="mx-auto max-w-[1500px] p-4 sm:p-7 lg:p-9">
-            <RuntimeContent access={data.access} applicationId={application.id} mode={mode} payload={runtime.page} />
+            <RuntimeContent access={data.access} accessMode={application.accessMode} applicationId={application.id} mode={mode} payload={runtime.page} />
           </main>
         </div>
       </div>
@@ -96,55 +96,11 @@ function RuntimeSidebar({ title, panels, current, basePath, mobileOpen, onClose 
   return <><button aria-label="Menyunu bağla" className={`fixed inset-0 z-30 bg-slate-950/45 transition lg:hidden ${mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"}`} onClick={onClose} /><aside className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-800 bg-slate-950 text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}><div className="flex h-18 items-center justify-between border-b border-white/10 px-5"><Link className="flex min-w-0 items-center gap-3" to={basePath}><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--runtime-primary)]"><Database className="size-5" /></span><div className="min-w-0"><p className="truncate font-black">{title}</p><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Powered by SmartWeb</p></div></Link><button className="lg:hidden" onClick={onClose}><X className="size-5" /></button></div><nav className="flex-1 space-y-6 overflow-y-auto p-4">{panels.map((panel) => <section key={panel.id}><p className="mb-2 px-3 text-[10px] font-black uppercase tracking-[.18em] text-slate-500">{panel.name}</p><div className="space-y-1">{links.filter((item) => item.panel.id === panel.id).map(({ page }) => { const active = current?.page.id === page.id; return <Link className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? "bg-[var(--runtime-primary)] text-white shadow-lg" : "text-slate-300 hover:bg-white/8 hover:text-white"}`} key={page.id} onClick={onClose} to={`${basePath}/${panel.slug}/${page.slug}`}><PageIcon page={page} /><span className="truncate">{page.name}</span>{active && <ChevronRight className="ml-auto size-4" />}</Link>; })}</div></section>)}</nav><div className="border-t border-white/10 p-4"><div className="flex items-center gap-3 rounded-xl bg-white/6 p-3"><span className="grid size-9 place-items-center rounded-xl bg-white/10"><UserRound className="size-4" /></span><div className="min-w-0"><p className="text-xs font-black">Hesabınız</p><p className="truncate text-[11px] text-slate-400">Təhlükəsiz sessiya</p></div><LogOut className="ml-auto size-4 text-slate-500" /></div></div></aside></>;
 }
 
-function RuntimeContent({ payload, mode, applicationId, access }) {
+function RuntimeContent({ payload, mode, applicationId, access, accessMode }) {
   const page = payload?.page;
   if (!page) return <PageState type="empty" title="Bu paneldə görünən səhifə yoxdur" />;
   if (page.type === "SYSTEM") return <SystemPage access={access} applicationId={applicationId} mode={mode} page={page} />;
-  return <div><header className="mb-7"><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--runtime-primary)]">{payload.panel?.name}</p><h2 className="mt-2 text-3xl font-black tracking-tight">{page.name}</h2><p className="mt-2 text-sm text-slate-500">Canlı tətbiq səhifəsi</p></header><div className="grid grid-cols-12 gap-4">{(page.components ?? []).map((component) => <RuntimeComponent applicationId={applicationId} component={component} key={component.id} mode={mode} model={payload.models?.find((item) => item.id === component.binding?.modelId)} />)}{!page.components?.length && <div className="col-span-12"><PageState type="empty" title="Səhifə hələ boşdur" description="Studio daxilində bu səhifəyə komponent əlavə edin." /></div>}</div></div>;
-}
-
-function RuntimeComponent({ component, model, mode, applicationId }) {
-  const language = useSelector((state) => state.ui.language);
-  const token = useSelector((state) => state.auth.tokens?.accessToken);
-  const [records, setRecords] = useState([]);
-  const [form, setForm] = useState({});
-  const [status, setStatus] = useState("idle");
-  const [error, setError] = useState("");
-  const desktop = component.grid?.desktop ?? {};
-  const style = { gridColumn: `span ${Math.min(12, desktop.width ?? 12)} / span ${Math.min(12, desktop.width ?? 12)}` };
-
-  useEffect(() => {
-    if (mode !== "published" || !model?.key) return undefined;
-    let active = true;
-    const load = () => recordsApi.query(language, token, applicationId, model.key, { page: 1, limit: component.config?.pageSize ?? 25, direction: "DESC" })
-      .then((response) => { if (active) { setRecords(response.data.records ?? []); setStatus("ready"); } })
-      .catch((requestError) => { if (active) { setError(requestError.message); setStatus("error"); } });
-    load();
-    const refresh = (event) => { if (event.detail?.modelKey === model.key) load(); };
-    window.addEventListener("smartweb:runtime-record-mutated", refresh);
-    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
-  }, [applicationId, component.config?.pageSize, language, mode, model?.key, token]);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (mode !== "published") return;
-    setStatus("saving"); setError("");
-    try { await recordsApi.create(language, token, applicationId, model.key, { data: form }); setForm({}); setStatus("ready"); window.dispatchEvent(new CustomEvent("smartweb:runtime-record-mutated", { detail: { modelKey: model.key } })); }
-    catch (requestError) { setError(requestError.message); setStatus("error"); }
-  }
-
-  if (component.type === "STATISTIC") return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" style={style}><p className="text-sm font-bold text-slate-500">{component.config?.label ?? model?.pluralName ?? "Göstərici"}</p><p className="mt-4 text-4xl font-black">{mode === "preview" ? "—" : records.length}</p><p className="mt-2 text-xs text-slate-400">{mode === "preview" ? "Preview məlumat göstərmir" : "Cari səhifədəki qeyd sayı"}</p></section>;
-  if (component.type === "FORM") return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" style={style}><h3 className="text-lg font-black">{component.config?.title ?? `Yeni ${model?.name ?? "qeyd"}`}</h3><form onSubmit={submit}><div className="mt-5 grid gap-4 sm:grid-cols-2">{visibleFields(model, component.binding?.fields).map((field) => <RuntimeInput field={field} key={field.id} value={form[field.key]} onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))} />)}</div>{error && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}<Button className="mt-5" disabled={mode !== "published" || status === "saving"} type="submit">{mode === "preview" ? "Preview rejimi" : status === "saving" ? "Saxlanılır..." : component.config?.submitLabel ?? "Yadda saxla"}</Button></form></section>;
-  if (component.type === "DETAIL") return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" style={style}><h3 className="text-lg font-black">{component.config?.title ?? model?.name ?? "Detallar"}</h3><div className="mt-5 divide-y divide-slate-100">{visibleFields(model, component.binding?.fields).map((field) => <div className="flex justify-between py-3 text-sm" key={field.id}><span className="font-bold text-slate-500">{field.label}</span><span className="text-slate-400">—</span></div>)}</div></section>;
-  const fields = visibleFields(model, component.binding?.columns);
-  return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={style}><header className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h3 className="font-black">{component.config?.title ?? model?.pluralName ?? "Məlumatlar"}</h3><p className="text-xs text-slate-400">{mode === "preview" ? "Preview strukturu" : `${records.length} qeyd`}</p></div>{status === "loading" && <span className="text-xs font-bold text-slate-400">Yüklənir...</span>}</header>{error && <p className="m-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{fields.map((field) => <th className="px-5 py-3" key={field.id}>{field.label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{records.map((record) => <tr key={record.id}>{fields.map((field) => <td className="max-w-64 truncate px-5 py-3" key={field.id}>{renderRecordValue(record.data?.[field.key])}</td>)}</tr>)}{!records.length && <tr><td className="px-5 py-12 text-center text-slate-400" colSpan="99">{mode === "preview" ? "Preview production məlumatını göstərmir." : "Bu cədvəldə hələ qeyd yoxdur."}</td></tr>}</tbody></table></div></section>;
-}
-
-function RuntimeInput({ field, value, onChange }) {
-  if (field.type === "BOOLEAN") return <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700"><input checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} type="checkbox" />{field.label}</label>;
-  const numeric = ["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field.type);
-  const type = numeric ? "number" : field.type === "DATE" ? "date" : field.type === "DATETIME" ? "datetime-local" : field.type === "EMAIL" ? "email" : "text";
-  return <label className="text-sm font-bold text-slate-700">{field.label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} type={type} value={value ?? ""} onChange={(event) => onChange(numeric && event.target.value !== "" ? Number(event.target.value) : event.target.value)} /></label>;
+  return <div><header className="mb-7"><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--runtime-primary)]">{payload.panel?.name}</p><h2 className="mt-2 text-3xl font-black tracking-tight">{page.name}</h2><p className="mt-2 text-sm text-slate-500">Canlı tətbiq səhifəsi</p></header><div className="grid grid-cols-12 gap-4">{(page.components ?? []).map((component) => <RuntimeDataComponent access={access} accessMode={accessMode} applicationId={applicationId} component={component} key={component.id} mode={mode} model={payload.models?.find((item) => item.id === component.binding?.modelId)} models={payload.models ?? []} relations={payload.relations ?? []} />)}{!page.components?.length && <div className="col-span-12"><PageState type="empty" title="Səhifə hələ boşdur" description="Studio daxilində bu səhifəyə komponent əlavə edin." /></div>}</div></div>;
 }
 
 function SystemPage({ page, mode, applicationId, access }) {
@@ -280,8 +236,6 @@ function ListCards({ items, empty, render }) { if (!items.length) return <PageSt
 function formatDate(value) { return value ? new Intl.DateTimeFormat("az-AZ", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—"; }
 
 function PageIcon({ page }) { return page.isHome ? <Home className="size-4" /> : page.slug === "settings" ? <Settings className="size-4" /> : <Database className="size-4" />; }
-function visibleFields(model, keys) { const fields = (model?.fields ?? []).filter((field) => !field.isSystem); return Array.isArray(keys) && keys.length ? fields.filter((field) => keys.includes(field.key)) : fields; }
-function renderRecordValue(value) { if (value === null || value === undefined || value === "") return "—"; return typeof value === "object" ? JSON.stringify(value) : String(value); }
 function initials(user) { return `${user?.firstName?.[0] ?? "S"}${user?.lastName?.[0] ?? "W"}`.toUpperCase(); }
 function displayName(user) { return [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.username || "İstifadəçi"; }
 function themeVariables(theme = {}) { return { "--runtime-primary": theme.colors?.primary ?? "#4f46e5", "--runtime-background": theme.colors?.background ?? "#f8fafc" }; }

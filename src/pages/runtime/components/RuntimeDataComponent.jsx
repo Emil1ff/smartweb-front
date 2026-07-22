@@ -1,0 +1,144 @@
+import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { recordsApi } from "@/services/api";
+
+const emptyPagination = { page: 1, total: 0, pages: 0 };
+
+export function RuntimeDataComponent({ access, accessMode, applicationId, component, mode, model, models = [], relations = [] }) {
+  const language = useSelector((state) => state.ui.language);
+  const token = useSelector((state) => state.auth.tokens?.accessToken);
+  const [records, setRecords] = useState([]);
+  const [pagination, setPagination] = useState(emptyPagination);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+  const [dialog, setDialog] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [count, setCount] = useState(null);
+  const width = Math.min(12, component.grid?.desktop?.width ?? 12);
+  const style = { gridColumn: `span ${width} / span ${width}` };
+  const pageSize = Math.min(100, component.config?.pageSize ?? 25);
+  const modelKey = model?.key;
+  const fields = visibleFields(model, component.binding?.columns ?? component.binding?.fields);
+  const may = (action) => mode === "published" && (access?.isOwner || accessMode !== "RBAC" || access?.permissionCodes?.includes(`${modelKey}.${action}`));
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setPage(1); setQuery(search.trim()); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (["STATISTIC", "DETAIL"].includes(component.type) || mode !== "published" || !modelKey) return undefined;
+    let active = true;
+    const load = () => recordsApi.query(language, token, applicationId, modelKey, { page, limit: pageSize, direction: "DESC", filters: [], ...(query ? { search: query } : {}) })
+      .then((response) => { if (active) { setRecords(response.data.records ?? []); setPagination(response.data.pagination ?? emptyPagination); setStatus("ready"); setError(""); } })
+      .catch((requestError) => { if (active) { setError(requestError.message); setStatus("error"); } });
+    load();
+    const refresh = (event) => event.detail?.modelKey === modelKey && load();
+    window.addEventListener("smartweb:runtime-record-mutated", refresh);
+    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
+  }, [applicationId, component.type, language, mode, modelKey, page, pageSize, query, token]);
+
+  useEffect(() => {
+    if (component.type !== "STATISTIC" || mode !== "published" || !model?.key) return undefined;
+    let active = true;
+    const refresh = async (event) => {
+      if (event?.detail && event.detail.modelKey !== model.key) return;
+      try { const response = await recordsApi.aggregate(language, token, applicationId, model.key, { aggregation: "COUNT", filters: [] }); if (active) setCount(response.data.value ?? 0); }
+      catch (requestError) { if (active) setError(requestError.message); }
+    };
+    refresh(); window.addEventListener("smartweb:runtime-record-mutated", refresh);
+    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
+  }, [applicationId, component.type, language, mode, model?.key, token]);
+
+  useEffect(() => {
+    if (component.type !== "DETAIL") return undefined;
+    const choose = (event) => event.detail?.modelKey === model?.key && setSelected(event.detail.record);
+    window.addEventListener("smartweb:runtime-record-selected", choose);
+    return () => window.removeEventListener("smartweb:runtime-record-selected", choose);
+  }, [component.type, model?.key]);
+
+  function notifyMutation() { window.dispatchEvent(new CustomEvent("smartweb:runtime-record-mutated", { detail: { modelKey: model.key } })); }
+  function show(record) { setDialog({ type: "detail", record }); window.dispatchEvent(new CustomEvent("smartweb:runtime-record-selected", { detail: { modelKey: model.key, record } })); }
+  async function remove(record) {
+    setStatus("saving"); setError("");
+    try { await recordsApi.remove(language, token, applicationId, model.key, record.id); setDialog(null); if (records.length === 1 && page > 1) setPage((value) => value - 1); else notifyMutation(); setStatus("ready"); }
+    catch (requestError) { setError(requestError.message); setStatus("error"); }
+  }
+
+  if (!model) return <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-800" style={style}>Komponentin məlumat modeli tapılmadı.</section>;
+  if (component.type === "STATISTIC") return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" style={style}><p className="text-sm font-bold text-slate-500">{component.config?.label ?? model.pluralName}</p><p className="mt-4 text-4xl font-black">{mode === "preview" ? "—" : count ?? "…"}</p><p className="mt-2 text-xs text-slate-400">{mode === "preview" ? "Önizləmə real məlumat göstərmir" : "Ümumi qeyd sayı"}</p>{error && <InlineError message={error} />}</section>;
+  if (component.type === "FORM") return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" style={style}><h3 className="text-lg font-black">{component.config?.title ?? `Yeni ${model.name}`}</h3>{mode === "preview" ? <p className="mt-4 text-sm text-slate-500">Form önizləmə rejimində deaktivdir.</p> : may("Create") ? <RecordForm applicationId={applicationId} fields={fields} language={language} model={model} models={models} onSaved={notifyMutation} relations={relations} submitLabel={component.config?.submitLabel} token={token} /> : <p className="mt-4 text-sm text-slate-500">Yeni qeyd yaratmaq icazəniz yoxdur.</p>}</section>;
+  if (component.type === "DETAIL") return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" style={style}><h3 className="text-lg font-black">{component.config?.title ?? model.name}</h3>{selected ? <RecordDetails fields={fields} record={selected} /> : <p className="mt-5 text-sm text-slate-400">Detalları görmək üçün cədvəldən qeyd seçin.</p>}</section>;
+
+  return <>
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={style}>
+      <header className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-black">{component.config?.title ?? model.pluralName}</h3><p className="text-xs text-slate-400">{mode === "preview" ? "Önizləmə strukturu" : `${pagination.total} qeyd`}</p></div><div className="flex flex-wrap gap-2">{mode === "published" && component.config?.showSearch !== false && <label className="relative min-w-52 flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[var(--runtime-primary)]" onChange={(event) => setSearch(event.target.value)} placeholder="Axtar..." value={search} /></label>}{may("Create") && <Button onClick={() => setDialog({ type: "create" })}><Plus className="size-4" /> Yeni qeyd</Button>}</div></header>
+      {error && <InlineError message={error} />}
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{fields.map((field) => <th className="px-5 py-3" key={field.id}>{field.label}</th>)}{mode === "published" && <th className="px-5 py-3 text-right">Əməliyyat</th>}</tr></thead><tbody className="divide-y divide-slate-100">{records.map((record) => <tr className="hover:bg-slate-50/70" key={record.id}>{fields.map((field) => <td className="max-w-64 truncate px-5 py-3" key={field.id}>{renderValue(record[field.key], field.type)}</td>)}{mode === "published" && <td className="px-5 py-3"><div className="flex justify-end"><Icon label="Bax" onClick={() => show(record)}><Eye className="size-4" /></Icon>{may("Update") && <Icon label="Redaktə et" onClick={() => setDialog({ type: "edit", record })}><Pencil className="size-4" /></Icon>}{may("Delete") && <Icon danger label="Sil" onClick={() => setDialog({ type: "delete", record })}><Trash2 className="size-4" /></Icon>}</div></td>}</tr>)}{!records.length && <tr><td className="px-5 py-12 text-center text-slate-400" colSpan={fields.length + 1}>{status === "loading" ? "Yüklənir..." : mode === "preview" ? "Önizləmə real məlumat göstərmir." : component.config?.emptyMessage ?? "Bu cədvəldə hələ qeyd yoxdur."}</td></tr>}</tbody></table></div>
+      {mode === "published" && pagination.pages > 1 && <footer className="flex items-center justify-between border-t border-slate-200 px-5 py-3"><p className="text-xs font-bold text-slate-400">Səhifə {pagination.page} / {pagination.pages}</p><div className="flex gap-2"><Icon disabled={page <= 1} label="Əvvəlki" onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft className="size-4" /></Icon><Icon disabled={page >= pagination.pages} label="Növbəti" onClick={() => setPage((value) => value + 1)}><ChevronRight className="size-4" /></Icon></div></footer>}
+    </section>
+    {dialog?.type === "create" && <Modal description={`${model.name} cədvəlinə yeni məlumat daxil edin.`} onClose={() => setDialog(null)} title="Yeni qeyd"><RecordForm applicationId={applicationId} fields={visibleFields(model)} language={language} model={model} models={models} onCancel={() => setDialog(null)} onSaved={() => { setDialog(null); notifyMutation(); }} relations={relations} token={token} /></Modal>}
+    {dialog?.type === "edit" && <Modal description="Dəyişikliklər versiya yoxlaması ilə saxlanacaq." onClose={() => setDialog(null)} title="Qeydi redaktə et"><RecordForm applicationId={applicationId} fields={visibleFields(model)} language={language} model={model} models={models} onCancel={() => setDialog(null)} onSaved={() => { setDialog(null); notifyMutation(); }} record={dialog.record} relations={relations} token={token} /></Modal>}
+    {dialog?.type === "detail" && <Modal onClose={() => setDialog(null)} title={model.name}><div className="p-6"><RecordDetails fields={visibleFields(model)} record={dialog.record} /></div></Modal>}
+    {dialog?.type === "delete" && <Modal description="Bu əməliyyat əlaqəli məlumatlara təsir edə bilər." onClose={() => setDialog(null)} title="Qeydi silmək istəyirsiniz?"><div className="flex justify-end gap-3 p-6"><Button variant="secondary" onClick={() => setDialog(null)}>Ləğv et</Button><Button disabled={status === "saving"} variant="danger" onClick={() => remove(dialog.record)}>{status === "saving" ? "Silinir..." : "Bəli, sil"}</Button></div></Modal>}
+  </>;
+}
+
+function RecordForm({ applicationId, fields, language, model, models, onCancel, onSaved, record, relations, submitLabel, token }) {
+  const [form, setForm] = useState(() => initialForm(fields, record));
+  const [relationValues, setRelationValues] = useState({});
+  const [relationOptions, setRelationOptions] = useState({});
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    Promise.all(relations.filter((relation) => relation.sourceModelId === model.id || relation.targetModelId === model.id).map(async (relation) => {
+      const source = relation.sourceModelId === model.id;
+      const relatedModel = models.find((item) => item.id === (source ? relation.targetModelId : relation.sourceModelId));
+      const key = source ? relation.sourceKey : relation.targetKey;
+      if (!relatedModel) return null;
+      const [options, current] = await Promise.all([recordsApi.query(language, token, applicationId, relatedModel.key, { page: 1, limit: 100, direction: "DESC", filters: [] }), record ? recordsApi.related(language, token, applicationId, model.key, record.id, key) : null]);
+      return { key, source, relation, relatedModel, options: options.data.records ?? [], current: current?.data.records?.map((item) => item.id) ?? [] };
+    })).then((items) => { if (!active) return; const valid = items.filter(Boolean); setRelationOptions(Object.fromEntries(valid.map((item) => [item.key, item]))); setRelationValues(Object.fromEntries(valid.map((item) => [item.key, item.current]))); }).catch((requestError) => active && setError(requestError.message));
+    return () => { active = false; };
+  }, [applicationId, language, model.id, model.key, models, record, relations, token]);
+  async function submit(event) {
+    event.preventDefault(); setStatus("saving"); setError("");
+    try {
+      const data = Object.fromEntries(fields.flatMap((field) => !field.required && ["", undefined].includes(form[field.key]) ? [] : [[field.key, form[field.key]]]));
+      const relationPayload = Object.entries(relationValues).map(([key, recordIds]) => ({ key, recordIds }));
+      if (record) await recordsApi.update(language, token, applicationId, model.key, record.id, { data, relations: relationPayload, version: record.version });
+      else await recordsApi.create(language, token, applicationId, model.key, { data, relations: relationPayload });
+      setStatus("saved"); onSaved?.(); if (!record) setForm(initialForm(fields));
+    } catch (requestError) { setError(requestError.code === "RECORD_VERSION_CONFLICT" ? "Qeyd başqa pəncərədə dəyişdirilib. Siyahını yeniləyib təkrar yoxlayın." : requestError.message); setStatus("error"); }
+  }
+  return <form className="p-6" onSubmit={submit}><div className="grid gap-4 sm:grid-cols-2">{fields.map((field) => <RuntimeInput field={field} key={field.id} onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))} value={form[field.key]} />)}{Object.entries(relationOptions).map(([key, item]) => <RelationInput item={item} key={key} onChange={(value) => setRelationValues((current) => ({ ...current, [key]: value }))} value={relationValues[key] ?? []} />)}</div>{error && <InlineError message={error} />}<div className="mt-6 flex justify-end gap-3">{onCancel && <Button variant="secondary" onClick={onCancel}>Ləğv et</Button>}<Button disabled={status === "saving"} type="submit">{status === "saving" ? "Saxlanılır..." : submitLabel ?? "Yadda saxla"}</Button></div></form>;
+}
+
+function RuntimeInput({ field, value, onChange }) {
+  if (field.type === "BOOLEAN") return <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700"><input checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} type="checkbox" />{field.label}</label>;
+  if (["LONG_TEXT", "RICH_TEXT"].includes(field.type)) return <label className="text-sm font-bold text-slate-700 sm:col-span-2">{field.label}<textarea className="mt-2 min-h-28 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} value={value ?? ""} onChange={(event) => onChange(event.target.value)} /></label>;
+  if (["SELECT", "MULTI_SELECT"].includes(field.type)) { const options = field.presentation?.options ?? field.validation?.options ?? []; const multiple = field.type === "MULTI_SELECT"; return <label className="text-sm font-bold text-slate-700">{field.label}<select className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" multiple={multiple} required={field.required} value={multiple ? (Array.isArray(value) ? value : []) : value ?? ""} onChange={(event) => onChange(multiple ? [...event.target.selectedOptions].map((option) => option.value) : event.target.value)}>{!multiple && <option value="">Seçin</option>}{options.map((option) => { const key = typeof option === "object" ? option.value : option; return <option key={String(key)} value={key}>{typeof option === "object" ? option.label : option}</option>; })}</select></label>; }
+  const numeric = ["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field.type);
+  const type = numeric ? "number" : field.type === "DATE" ? "date" : field.type === "DATETIME" ? "datetime-local" : field.type === "TIME" ? "time" : field.type === "EMAIL" ? "email" : field.type === "URL" ? "url" : field.type === "PHONE" ? "tel" : "text";
+  return <label className="text-sm font-bold text-slate-700">{field.label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} type={type} value={value ?? ""} onChange={(event) => onChange(numeric && event.target.value !== "" ? Number(event.target.value) : event.target.value)} /></label>;
+}
+
+function RelationInput({ item, value, onChange }) {
+  const multiple = item.relation.type === "MANY_TO_MANY" || (item.relation.type === "ONE_TO_MANY" && item.source);
+  return <label className="text-sm font-bold text-slate-700">{item.relation.name}<select className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" multiple={multiple} required={item.relation.required && !item.source} value={multiple ? value : value[0] ?? ""} onChange={(event) => onChange(multiple ? [...event.target.selectedOptions].map((option) => option.value) : event.target.value ? [event.target.value] : [])}>{!multiple && <option value="">Seçilməyib</option>}{item.options.map((record) => <option key={record.id} value={record.id}>{recordLabel(record, item.relatedModel)}</option>)}</select></label>;
+}
+
+function RecordDetails({ fields, record }) { return <div className="mt-2 divide-y divide-slate-100">{fields.map((field) => <div className="flex items-start justify-between gap-5 py-3 text-sm" key={field.id}><span className="font-bold text-slate-500">{field.label}</span><span className="max-w-[65%] break-words text-right">{renderValue(record[field.key], field.type)}</span></div>)}<div className="flex justify-between py-3 text-xs text-slate-400"><span>Son dəyişiklik</span><span>{record.updatedAt ? new Date(record.updatedAt).toLocaleString("az-AZ") : "—"}</span></div></div>; }
+function Icon({ danger = false, label, ...props }) { return <button aria-label={label} className={`grid size-9 place-items-center rounded-lg transition disabled:opacity-40 ${danger ? "text-rose-600 hover:bg-rose-50" : "text-slate-500 hover:bg-slate-100"}`} title={label} type="button" {...props} />; }
+function InlineError({ message }) { return <p className="m-4 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{message}</p>; }
+function initialForm(fields, record) { return Object.fromEntries(fields.map((field) => [field.key, record?.[field.key] ?? field.defaultValue ?? (field.type === "BOOLEAN" ? false : field.type === "MULTI_SELECT" ? [] : "")])); }
+function visibleFields(model, keys) { const fields = (model?.fields ?? []).filter((field) => !field.isSystem && field.type !== "RELATION"); return Array.isArray(keys) && keys.length ? fields.filter((field) => keys.includes(field.key)) : fields; }
+function renderValue(value, type) { if (value === null || value === undefined || value === "") return "—"; if (type === "BOOLEAN") return value ? "Bəli" : "Xeyr"; if (Array.isArray(value)) return value.join(", "); return typeof value === "object" ? JSON.stringify(value) : String(value); }
+function recordLabel(record, model) { const field = (model.fields ?? []).find((item) => !item.isSystem && ["TEXT", "EMAIL", "PHONE"].includes(item.type)); return field && record[field.key] ? String(record[field.key]) : record.id; }
