@@ -1,38 +1,38 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice } from "@reduxjs/toolkit";
 
 const liveSlice = createSlice({
-  name: 'live',
+  name: "live",
   initialState: {
-    status: 'idle',
+    status: "idle",
     lastEvent: null,
     lastConnectedAt: null,
     error: null,
   },
   reducers: {
     liveConnecting(state) {
-      state.status = 'connecting'
-      state.error = null
+      state.status = "connecting";
+      state.error = null;
     },
     liveConnected(state) {
-      state.status = 'connected'
-      state.lastConnectedAt = new Date().toISOString()
-      state.error = null
+      state.status = "connected";
+      state.lastConnectedAt = new Date().toISOString();
+      state.error = null;
     },
     liveDisconnected(state) {
-      state.status = 'disconnected'
+      state.status = "disconnected";
     },
     liveFailed(state, action) {
-      state.status = 'failed'
-      state.error = action.payload ?? 'Canlı bağlantı qurulmadı.'
+      state.status = "failed";
+      state.error = action.payload ?? "Canlı bağlantı qurulmadı.";
     },
     liveEventReceived(state, action) {
-      state.lastEvent = action.payload
+      state.lastEvent = action.payload;
     },
     resetLiveState() {
-      return liveSlice.getInitialState()
+      return liveSlice.getInitialState();
     },
   },
-})
+});
 
 export const {
   liveConnected,
@@ -41,5 +41,5 @@ export const {
   liveEventReceived,
   liveFailed,
   resetLiveState,
-} = liveSlice.actions
-export default liveSlice.reducer
+} = liveSlice.actions;
+export default liveSlice.reducer;

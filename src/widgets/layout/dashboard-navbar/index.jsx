@@ -28,12 +28,16 @@ export function DashboardNavbar({ area, onMenuOpen }) {
   const activePage = routeGroup?.pages.find(
     (page) => `${routeGroup.basePath}${page.path}` === location.pathname,
   );
-  const pageTitle = activePage?.name ?? (admin ? "Platform Admin" : "Owner Studio");
+  const pageTitle =
+    activePage?.name ?? (admin ? "Platform Admin" : "Owner Studio");
   const pageIcon = activePage?.icon ?? <Activity className="size-4" />;
-  const today = new Intl.DateTimeFormat(language === "az" ? "az-AZ" : language, {
-    day: "2-digit",
-    month: "short",
-  }).format(new Date());
+  const today = new Intl.DateTimeFormat(
+    language === "az" ? "az-AZ" : language,
+    {
+      day: "2-digit",
+      month: "short",
+    },
+  ).format(new Date());
 
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-5 lg:px-6">
@@ -96,11 +100,15 @@ export function DashboardNavbar({ area, onMenuOpen }) {
             <button
               className="flex size-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-[10px] font-black text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-wait disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500 sm:w-auto sm:px-3"
               disabled={panelTransitionActive}
-              onClick={() => switchPanel(admin ? "/studio/home" : "/admin/home")}
+              onClick={() =>
+                switchPanel(admin ? "/studio/home" : "/admin/home")
+              }
               type="button"
             >
               <ArrowRightLeft className="size-3.5" />
-              <span className="hidden sm:inline">{admin ? "Owner Studio" : "Admin Panel"}</span>
+              <span className="hidden sm:inline">
+                {admin ? "Owner Studio" : "Admin Panel"}
+              </span>
             </button>
           )}
 
@@ -163,7 +171,9 @@ function LiveStatus({ status }) {
           {!connected && (
             <span className="absolute size-4 animate-ping rounded-full bg-current opacity-15" />
           )}
-          <Radio className={`relative size-3.5 ${connected ? "animate-pulse" : ""}`} />
+          <Radio
+            className={`relative size-3.5 ${connected ? "animate-pulse" : ""}`}
+          />
         </span>
       )}
       <span className="hidden sm:inline">{label}</span>

@@ -1,0 +1,50 @@
+import { http } from "@/services/http";
+
+const base = (language, applicationId) => `/${language}/applications/${applicationId}`;
+
+export const applicationsApi = {
+  list: (language, token, workspaceId) => http(`/${language}/workspaces/${workspaceId}/applications`, { token }),
+  create: (language, token, workspaceId, body) => http(`/${language}/workspaces/${workspaceId}/applications`, { method: "POST", token, body }),
+  get: (language, token, applicationId) => http(base(language, applicationId), { token }),
+  update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
+  remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
+  domains: (language, token, applicationId) => http(`${base(language, applicationId)}/domains`, { token }),
+  catalog: (language, token) => http(`/${language}/application-catalog`, { token }),
+};
+
+export const builderApi = {
+  panels: (language, token, applicationId) => http(`${base(language, applicationId)}/panels`, { token }),
+  createPanel: (language, token, applicationId, body) => http(`${base(language, applicationId)}/panels`, { method: "POST", token, body }),
+  updatePanel: (language, token, applicationId, panelId, body) => http(`${base(language, applicationId)}/panels/${panelId}`, { method: "PATCH", token, body }),
+  pages: (language, token, applicationId) => http(`${base(language, applicationId)}/pages`, { token }),
+  page: (language, token, applicationId, pageId) => http(`${base(language, applicationId)}/pages/${pageId}`, { token }),
+  createPage: (language, token, applicationId, body) => http(`${base(language, applicationId)}/pages`, { method: "POST", token, body }),
+  updatePage: (language, token, applicationId, pageId, body) => http(`${base(language, applicationId)}/pages/${pageId}`, { method: "PATCH", token, body }),
+  removePage: (language, token, applicationId, pageId) => http(`${base(language, applicationId)}/pages/${pageId}`, { method: "DELETE", token }),
+  reorderPages: (language, token, applicationId, panelId, body) => http(`${base(language, applicationId)}/panels/${panelId}/pages/order`, { method: "PUT", token, body }),
+  pageTemplates: (language, token, applicationId) => http(`${base(language, applicationId)}/page-templates`, { token }),
+  createPageFromTemplate: (language, token, applicationId, body) => http(`${base(language, applicationId)}/pages/from-template`, { method: "POST", token, body }),
+  componentRegistry: (language, token, applicationId) => http(`${base(language, applicationId)}/component-registry`, { token }),
+  components: (language, token, applicationId, pageId) => http(`${base(language, applicationId)}/pages/${pageId}/components`, { token }),
+  createComponent: (language, token, applicationId, pageId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components`, { method: "POST", token, body }),
+  updateComponent: (language, token, applicationId, pageId, componentId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components/${componentId}`, { method: "PATCH", token, body }),
+  removeComponent: (language, token, applicationId, pageId, componentId) => http(`${base(language, applicationId)}/pages/${pageId}/components/${componentId}`, { method: "DELETE", token }),
+  updateLayout: (language, token, applicationId, pageId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components/layout`, { method: "PUT", token, body }),
+};
+
+export const publishingApi = {
+  draft: (language, token, applicationId) => http(`${base(language, applicationId)}/draft`, { token }),
+  validate: (language, token, applicationId) => http(`${base(language, applicationId)}/publish/validate`, { method: "POST", token }),
+  publish: (language, token, applicationId, body) => http(`${base(language, applicationId)}/publish`, { method: "POST", token, body }),
+  versions: (language, token, applicationId) => http(`${base(language, applicationId)}/versions`, { token }),
+  createPreview: (language, token, applicationId, body = { ttlSeconds: 300 }) =>
+    http(`${base(language, applicationId)}/preview-tokens`, { method: "POST", token, body }),
+  previewBootstrap: (language, previewToken) =>
+    http(`/${language}/preview/${previewToken}/bootstrap`),
+  previewPage: (language, previewToken, panelSlug, pageSlug) =>
+    http(`/${language}/preview/${previewToken}/panels/${panelSlug}/pages/${pageSlug}`),
+  runtimeBootstrap: (language, token, applicationId) =>
+    http(`${base(language, applicationId)}/runtime/bootstrap`, { token }),
+  runtimePage: (language, token, applicationId, panelSlug, pageSlug) =>
+    http(`${base(language, applicationId)}/runtime/panels/${panelSlug}/pages/${pageSlug}`, { token }),
+};

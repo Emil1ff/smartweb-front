@@ -9,6 +9,7 @@ import { canOpenPage } from "@/utils/accessControl";
 import { DashboardNavbar, Footer, Sidenav } from "@/widgets/layout";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
+import { RouteErrorBoundary } from "@/components/common";
 
 export function Dashboard({ area = "studio" }) {
   useDocumentTitle();
@@ -42,14 +43,14 @@ export function Dashboard({ area = "studio" }) {
         open={mobileOpen}
         user={user}
       />
-      <div className="lg:pl-72">
+      <div className="lg:pl-65">
         <DashboardNavbar area={area} onMenuOpen={() => setMobileOpen(true)} />
-        <main className="dashboard-main mx-auto min-h-[calc(100vh-7rem)] max-w-[1500px] p-4 sm:p-7 lg:p-8">
+        <main className="dashboard-main mx-auto min-h-[calc(100vh-7rem)] p-4 sm:p-7 lg:p-8">
           <Routes>
             <Route index element={<Navigate replace to="home" />} />
             {pages.map((page) => (
               <Route
-                element={page.element}
+                element={<RouteErrorBoundary>{page.element}</RouteErrorBoundary>}
                 key={page.path}
                 path={page.path.replace(/^\//, "")}
               />

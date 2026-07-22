@@ -1,68 +1,63 @@
-import { BellRing, Boxes, FileClock, KeyRound, LayoutDashboard, QrCode, ShieldCheck, Users } from 'lucide-react'
+import { BellRing, Boxes, FileClock, KeyRound, LayoutDashboard, QrCode, ShieldCheck, Users } from "lucide-react";
 import {
   AdminAuditPage,
   AdminHomePage,
   AdminNotificationsPage,
+  ApplicationsPage,
   HomePage,
   IamPage,
-  ProfilePage,
   NotificationsInboxPage,
+  ProfilePage,
   QrLoginApprovalPage,
   SecurityPage,
   UsersPage,
   WorkspacesPage,
-} from '@/configs/dashboardLazyPages'
-import {
-  ForgotPasswordPage,
-  GoogleCallbackPage,
-  RegisterPage,
-  ResetPasswordPage,
-  SignInPage,
-  TwoFactorLoginPage,
-  VerifyEmailPage,
-} from '@/configs/authLazyPages'
+} from "@/configs/dashboardLazyPages";
+import { ApplicationInvitationPage, ForgotPasswordPage, GoogleCallbackPage, RegisterPage, ResetPasswordPage, SignInPage, TwoFactorLoginPage, VerifyEmailPage } from "@/configs/authLazyPages";
 
-const icon = { className: 'size-5' }
+const icon = { className: "size-5" };
 
 export const routes = [
   {
-    layout: 'admin',
-    basePath: '/admin',
+    layout: "admin",
+    basePath: "/admin",
     pages: [
-      { icon: <LayoutDashboard {...icon} />, name: 'İcmal', path: '/home', element: <AdminHomePage /> },
-      { icon: <FileClock {...icon} />, name: 'Audit jurnalı', path: '/audit', element: <AdminAuditPage />, permissions: ['Audit.View'] },
-      { icon: <KeyRound {...icon} />, name: 'Rol və icazələr', path: '/access-control', element: <IamPage />, permissions: ['Roles.View', 'Permissions.View'] },
-      { icon: <Users {...icon} />, name: 'İstifadəçilər', path: '/users', element: <UsersPage />, permissions: ['Users.View'] },
-      { icon: <BellRing {...icon} />, name: 'Bildirişlər', path: '/notifications', element: <AdminNotificationsPage />, permissions: ['Notifications.ViewSent', 'Notifications.Send'] },
-      { icon: <Boxes {...icon} />, name: 'Bütün iş sahələri', path: '/workspaces', element: <WorkspacesPage adminMode /> },
-      { name: 'Profil', path: '/profile', element: <ProfilePage />, hidden: true },
-      { name: 'Bildiriş mərkəzi', path: '/notification-center', element: <NotificationsInboxPage />, hidden: true },
+      { icon: <LayoutDashboard {...icon} />, name: "İcmal", path: "/home", element: <AdminHomePage /> },
+      { icon: <FileClock {...icon} />, name: "Audit jurnalı", path: "/audit", element: <AdminAuditPage />, permissions: ["Audit.View"] },
+      { icon: <KeyRound {...icon} />, name: "Rol və icazələr", path: "/access-control", element: <IamPage />, permissions: ["Roles.View", "Permissions.View"] },
+      { icon: <Users {...icon} />, name: "İstifadəçilər", path: "/users", element: <UsersPage />, permissions: ["Users.View"] },
+      { icon: <BellRing {...icon} />, name: "Bildirişlər", path: "/notifications", element: <AdminNotificationsPage />, permissions: ["Notifications.ViewSent", "Notifications.Send"] },
+      { icon: <Boxes {...icon} />, name: "Bütün iş sahələri", path: "/workspaces", element: <WorkspacesPage adminMode /> },
+      { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },
+      { name: "Bildiriş mərkəzi", path: "/notification-center", element: <NotificationsInboxPage />, hidden: true },
     ],
   },
   {
-    layout: 'studio',
-    basePath: '/studio',
+    layout: "studio",
+    basePath: "/studio",
     pages: [
-      { icon: <LayoutDashboard {...icon} />, name: 'Ana səhifə', path: '/home', element: <HomePage /> },
-      { icon: <Boxes {...icon} />, name: 'İş sahələrim', path: '/workspaces', element: <WorkspacesPage /> },
-      { icon: <ShieldCheck {...icon} />, name: 'Hesab və təhlükəsizlik', path: '/security', element: <SecurityPage /> },
-      { icon: <QrCode {...icon} />, name: 'QR giriş təsdiqi', path: '/qr-login', element: <QrLoginApprovalPage /> },
-      { name: 'Profil', path: '/profile', element: <ProfilePage />, hidden: true },
-      { name: 'Bildiriş mərkəzi', path: '/notifications', element: <NotificationsInboxPage />, hidden: true },
+      { icon: <LayoutDashboard {...icon} />, name: "Ana səhifə", path: "/home", element: <HomePage /> },
+      { icon: <Boxes {...icon} />, name: "İş sahələrim", path: "/workspaces", element: <WorkspacesPage /> },
+      { icon: <ShieldCheck {...icon} />, name: "Hesab və təhlükəsizlik", path: "/security", element: <SecurityPage /> },
+      { icon: <QrCode {...icon} />, name: "QR giriş təsdiqi", path: "/qr-login", element: <QrLoginApprovalPage /> },
+      { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },
+      { name: "Bildiriş mərkəzi", path: "/notifications", element: <NotificationsInboxPage />, hidden: true },
+      { name: "İş sahəsinin sistemləri", path: "/workspaces/:workspaceId/applications", element: <ApplicationsPage />, hidden: true },
     ],
   },
   {
-    layout: 'auth',
+    layout: "auth",
     pages: [
-      { name: 'Giriş', path: '/sign-in', element: <SignInPage /> },
-      { name: 'Qeydiyyat', path: '/register', element: <RegisterPage /> },
-      { name: 'Şifrəni unutdum', path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { name: 'Şifrəni yenilə', path: '/reset-password', element: <ResetPasswordPage /> },
-      { name: 'E-poçtu təsdiqlə', path: '/verify-email', element: <VerifyEmailPage /> },
-      { name: '2FA təsdiqi', path: '/two-factor', element: <TwoFactorLoginPage /> },
-      { name: 'Google callback', path: '/google/callback', element: <GoogleCallbackPage /> },
+      { name: "Giriş", path: "/sign-in", element: <SignInPage /> },
+      { name: "Qeydiyyat", path: "/register", element: <RegisterPage /> },
+      { name: "Şifrəni unutdum", path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { name: "Şifrəni yenilə", path: "/reset-password", element: <ResetPasswordPage /> },
+      { name: "E-poçtu təsdiqlə", path: "/verify-email", element: <VerifyEmailPage /> },
+      { name: "2FA təsdiqi", path: "/two-factor", element: <TwoFactorLoginPage /> },
+      { name: "Google callback", path: "/google/callback", element: <GoogleCallbackPage /> },
+      { name: "Tətbiq dəvəti", path: "/application-invitation", element: <ApplicationInvitationPage /> },
     ],
   },
-]
+];
 
-export default routes
+export default routes;

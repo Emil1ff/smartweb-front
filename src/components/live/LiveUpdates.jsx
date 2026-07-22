@@ -42,12 +42,24 @@ export function LiveUpdates({ area }) {
     const seen = new Set();
     let refreshTimer;
     const connectTimer = setTimeout(() => socket.connect(), 80);
-    let pending = { users: false, iam: false, workspaces: false, me: false, notifications: false };
+    let pending = {
+      users: false,
+      iam: false,
+      workspaces: false,
+      me: false,
+      notifications: false,
+    };
     dispatch(liveConnecting());
 
     const flush = async () => {
       const work = pending;
-      pending = { users: false, iam: false, workspaces: false, me: false, notifications: false };
+      pending = {
+        users: false,
+        iam: false,
+        workspaces: false,
+        me: false,
+        notifications: false,
+      };
       const current = runtime.current;
       if (work.users && area === "admin")
         dispatch(fetchUsers(current.userFilters));

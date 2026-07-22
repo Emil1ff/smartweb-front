@@ -1,7 +1,7 @@
-import { Dashboard } from './dashboard'
+import { Dashboard } from "./dashboard";
 
 export function Studio() {
-  return <Dashboard area="studio" />
+  return <Dashboard area="studio" />;
 }
 
-export default Studio
+export default Studio;
