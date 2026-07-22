@@ -80,6 +80,33 @@ export const createRelation = createMutation(
   (language, token, { applicationId, input }) => schemaApi.createRelation(language, token, applicationId, input),
   (data) => data.relation,
 );
+export const previewSchemaDeletion = createAsyncThunk(
+  "builder/previewSchemaDeletion",
+  async ({ applicationId, kind, modelId, relationId }, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      const response = kind === "model"
+        ? await schemaApi.modelDeletionImpact(language, token, applicationId, modelId)
+        : await schemaApi.relationDeletionImpact(language, token, applicationId, relationId);
+      return { kind, modelId, relationId, ...response.data };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+export const deleteSchemaResource = createAsyncThunk(
+  "builder/deleteSchemaResource",
+  async ({ applicationId, kind, modelId, relationId, confirmation }, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      if (kind === "model") await schemaApi.removeModel(language, token, applicationId, modelId, confirmation);
+      else await schemaApi.removeRelation(language, token, applicationId, relationId, confirmation);
+      return { kind, modelId, relationId };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
 export const publishApplication = createAsyncThunk(
   "builder/publish",
   async ({ applicationId }, { getState, rejectWithValue }) => {
@@ -159,6 +186,13 @@ const builderSlice = createSlice({
         }
       })
       .addCase(createRelation.fulfilled, (state, action) => { state.relations.push(action.payload); })
+      .addCase(deleteSchemaResource.fulfilled, (state, action) => {
+        if (action.payload.kind === "relation") state.relations = state.relations.filter((item) => item.id !== action.payload.relationId);
+        else {
+          state.models = state.models.filter((item) => item.id !== action.payload.modelId);
+          state.relations = state.relations.filter((item) => item.sourceModelId !== action.payload.modelId && item.targetModelId !== action.payload.modelId);
+        }
+      })
       .addCase(publishApplication.fulfilled, (state, action) => {
         state.versions.unshift(action.payload.version);
         state.draft = action.payload.draft;

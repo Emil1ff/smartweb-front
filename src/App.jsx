@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import {
   AreaRoute,
@@ -9,6 +9,10 @@ import { Admin, Auth, Studio } from "@/layouts";
 import { NotFound } from "@/pages/404";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
 import { PanelTransitionProvider } from "@/components/transitions/PanelTransitionProvider";
+
+const ApplicationStudioPage = lazy(() => import("@/pages/studio/application"));
+const PreviewRuntimePage = lazy(() => import("@/pages/runtime").then((module) => ({ default: module.PreviewRuntimePage })));
+const PublishedRuntimePage = lazy(() => import("@/pages/runtime"));
 
 function PageLoader() {
   return (
@@ -50,6 +54,19 @@ export default function App() {
               </ProtectedRoute>
             }
             path="/studio/*"
+          />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AreaRoute area="studio"><ApplicationStudioPage /></AreaRoute>
+              </ProtectedRoute>
+            }
+            path="/studio/applications/:applicationId/:section?"
+          />
+          <Route element={<PreviewRuntimePage />} path="/:lang/preview/:previewToken/:panelSlug?/:pageSlug?" />
+          <Route
+            element={<ProtectedRoute><PublishedRuntimePage /></ProtectedRoute>}
+            path="/app/:applicationId/:panelSlug?/:pageSlug?"
           />
           <Route element={<Navigate replace to="/" />} path="/dashboard/*" />
           <Route element={<Auth />} path="/auth/*" />

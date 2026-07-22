@@ -20,4 +20,3 @@ export const NotificationsInboxPage = lazy(
   () => import("@/pages/dashboard/notifications"),
 );
 export const ApplicationsPage = lazy(() => import("@/pages/studio/applications"));
-export const ApplicationStudioPage = lazy(() => import("@/pages/studio/application"));

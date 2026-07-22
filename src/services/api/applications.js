@@ -37,4 +37,14 @@ export const publishingApi = {
   validate: (language, token, applicationId) => http(`${base(language, applicationId)}/publish/validate`, { method: "POST", token }),
   publish: (language, token, applicationId, body) => http(`${base(language, applicationId)}/publish`, { method: "POST", token, body }),
   versions: (language, token, applicationId) => http(`${base(language, applicationId)}/versions`, { token }),
+  createPreview: (language, token, applicationId, body = { ttlSeconds: 300 }) =>
+    http(`${base(language, applicationId)}/preview-tokens`, { method: "POST", token, body }),
+  previewBootstrap: (language, previewToken) =>
+    http(`/${language}/preview/${previewToken}/bootstrap`),
+  previewPage: (language, previewToken, panelSlug, pageSlug) =>
+    http(`/${language}/preview/${previewToken}/panels/${panelSlug}/pages/${pageSlug}`),
+  runtimeBootstrap: (language, token, applicationId) =>
+    http(`${base(language, applicationId)}/runtime/bootstrap`, { token }),
+  runtimePage: (language, token, applicationId, panelSlug, pageSlug) =>
+    http(`${base(language, applicationId)}/runtime/panels/${panelSlug}/pages/${pageSlug}`, { token }),
 };

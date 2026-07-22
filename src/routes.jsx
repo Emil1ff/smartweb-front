@@ -3,7 +3,6 @@ import {
   AdminAuditPage,
   AdminHomePage,
   AdminNotificationsPage,
-  ApplicationStudioPage,
   ApplicationsPage,
   HomePage,
   IamPage,
@@ -44,7 +43,6 @@ export const routes = [
       { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },
       { name: "Bildiriş mərkəzi", path: "/notifications", element: <NotificationsInboxPage />, hidden: true },
       { name: "İş sahəsinin sistemləri", path: "/workspaces/:workspaceId/applications", element: <ApplicationsPage />, hidden: true },
-      { name: "Application Studio", path: "/applications/:applicationId/:section?", element: <ApplicationStudioPage />, hidden: true },
     ],
   },
   {

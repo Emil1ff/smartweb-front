@@ -6,6 +6,7 @@ import uiReducer from "./slices/uiSlice";
 import usersReducer from "./slices/usersSlice";
 import workspacesReducer from "./slices/workspacesSlice";
 import liveReducer from "./slices/liveSlice";
+import runtimeReducer from "./slices/runtimeSlice";
 import notificationsReducer from "./slices/notificationsSlice";
 import applicationsReducer from "./slices/applicationsSlice";
 import builderReducer from "./slices/builderSlice";
@@ -19,6 +20,7 @@ export const store = configureStore({
     users: usersReducer,
     iam: iamReducer,
     live: liveReducer,
+    runtime: runtimeReducer,
     notifications: notificationsReducer,
     applications: applicationsReducer,
     builder: builderReducer,
