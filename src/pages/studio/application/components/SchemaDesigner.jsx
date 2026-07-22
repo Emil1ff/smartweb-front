@@ -1,0 +1,194 @@
+import { Database, GitBranch, List, Plus, Table2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
+import { hasAvailableRelationPair } from "../schemaRelations";
+
+const NODE_WIDTH = 272;
+const NODE_HEIGHT = 258;
+const COLUMN_GAP = 112;
+const ROW_GAP = 70;
+const PADDING = 36;
+
+const relationStyles = {
+  ONE_TO_ONE: { color: "#4f46e5", label: "Bir-bir", cardinality: "1 : 1" },
+  ONE_TO_MANY: { color: "#0891b2", label: "Bir-çox", cardinality: "1 : N" },
+  MANY_TO_MANY: { color: "#d97706", label: "Çox-çox", cardinality: "N : N" },
+};
+
+export function SchemaDesigner({ builder, onCreateModel, onCreateField, onCreateRelation }) {
+  const [view, setView] = useState("diagram");
+  const relationAvailable = hasAvailableRelationPair(builder.models, builder.relations);
+
+  return (
+    <>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Schema designer</p>
+          <h1 className="mt-1 text-2xl font-black text-slate-950">Məlumat modeli</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Cədvəlləri və onların açar əsaslı əlaqələrini vahid sxemdə idarə edin.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onCreateModel}><Plus className="size-4" /> Cədvəl</Button>
+          <Button disabled={!builder.models.length} variant="secondary" onClick={onCreateField}>Sütun</Button>
+          <Button disabled={!relationAvailable} variant="secondary" onClick={onCreateRelation}>Əlaqə</Button>
+        </div>
+      </header>
+
+      {!builder.models.length ? (
+        <PageState type="empty" title="Hələ cədvəl yoxdur" onAction={onCreateModel} actionLabel="Cədvəl yarat" />
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+              <button className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${view === "diagram" ? "bg-slate-950 text-white" : "text-slate-500"}`} onClick={() => setView("diagram")} type="button">
+                <GitBranch className="size-4" /> Diaqram
+              </button>
+              <button className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${view === "tables" ? "bg-slate-950 text-white" : "text-slate-500"}`} onClick={() => setView("tables")} type="button">
+                <List className="size-4" /> Cədvəllər
+              </button>
+            </div>
+            <p className="text-xs font-semibold text-slate-500">
+              Hər iki cədvəl arasında yalnız bir aktiv əlaqə yaradıla bilər.
+            </p>
+          </div>
+          {view === "diagram" ? <SchemaDiagram models={builder.models} relations={builder.relations} /> : <TableList models={builder.models} />}
+        </>
+      )}
+    </>
+  );
+}
+
+function SchemaDiagram({ models, relations }) {
+  const [selectedId, setSelectedId] = useState(relations[0]?.id ?? null);
+  const layout = useMemo(() => createLayout(models), [models]);
+  const activeId = relations.some((relation) => relation.id === selectedId) ? selectedId : relations[0]?.id ?? null;
+  const selected = relations.find((relation) => relation.id === activeId) ?? null;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Cədvəl əlaqələri diaqramı">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div className="flex items-center gap-2">
+          <span className="grid size-9 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Database className="size-4" /></span>
+          <div><h2 className="text-sm font-black text-slate-900">Database diaqramı</h2><p className="text-xs text-slate-400">Ox mənbədən hədəfə yönəlir</p></div>
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
+          {Object.entries(relationStyles).map(([type, style]) => <span className="flex items-center gap-1.5" key={type}><span className="size-2.5 rounded-full" style={{ backgroundColor: style.color }} />{style.label}</span>)}
+        </div>
+      </div>
+
+      <div className="overflow-auto bg-[radial-gradient(circle_at_1px_1px,#cbd5e1_1px,transparent_0)] bg-[size:22px_22px]">
+        <div className="relative" style={{ width: layout.width, height: layout.height }}>
+          <svg className="absolute inset-0 size-full" role="img" aria-label={`${models.length} cədvəl və ${relations.length} əlaqə`}>
+            <defs>
+              {Object.entries(relationStyles).map(([type, style]) => (
+                <marker id={`arrow-${type}`} key={type} markerHeight="8" markerWidth="8" orient="auto" refX="7" refY="4">
+                  <path d="M0,0 L8,4 L0,8 Z" fill={style.color} />
+                </marker>
+              ))}
+            </defs>
+            {relations.map((relation) => {
+              const source = layout.positions.get(relation.sourceModelId);
+              const target = layout.positions.get(relation.targetModelId);
+              if (!source || !target) return null;
+              const geometry = edgeGeometry(source, target);
+              const style = relationStyles[relation.type] ?? relationStyles.ONE_TO_MANY;
+              const active = activeId === relation.id;
+              const label = `${relation.sourceKey} → ${relation.targetKey}`;
+              const labelWidth = Math.max(116, Math.min(250, label.length * 7 + 24));
+              return (
+                <g key={relation.id}>
+                  <path d={geometry.path} fill="none" markerEnd={`url(#arrow-${relation.type})`} stroke={style.color} strokeLinecap="round" strokeWidth={active ? 4 : 2.5} />
+                  <path d={geometry.path} fill="none" onClick={() => setSelectedId(relation.id)} role="button" stroke="transparent" strokeWidth="18" className="cursor-pointer" />
+                  <g className="cursor-pointer" onClick={() => setSelectedId(relation.id)}>
+                    <rect fill="white" height="28" rx="9" stroke={style.color} strokeWidth={active ? 2 : 1} width={labelWidth} x={geometry.labelX - labelWidth / 2} y={geometry.labelY - 14} />
+                    <text dominantBaseline="middle" fill="#334155" fontSize="11" fontWeight="700" textAnchor="middle" x={geometry.labelX} y={geometry.labelY}>{truncate(label, 32)}</text>
+                  </g>
+                </g>
+              );
+            })}
+          </svg>
+
+          {models.map((model) => {
+            const position = layout.positions.get(model.id);
+            const connected = relations.filter((relation) => relation.sourceModelId === model.id || relation.targetModelId === model.id);
+            const selectedConnection = selected && (selected.sourceModelId === model.id || selected.targetModelId === model.id);
+            return (
+              <article className={`absolute overflow-hidden rounded-2xl border bg-white shadow-lg shadow-slate-200/70 ${selectedConnection ? "border-indigo-400 ring-4 ring-indigo-100" : "border-slate-200"}`} key={model.id} style={{ left: position.x, top: position.y, width: NODE_WIDTH, height: NODE_HEIGHT }}>
+                <header className="flex items-center justify-between border-b border-slate-200 bg-slate-950 px-4 py-3 text-white">
+                  <div className="min-w-0"><h3 className="truncate text-sm font-black">{model.name}</h3><p className="truncate text-[11px] text-slate-400">{model.key}</p></div>
+                  <span className="rounded-lg bg-white/10 px-2 py-1 text-[10px] font-bold">{connected.length} əlaqə</span>
+                </header>
+                <div className="divide-y divide-slate-100">
+                  {(model.fields ?? []).slice(0, 5).map((field) => {
+                    const keyActive = selected && ((selected.sourceModelId === model.id && selected.sourceKey === field.key) || (selected.targetModelId === model.id && selected.targetKey === field.key));
+                    return <div className={`flex items-center justify-between gap-3 px-4 py-2.5 text-xs ${keyActive ? "bg-indigo-50" : "bg-white"}`} key={field.id}><span className="truncate font-bold text-slate-700">{field.key}</span><span className="shrink-0 text-[10px] font-semibold text-slate-400">{field.type}</span></div>;
+                  })}
+                </div>
+                {(model.fields ?? []).length > 5 && <p className="border-t border-slate-100 px-4 py-2 text-[11px] font-semibold text-slate-400">+{model.fields.length - 5} sütun</p>}
+                {!model.fields?.length && <p className="px-4 py-8 text-center text-xs text-slate-400">Sütun yoxdur</p>}
+              </article>
+            );
+          })}
+        </div>
+      </div>
+
+      {selected ? <RelationDetails relation={selected} /> : <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">Əlaqə yaratdıqdan sonra istiqamət və açarlar burada görünəcək.</div>}
+    </section>
+  );
+}
+
+function RelationDetails({ relation }) {
+  const style = relationStyles[relation.type] ?? relationStyles.ONE_TO_MANY;
+  return (
+    <div className="grid gap-4 border-t border-slate-200 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2"><span className="size-2.5 rounded-full" style={{ backgroundColor: style.color }} /><h3 className="text-sm font-black text-slate-900">{relation.name}</h3><span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500">{style.cardinality}</span></div>
+        <p className="mt-1 text-xs text-slate-500"><b className="text-slate-700">{relation.sourceModel?.name ?? "Mənbə"}</b> · <code className="font-bold text-indigo-600">{relation.sourceKey}</code> → <b className="text-slate-700">{relation.targetModel?.name ?? "Hədəf"}</b> · <code className="font-bold text-cyan-700">{relation.targetKey}</code></p>
+      </div>
+      <div className="flex gap-2 text-[11px] font-bold text-slate-500"><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">{style.label}</span><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">Silinmə: {relation.onDelete}</span>{relation.required && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-700">Məcburi</span>}</div>
+    </div>
+  );
+}
+
+function TableList({ models }) {
+  return <div className="grid gap-4 xl:grid-cols-2">{models.map((model) => <section className="dashboard-card p-5" key={model.id}><div className="flex justify-between"><div><h2 className="font-bold text-slate-900">{model.name}</h2><p className="text-xs text-slate-400">{model.key}</p></div><span className="flex items-center gap-1 text-xs font-bold text-indigo-600"><Table2 className="size-3.5" />{model.ownershipMode}</span></div><div className="mt-4 space-y-2">{(model.fields ?? []).map((field) => <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm" key={field.id}><b>{field.label}</b><span className="text-slate-400">{field.type}</span></div>)}</div></section>)}</div>;
+}
+
+function createLayout(models) {
+  const columns = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(models.length))));
+  const rows = Math.ceil(models.length / columns);
+  const positions = new Map(models.map((model, index) => [model.id, {
+    x: PADDING + (index % columns) * (NODE_WIDTH + COLUMN_GAP),
+    y: PADDING + Math.floor(index / columns) * (NODE_HEIGHT + ROW_GAP),
+  }]));
+  return {
+    positions,
+    width: Math.max(720, PADDING * 2 + columns * NODE_WIDTH + (columns - 1) * COLUMN_GAP),
+    height: Math.max(420, PADDING * 2 + rows * NODE_HEIGHT + (rows - 1) * ROW_GAP),
+  };
+}
+
+function edgeGeometry(source, target) {
+  if (source.x === target.x) {
+    const down = source.y < target.y;
+    const startX = source.x + NODE_WIDTH / 2;
+    const startY = down ? source.y + NODE_HEIGHT : source.y;
+    const endY = down ? target.y : target.y + NODE_HEIGHT;
+    const middleY = (startY + endY) / 2;
+    return { path: `M ${startX} ${startY} C ${startX + 80} ${middleY}, ${startX + 80} ${middleY}, ${startX} ${endY}`, labelX: startX + 80, labelY: middleY };
+  }
+  const right = source.x < target.x;
+  const startX = right ? source.x + NODE_WIDTH : source.x;
+  const endX = right ? target.x : target.x + NODE_WIDTH;
+  const startY = source.y + NODE_HEIGHT / 2;
+  const endY = target.y + NODE_HEIGHT / 2;
+  const middleX = (startX + endX) / 2;
+  return { path: `M ${startX} ${startY} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`, labelX: middleX, labelY: (startY + endY) / 2 };
+}
+
+function truncate(value, max) {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
