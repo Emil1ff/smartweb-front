@@ -1,90 +1,116 @@
-import { FileUp, Plus, Send, Users } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { PageState } from "@/components/ui/PageState";
-import { createApplicationRole, createRecord, fetchApplicationAccess, fetchAssets, fetchRecords, inviteApplicationMember, uploadAsset } from "@/store/slices/applicationResourcesSlice";
 import { applicationSystemApi } from "@/services/api";
-import { updateApplication } from "@/store/slices/applicationsSlice";
-
-export function DataSection({ applicationId, models, active }) {
-  const dispatch = useDispatch();
-  const resources = useSelector((state) => state.applicationResources);
-  const [modelKey, setModelKey] = useState(models[0]?.key ?? "");
-  const [creating, setCreating] = useState(false);
-  useEffect(() => { if (active && modelKey) dispatch(fetchRecords({ applicationId, modelKey })); }, [active, applicationId, dispatch, modelKey]);
-  const model = models.find((item) => item.key === modelKey);
-  const records = resources.recordsByModel[modelKey] ?? [];
-  return <><Heading title="Məlumatlar" text="Yaratdığınız cədvəllərin real qeydlərini idarə edin." actions={<><select className="rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold" value={modelKey} onChange={(e) => setModelKey(e.target.value)}>{models.map((item) => <option key={item.id} value={item.key}>{item.name}</option>)}</select><Button disabled={!model || !active} onClick={() => setCreating(true)}><Plus className="size-4" /> Qeyd</Button></>} />{!active ? <PageState type="empty" title="Əvvəlcə sistemi yayımlayın" description="Record API yalnız aktiv yayımlanmış schema üzərində işləyir." /> : !models.length ? <PageState type="empty" title="Əvvəlcə məlumat cədvəli yaradın" /> : resources.status === "loading" && !records.length ? <PageState type="loading" title="Qeydlər yüklənir" /> : resources.status === "failed" ? <PageState type="error" title="Qeydlər alınmadı" description={resources.error?.message} onAction={() => dispatch(fetchRecords({ applicationId, modelKey }))} actionLabel="Yenidən yoxla" /> : <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{(model?.fields ?? []).map((field) => <th className="px-4 py-3" key={field.id}>{field.label}</th>)}<th className="px-4 py-3">Yenilənib</th></tr></thead><tbody className="divide-y divide-slate-100">{records.map((record) => <tr key={record.id}>{(model?.fields ?? []).map((field) => <td className="max-w-56 truncate px-4 py-3" key={field.id}>{renderValue(record.data?.[field.key])}</td>)}<td className="px-4 py-3 text-slate-400">{formatDate(record.updatedAt)}</td></tr>)}</tbody></table></div>{!records.length && <p className="p-8 text-center text-sm text-slate-400">Bu cədvəldə qeyd yoxdur.</p>}</div>}{creating && <RecordModal applicationId={applicationId} model={model} onClose={() => setCreating(false)} />}</>;
-}
-
-export function AccessSection({ applicationId, rbac = false }) {
-  const dispatch = useDispatch();
-  const resources = useSelector((state) => state.applicationResources);
-  const [dialog, setDialog] = useState(null);
-  useEffect(() => { dispatch(fetchApplicationAccess({ applicationId, includeRbac: rbac })); }, [applicationId, dispatch, rbac]);
-  const members = Array.isArray(resources.members) ? resources.members : [];
-  const invitations = Array.isArray(resources.invitations) ? resources.invitations : [];
-  const roles = Array.isArray(resources.roles) ? resources.roles : [];
-  if (resources.status === "loading" && !resources.access) return <PageState type="loading" title="Giriş qaydaları yüklənir" />;
-  return <><Heading title={rbac ? "Rol və icazələr" : "İstifadəçilər və dəvətlər"} text={rbac ? "Bu sistemə məxsus rollar kök platforma rollarından tam ayrıdır." : "Sistemə girişi olan üzvləri və gözləyən dəvətləri idarə edin."} actions={<Button onClick={() => setDialog(rbac ? "role" : "invite")}><Plus className="size-4" /> {rbac ? "Rol yarat" : "Dəvət et"}</Button>} />{rbac ? <div className="grid gap-4 md:grid-cols-2">{roles.map((role) => <Card key={role.id}><h2 className="font-bold text-slate-900">{role.name}</h2><p className="mt-1 text-sm text-slate-500">{role.description || "Açıqlama yoxdur"}</p><p className="mt-4 text-xs font-bold text-indigo-600">{role.permissions?.length ?? role.permissionIds?.length ?? 0} icazə</p></Card>)}</div> : <><Card><h2 className="flex items-center gap-2 font-bold"><Users className="size-4" /> Aktiv üzvlər</h2><div className="mt-4 divide-y divide-slate-100">{members.map((member) => <div className="flex items-center justify-between py-3" key={member.id}><div><p className="font-semibold text-slate-800">{member.user?.displayName ?? member.user?.email ?? member.email}</p><p className="text-xs text-slate-400">{member.status}</p></div><span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{member.roles?.map((r) => r.name).join(", ") || member.role || "MEMBER"}</span></div>)}</div></Card><Card className="mt-4"><h2 className="font-bold">Gözləyən dəvətlər</h2><div className="mt-3 space-y-2">{invitations.map((item) => <div className="flex justify-between rounded-xl bg-slate-50 p-3 text-sm" key={item.id}><span>{item.email}</span><span className="text-slate-400">{item.status}</span></div>)}</div></Card></>}{dialog && <AccessModal type={dialog} applicationId={applicationId} onClose={() => setDialog(null)} />}</>;
-}
+import { fetchAssets, uploadAsset } from "@/store/slices/applicationResourcesSlice";
 
 export function FilesSection({ applicationId }) {
   const dispatch = useDispatch();
   const { assets, status, error } = useSelector((state) => state.applicationResources);
-  useEffect(() => { dispatch(fetchAssets(applicationId)); }, [applicationId, dispatch]);
-  async function upload(event) { const file = event.target.files?.[0]; if (file) await dispatch(uploadAsset({ applicationId, file })); event.target.value = ""; }
-  return <><Heading title="Fayllar" text="Şəkil və sənədləri tətbiqin təhlükəsiz fayl anbarında saxlayın." actions={<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white"><FileUp className="size-4" /> Fayl yüklə<input className="hidden" type="file" onChange={upload} /></label>} />{error?.message && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error.message}</p>}{status === "loading" && !assets.length ? <PageState type="loading" title="Fayllar yüklənir" /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{assets.map((asset) => <Card key={asset.id}><div className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><FileUp className="size-5" /></div><h2 className="mt-4 truncate font-bold">{asset.originalName ?? asset.fileName}</h2><p className="mt-1 text-xs text-slate-400">{asset.mimeType} · {formatSize(asset.size)}</p></Card>)}</div>}</>;
+
+  useEffect(() => {
+    dispatch(fetchAssets(applicationId));
+  }, [applicationId, dispatch]);
+
+  async function upload(event) {
+    const file = event.target.files?.[0];
+    if (file) await dispatch(uploadAsset({ applicationId, file }));
+    event.target.value = "";
+  }
+
+  return <>
+    <Heading title="Fayllar" text="Şəkil və sənədləri tətbiqin təhlükəsiz fayl anbarında saxlayın." actions={<label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white"><FileUp className="size-4" /> Fayl yüklə<input className="hidden" type="file" onChange={upload} /></label>} />
+    {error?.message && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error.message}</p>}
+    {status === "loading" && !assets.length ? <PageState type="loading" title="Fayllar yüklənir" /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{assets.map((asset) => <Card key={asset.id}><div className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><FileUp className="size-5" /></div><h2 className="mt-4 truncate font-bold">{asset.originalName ?? asset.fileName}</h2><p className="mt-1 text-xs text-slate-400">{asset.mimeType} · {formatSize(asset.size)}</p></Card>)}</div>}
+  </>;
 }
 
 export function SettingsSection({ application }) {
-  const dispatch = useDispatch();
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [settings, setSettings] = useState(null);
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
-  useEffect(() => { let active = true; applicationSystemApi.settings(language, token, application.id).then((response) => { if (active) { setSettings(response.data.settings); setStatus("ready"); } }).catch((error) => { if (active) { setMessage(error.message); setStatus("error"); } }); return () => { active = false; }; }, [application.id, language, token]);
+
+  useEffect(() => {
+    let active = true;
+    applicationSystemApi.settings(language, token, application.id)
+      .then((response) => {
+        if (active) {
+          setSettings(response.data.settings);
+          setStatus("ready");
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setMessage(error.message);
+          setStatus("error");
+        }
+      });
+    return () => { active = false; };
+  }, [application.id, language, token]);
+
   if (status === "loading") return <PageState type="loading" title="Tənzimləmələr yüklənir" />;
   if (status === "error") return <PageState type="error" title="Tənzimləmələr alınmadı" description={message} />;
-  async function save(event) { event.preventDefault(); setStatus("saving"); setMessage(""); try { const applicationResult = await dispatch(updateApplication({ applicationId: application.id, input: { name: application.name, visibility: application.visibility, status: application.status === "ACTIVE" ? undefined : application.status, themeKey: application.themeKey, version: application.version } })); if (applicationResult.type.endsWith("/rejected")) throw new Error(applicationResult.payload?.message); const response = await applicationSystemApi.updateSettings(language, token, application.id, settings); setSettings(response.data.settings); setMessage("Tənzimləmələr saxlanıldı."); setStatus("ready"); } catch (error) { setMessage(error.message); setStatus("ready"); } }
+
   const set = (key, value) => setSettings((current) => ({ ...current, [key]: value }));
-  return <><Heading title="Sistem tənzimləmələri" text="Tətbiqin ümumi regional və idarəetmə qaydaları." /><form className="dashboard-card max-w-3xl space-y-5 p-6" onSubmit={save}><div className="grid gap-4 sm:grid-cols-2"><TextField label="Dəstək e-poçtu" type="email" value={settings.supportEmail ?? ""} onChange={(v) => set("supportEmail", v)} /><TextField label="Standart saat qurşağı" value={settings.defaultTimezone ?? "Asia/Baku"} onChange={(v) => set("defaultTimezone", v)} /><TextField label="Tarix formatı" value={settings.dateFormat ?? "DD.MM.YYYY"} onChange={(v) => set("dateFormat", v)} /><TextField label="Saat formatı" value={settings.timeFormat ?? "HH:mm"} onChange={(v) => set("timeFormat", v)} /><TextField label="Valyuta" value={settings.currency ?? "AZN"} onChange={(v) => set("currency", v.toUpperCase())} /><TextField label="Bildiriş saxlanma günü" type="number" min="1" max="3650" value={settings.notificationRetentionDays ?? 90} onChange={(v) => set("notificationRetentionDays", Number(v))} /></div><label className="flex items-center gap-3 text-sm font-semibold text-slate-700"><input className="size-4 accent-indigo-600" checked={settings.allowMemberProfileEditing ?? true} onChange={(e) => set("allowMemberProfileEditing", e.target.checked)} type="checkbox" />Üzvlər profilini redaktə edə bilsin</label>{message && <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{message}</p>}<Button disabled={status === "saving"} type="submit">{status === "saving" ? "Saxlanılır..." : "Dəyişiklikləri saxla"}</Button></form></>;
+
+  async function save(event) {
+    event.preventDefault();
+    setStatus("saving");
+    setMessage("");
+    try {
+      const response = await applicationSystemApi.updateSettings(language, token, application.id, {
+        supportEmail: settings.supportEmail || undefined,
+        defaultTimezone: settings.defaultTimezone || undefined,
+        dateFormat: settings.dateFormat || undefined,
+        timeFormat: settings.timeFormat || undefined,
+        currency: settings.currency || undefined,
+        allowMemberProfileEditing: settings.allowMemberProfileEditing,
+        notificationRetentionDays: Number(settings.notificationRetentionDays),
+        version: settings.version,
+      });
+      setSettings(response.data.settings);
+      setMessage("Tənzimləmələr saxlanıldı.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setStatus("ready");
+    }
+  }
+
+  return <>
+    <Heading title="Sistem tənzimləmələri" text="Tətbiqin ümumi regional və idarəetmə qaydaları." />
+    <form className="dashboard-card max-w-3xl space-y-5 p-6" onSubmit={save}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Dəstək e-poçtu" type="email" value={settings.supportEmail ?? ""} onChange={(value) => set("supportEmail", value)} />
+        <TextField label="Standart saat qurşağı" value={settings.defaultTimezone ?? "Asia/Baku"} onChange={(value) => set("defaultTimezone", value)} />
+        <TextField label="Tarix formatı" value={settings.dateFormat ?? "dd.MM.yyyy"} onChange={(value) => set("dateFormat", value)} />
+        <TextField label="Saat formatı" value={settings.timeFormat ?? "HH:mm"} onChange={(value) => set("timeFormat", value)} />
+        <TextField label="Valyuta" maxLength={3} value={settings.currency ?? "AZN"} onChange={(value) => set("currency", value.toUpperCase())} />
+        <TextField label="Bildiriş saxlanma günü" type="number" min="1" max="3650" value={settings.notificationRetentionDays ?? 90} onChange={(value) => set("notificationRetentionDays", Number(value))} />
+      </div>
+      <label className="flex items-center gap-3 text-sm font-semibold text-slate-700"><input className="size-4 accent-indigo-600" checked={settings.allowMemberProfileEditing ?? true} onChange={(event) => set("allowMemberProfileEditing", event.target.checked)} type="checkbox" />Üzvlər profilini redaktə edə bilsin</label>
+      {message && <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">{message}</p>}
+      <Button disabled={status === "saving"} type="submit">{status === "saving" ? "Saxlanılır..." : "Dəyişiklikləri saxla"}</Button>
+    </form>
+  </>;
 }
 
-export function ApplicationSystemSection({ applicationId, type }) {
-  const language = useSelector((state) => state.ui.language);
-  const token = useSelector((state) => state.auth.tokens?.accessToken);
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState("loading");
-  const [sending, setSending] = useState(false);
-  const [form, setForm] = useState({ title: "", message: "", type: "INFO", audience: "ALL" });
-  async function load() { setStatus("loading"); try { const response = type === "audit" ? await applicationSystemApi.audit(language, token, applicationId, "limit=100") : await applicationSystemApi.notifications(language, token, applicationId, "limit=100"); setItems(response.data.events ?? response.data.notifications ?? []); setStatus("ready"); } catch { setStatus("error"); } }
-  useEffect(() => { let active = true; const request = type === "audit" ? applicationSystemApi.audit(language, token, applicationId, "limit=100") : applicationSystemApi.notifications(language, token, applicationId, "limit=100"); request.then((response) => { if (active) { setItems(response.data.events ?? response.data.notifications ?? []); setStatus("ready"); } }).catch(() => { if (active) setStatus("error"); }); return () => { active = false; }; }, [applicationId, language, token, type]);
-  async function send(event) { event.preventDefault(); await applicationSystemApi.sendNotification(language, token, applicationId, form); setSending(false); setForm({ title: "", message: "", type: "INFO", audience: "ALL" }); await load(); }
-  return <><Heading title={type === "audit" ? "Audit jurnalı" : "Sistem bildirişləri"} text={type === "audit" ? "Tətbiq daxilində baş verən idarəetmə əməliyyatları." : "Tətbiqin üzvlərinə canlı bildiriş göndərin və tarixçəni izləyin."} actions={<><Button variant="secondary" onClick={load}><RefreshButton /> Yenilə</Button>{type === "notifications" && <Button onClick={() => setSending(true)}><Send className="size-4" /> Bildiriş göndər</Button>}</>} />{status === "loading" ? <PageState type="loading" title="Məlumatlar yüklənir" /> : status === "error" ? <PageState type="error" title="Məlumatlar alınmadı" onAction={load} actionLabel="Yenidən yoxla" /> : <div className="space-y-3">{items.map((item) => <Card key={item.id}><div className="flex justify-between gap-4"><div><h2 className="font-bold text-slate-900">{item.title ?? item.action ?? item.eventType}</h2><p className="mt-1 text-sm text-slate-500">{item.message ?? item.description ?? item.actor?.email}</p></div><span className="shrink-0 text-xs text-slate-400">{formatDate(item.createdAt)}</span></div></Card>)}{!items.length && <PageState type="empty" title="Hələ məlumat yoxdur" />}</div>}{sending && <Modal title="Bildiriş göndər" onClose={() => setSending(false)}><form className="space-y-4 p-6" onSubmit={send}><TextField required label="Başlıq" value={form.title} onChange={(v) => setForm((c) => ({ ...c, title: v }))} /><label className="block text-sm font-semibold">Mətn<textarea required className="mt-2 min-h-28 w-full rounded-xl border border-slate-200 px-4 py-3" value={form.message} onChange={(e) => setForm((c) => ({ ...c, message: e.target.value }))} /></label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setSending(false)}>Ləğv et</Button><Button type="submit">Göndər</Button></div></form></Modal>}</>;
+function TextField({ label, onChange, ...props }) {
+  return <label className="block text-sm font-semibold text-slate-700">{label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" onChange={(event) => onChange(event.target.value)} {...props} /></label>;
 }
 
-function RecordModal({ applicationId, model, onClose }) {
-  const dispatch = useDispatch(); const [data, setData] = useState({});
-  async function submit(event) { event.preventDefault(); const result = await dispatch(createRecord({ applicationId, modelKey: model.key, data })); if (!result.type.endsWith("/rejected")) onClose(); }
-  return <Modal title={`${model.name}: yeni qeyd`} onClose={onClose}><form className="space-y-4 p-6" onSubmit={submit}>{(model.fields ?? []).filter((field) => field.type !== "RELATION").map((field) => <FieldInput field={field} key={field.id} value={data[field.key]} onChange={(value) => setData((current) => ({ ...current, [field.key]: value }))} />)}<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button type="submit">Qeyd yarat</Button></div></form></Modal>;
+function Heading({ title, text, actions }) {
+  return <header className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-black text-slate-950">{title}</h1><p className="mt-1 text-sm text-slate-500">{text}</p></div><div className="flex gap-2">{actions}</div></header>;
 }
 
-function AccessModal({ type, applicationId, onClose }) {
-  const dispatch = useDispatch(); const [value, setValue] = useState(""); const [description, setDescription] = useState("");
-  async function submit(event) { event.preventDefault(); const action = type === "invite" ? inviteApplicationMember({ applicationId, input: { email: value, expiresInHours: 72 } }) : createApplicationRole({ applicationId, input: { name: value, description, priority: 0 } }); const result = await dispatch(action); if (!result.type.endsWith("/rejected")) onClose(); }
-  return <Modal title={type === "invite" ? "İstifadəçi dəvət et" : "Yeni tətbiq rolu"} onClose={onClose}><form className="space-y-4 p-6" onSubmit={submit}><label className="block text-sm font-semibold">{type === "invite" ? "E-poçt" : "Rolun adı"}<input required className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" type={type === "invite" ? "email" : "text"} value={value} onChange={(e) => setValue(e.target.value)} /></label>{type === "role" && <label className="block text-sm font-semibold">Açıqlama<textarea className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3" value={description} onChange={(e) => setDescription(e.target.value)} /></label>}<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button type="submit"><Send className="size-4" /> Göndər</Button></div></form></Modal>;
+function Card({ children }) {
+  return <section className="dashboard-card p-5">{children}</section>;
 }
 
-function TextField({ label, onChange, ...props }) { return <label className="block text-sm font-semibold text-slate-700">{label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" onChange={(e) => onChange(e.target.value)} {...props} /></label>; }
-function RefreshButton() { return <span aria-hidden="true">↻</span>; }
-
-function FieldInput({ field, value, onChange }) { if (field.type === "BOOLEAN") return <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />{field.label}</label>; const numeric = ["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field.type); return <label className="block text-sm font-semibold">{field.label}<input required={field.required} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" type={numeric ? "number" : field.type === "DATE" ? "date" : field.type === "DATETIME" ? "datetime-local" : field.type === "EMAIL" ? "email" : "text"} value={value ?? ""} onChange={(e) => onChange(numeric && e.target.value !== "" ? Number(e.target.value) : e.target.value)} /></label>; }
-function Heading({ title, text, actions }) { return <header className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-black text-slate-950">{title}</h1><p className="mt-1 text-sm text-slate-500">{text}</p></div><div className="flex gap-2">{actions}</div></header>; }
-function Card({ children, className = "" }) { return <section className={`dashboard-card p-5 ${className}`}>{children}</section>; }
-function renderValue(value) { if (value === null || value === undefined || value === "") return "—"; if (typeof value === "object") return JSON.stringify(value); return String(value); }
-function formatDate(value) { return value ? new Intl.DateTimeFormat("az-AZ", { dateStyle: "medium" }).format(new Date(value)) : "—"; }
-function formatSize(value = 0) { return value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`; }
+function formatSize(value = 0) {
+  return value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
