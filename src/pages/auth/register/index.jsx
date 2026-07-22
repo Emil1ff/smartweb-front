@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAppDispatch } from "@/store/exports";
 import { registerUser } from "@/store/slices/authSlice";
 import routes from "@/routes";
 import { getFirstActivePath } from "@/utils/getFirstActivePath";
+import { clearAuthReturnPath, getAuthReturnPath, rememberAuthReturnPath } from "@/utils/authReturnPath";
 import {
   AuthFormPage,
   Feedback,
@@ -17,6 +18,11 @@ export function Register() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnPath = getAuthReturnPath(location);
+  useEffect(() => {
+    if (returnPath) rememberAuthReturnPath(returnPath);
+  }, [returnPath]);
   const [form, setForm] = useState({
     username: "",
     email: "",
@@ -46,9 +52,9 @@ export function Register() {
     const result = await dispatch(registerUser(body));
     if (registerUser.rejected.match(result))
       return setState({ loading: false, error: result.payload });
-    navigate(getFirstActivePath(routes, result.payload.user), {
-      replace: true,
-    });
+    const destination = returnPath ?? getFirstActivePath(routes, result.payload.user);
+    clearAuthReturnPath();
+    navigate(destination, { replace: true });
   }
 
   return (
@@ -56,7 +62,7 @@ export function Register() {
       footer={
         <>
           {t("auth.register.hasAccount")}{" "}
-          <Link className="font-semibold text-blue-600" to="/auth/sign-in">
+          <Link className="font-semibold text-blue-600" state={{ from: returnPath }} to="/auth/sign-in">
             {t("auth.register.signIn")}
           </Link>
         </>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AtSign, LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { env } from "@/configs";
 import routes from "@/routes";
 import { useAppSelector, useAuth } from "@/store/exports";
@@ -15,9 +15,11 @@ import {
 } from "@/pages/auth/components/AuthForm";
 import { QrLoginCard } from "@/pages/auth/components/QrLoginCard";
 import { useQrLogin } from "@/pages/auth/hooks/useQrLogin";
+import { clearAuthReturnPath, getAuthReturnPath, rememberAuthReturnPath } from "@/utils/authReturnPath";
 
 export function SignIn() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const { login, loading, user, isAuthenticated, isInitialized } = useAuth();
   const language = useAppSelector((state) => state.ui.language);
@@ -27,7 +29,12 @@ export function SignIn() {
   const [desktopQr, setDesktopQr] = useState(
     () => window.matchMedia("(min-width: 1024px)").matches,
   );
-  const { qr, remainingSeconds, refresh } = useQrLogin(language, desktopQr);
+  const returnPath = getAuthReturnPath(location);
+  const { qr, remainingSeconds, refresh } = useQrLogin(language, desktopQr, returnPath);
+
+  useEffect(() => {
+    if (returnPath) rememberAuthReturnPath(returnPath);
+  }, [returnPath]);
 
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
@@ -37,9 +44,12 @@ export function SignIn() {
   }, []);
 
   useEffect(() => {
-    if (isInitialized && isAuthenticated)
-      navigate(getFirstActivePath(routes, user), { replace: true });
-  }, [isAuthenticated, isInitialized, navigate, user]);
+    if (isInitialized && isAuthenticated) {
+      const destination = returnPath ?? getFirstActivePath(routes, user);
+      clearAuthReturnPath();
+      navigate(destination, { replace: true });
+    }
+  }, [isAuthenticated, isInitialized, navigate, returnPath, user]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -50,8 +60,10 @@ export function SignIn() {
 
     const result = await login(identifier.trim(), password);
     if (!result.success) return setError(result.message);
-    if (result.requiresTwoFactor) return navigate("/auth/two-factor");
-    navigate(getFirstActivePath(routes, result.user), { replace: true });
+    if (result.requiresTwoFactor) return navigate("/auth/two-factor", { state: { from: returnPath } });
+    const destination = returnPath ?? getFirstActivePath(routes, result.user);
+    clearAuthReturnPath();
+    navigate(destination, { replace: true });
   }
 
   if (!isInitialized) {
@@ -83,6 +95,7 @@ export function SignIn() {
           <span>{t("auth.register.hasAccount")}</span>
           <Link
             className="font-bold text-blue-600 hover:text-blue-700"
+            state={{ from: returnPath }}
             to="/auth/register"
           >
             {t("auth.signIn.register")}
@@ -139,9 +152,10 @@ export function SignIn() {
         <button
           className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
           disabled={!env.googleOAuthEnabled}
-          onClick={() =>
-            window.location.assign(`${env.apiUrl}/${language}/auth/google`)
-          }
+          onClick={() => {
+            if (returnPath) rememberAuthReturnPath(returnPath);
+            window.location.assign(`${env.apiUrl}/${language}/auth/google`);
+          }}
           title={
             !env.googleOAuthEnabled
               ? t("auth.signIn.googleDisabled")

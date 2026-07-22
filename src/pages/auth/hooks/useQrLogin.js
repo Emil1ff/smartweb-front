@@ -4,8 +4,9 @@ import { authApi } from "@/services/api";
 import { exchangeQrLogin, useAppDispatch } from "@/store/exports";
 import routes from "@/routes";
 import { getFirstActivePath } from "@/utils/getFirstActivePath";
+import { clearAuthReturnPath } from "@/utils/authReturnPath";
 
-export function useQrLogin(language, enabled = true) {
+export function useQrLogin(language, enabled = true, returnPath = null) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const pollTimer = useRef(null);
@@ -47,9 +48,9 @@ export function useQrLogin(language, enabled = true) {
                 browserSecret: data.browserSecret,
               }),
             ).unwrap();
-            navigate(getFirstActivePath(routes, session.user), {
-              replace: true,
-            });
+            const destination = returnPath ?? getFirstActivePath(routes, session.user);
+            clearAuthReturnPath();
+            navigate(destination, { replace: true });
             return;
           }
           if (!["DENIED", "EXPIRED"].includes(status))
@@ -73,7 +74,7 @@ export function useQrLogin(language, enabled = true) {
           error: error.message,
         });
     }
-  }, [dispatch, enabled, language, navigate]);
+  }, [dispatch, enabled, language, navigate, returnPath]);
 
   useEffect(() => {
     if (enabled) start();

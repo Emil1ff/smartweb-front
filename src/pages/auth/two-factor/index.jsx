@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/store/exports";
 import { verifyTwoFactorLogin } from "@/store/slices/authSlice";
 import routes from "@/routes";
 import { getFirstActivePath } from "@/utils/getFirstActivePath";
+import { clearAuthReturnPath, getAuthReturnPath } from "@/utils/authReturnPath";
 import {
   AuthFormPage,
   Feedback,
@@ -16,6 +17,8 @@ export function TwoFactorLogin() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnPath = getAuthReturnPath(location);
   const challenge = useAppSelector((state) => state.auth.twoFactorChallenge);
   const [code, setCode] = useState("");
   const [state, setState] = useState({ loading: false, error: null });
@@ -25,14 +28,14 @@ export function TwoFactorLogin() {
     const result = await dispatch(verifyTwoFactorLogin(code.trim()));
     if (verifyTwoFactorLogin.rejected.match(result))
       return setState({ loading: false, error: result.payload });
-    navigate(getFirstActivePath(routes, result.payload.user), {
-      replace: true,
-    });
+    const destination = returnPath ?? getFirstActivePath(routes, result.payload.user);
+    clearAuthReturnPath();
+    navigate(destination, { replace: true });
   }
   return (
     <AuthFormPage
       footer={
-        <Link className="font-semibold text-blue-600" to="/auth/sign-in">
+        <Link className="font-semibold text-blue-600" state={{ from: returnPath }} to="/auth/sign-in">
           {t("auth.common.backToLogin")}
         </Link>
       }

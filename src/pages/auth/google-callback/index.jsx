@@ -5,12 +5,14 @@ import { useAppDispatch } from "@/store/exports";
 import { exchangeGoogleLogin } from "@/store/slices/authSlice";
 import routes from "@/routes";
 import { getFirstActivePath } from "@/utils/getFirstActivePath";
+import { clearAuthReturnPath, getAuthReturnPath } from "@/utils/authReturnPath";
 import { AuthFormPage, Feedback } from "@/pages/auth/components/AuthForm";
 
 export function GoogleCallback() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const returnPath = getAuthReturnPath();
   const [params] = useSearchParams();
   const ticket = params.get("ticket");
   const started = useRef(false);
@@ -19,13 +21,14 @@ export function GoogleCallback() {
     if (started.current || !ticket) return;
     started.current = true;
     dispatch(exchangeGoogleLogin(ticket)).then((result) => {
-      if (exchangeGoogleLogin.fulfilled.match(result))
-        navigate(getFirstActivePath(routes, result.payload.user), {
-          replace: true,
-        });
+      if (exchangeGoogleLogin.fulfilled.match(result)) {
+        const destination = returnPath ?? getFirstActivePath(routes, result.payload.user);
+        clearAuthReturnPath();
+        navigate(destination, { replace: true });
+      }
       else setError(result.payload);
     });
-  }, [dispatch, navigate, ticket]);
+  }, [dispatch, navigate, returnPath, ticket]);
   return (
     <AuthFormPage
       footer={
