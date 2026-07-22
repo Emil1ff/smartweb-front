@@ -122,6 +122,17 @@ function SystemPage({ page, mode, applicationId, access }) {
     return () => { active = false; };
   }, [applicationId, language, mode, page.slug, reloadNonce, token]);
 
+  useEffect(() => {
+    if (mode !== "published") return undefined;
+    const refresh = (event) => {
+      const live = event.detail;
+      if (live?.scope?.applicationId !== applicationId || !systemPageTracksEvent(page.slug, live.type)) return;
+      setReloadNonce((value) => value + 1);
+    };
+    window.addEventListener("smartweb:domain-event", refresh);
+    return () => window.removeEventListener("smartweb:domain-event", refresh);
+  }, [applicationId, mode, page.slug]);
+
   return <div><header className="mb-7"><h2 className="text-3xl font-black">{title}</h2><p className="mt-2 text-sm text-slate-500">{text}</p></header>{status === "preview" ? <PageState type="empty" title="Sistem məlumatları preview-də gizlidir" description="Bu səhifənin strukturu görünür, real istifadəçi məlumatı yalnız canlı runtime-da yüklənir." /> : status === "loading" ? <PageState type="loading" title="Sistem məlumatları yüklənir" /> : status === "error" ? <PageState type="error" title="Səhifə yüklənmədi" description={error} /> : <SystemPageContent access={access} applicationId={applicationId} data={data} language={language} onChanged={() => setReloadNonce((value) => value + 1)} page={page} token={token} />}</div>;
 }
 
@@ -236,6 +247,16 @@ async function loadSystemPage(slug, language, token, applicationId) {
 
 function ListCards({ items, empty, render }) { if (!items.length) return <PageState type="empty" title={empty} />; return <div className="space-y-3">{items.map((item) => { const view = render(item); return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={item.id}><div className="flex justify-between gap-4"><div><div className="flex items-center gap-2"><h3 className="font-black">{view.title}</h3>{view.unread && <span className="size-2 rounded-full bg-[var(--runtime-primary)]" />}</div><p className="mt-1 text-sm text-slate-500">{view.text}</p></div><span className="shrink-0 text-xs font-bold text-slate-400">{view.meta}</span></div></section>; })}</div>; }
 function formatDate(value) { return value ? new Intl.DateTimeFormat("az-AZ", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—"; }
+function systemPageTracksEvent(slug, type = "") {
+  if (!type.startsWith("application.")) return false;
+  if (slug === "audit") return true;
+  if (slug === "notifications") return type.startsWith("application.notification.");
+  if (slug === "profile") return type.startsWith("application.member.profile.");
+  if (slug === "settings") return type.startsWith("application.system-settings.") || type.startsWith("application.registration-mode.");
+  if (["users", "members"].includes(slug)) return type.startsWith("application.membership.") || type.startsWith("application.self_registration.");
+  if (["roles", "access"].includes(slug)) return type.startsWith("application.role.") || type.startsWith("application.membership.");
+  return false;
+}
 
 function PageIcon({ page }) { return page.isHome ? <Home className="size-4" /> : page.slug === "settings" ? <Settings className="size-4" /> : <Database className="size-4" />; }
 function initials(user) { return `${user?.firstName?.[0] ?? "S"}${user?.lastName?.[0] ?? "W"}`.toUpperCase(); }
