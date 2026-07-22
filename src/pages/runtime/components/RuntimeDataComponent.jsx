@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +15,8 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("");
+  const [direction, setDirection] = useState("DESC");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState(null);
@@ -35,14 +37,14 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
   useEffect(() => {
     if (["STATISTIC", "DETAIL"].includes(component.type) || mode !== "published" || !modelKey) return undefined;
     let active = true;
-    const load = () => recordsApi.query(language, token, applicationId, modelKey, { page, limit: pageSize, direction: "DESC", filters: [], ...(query ? { search: query } : {}) })
+    const load = () => recordsApi.query(language, token, applicationId, modelKey, { page, limit: pageSize, direction, filters: [], ...(query ? { search: query } : {}), ...(sort ? { sort } : {}) })
       .then((response) => { if (active) { setRecords(response.data.records ?? []); setPagination(response.data.pagination ?? emptyPagination); setStatus("ready"); setError(""); } })
       .catch((requestError) => { if (active) { setError(requestError.message); setStatus("error"); } });
     load();
     const refresh = (event) => event.detail?.modelKey === modelKey && load();
     window.addEventListener("smartweb:runtime-record-mutated", refresh);
     return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
-  }, [applicationId, component.type, language, mode, modelKey, page, pageSize, query, token]);
+  }, [applicationId, component.type, direction, language, mode, modelKey, page, pageSize, query, sort, token]);
 
   useEffect(() => {
     if (component.type !== "STATISTIC" || mode !== "published" || !model?.key) return undefined;
@@ -65,6 +67,7 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
 
   function notifyMutation() { window.dispatchEvent(new CustomEvent("smartweb:runtime-record-mutated", { detail: { modelKey: model.key } })); }
   function show(record) { setDialog({ type: "detail", record }); window.dispatchEvent(new CustomEvent("smartweb:runtime-record-selected", { detail: { modelKey: model.key, record } })); }
+  function changeSort(field) { if (!field.sortable || mode !== "published") return; setPage(1); if (sort === field.key) setDirection((value) => value === "ASC" ? "DESC" : "ASC"); else { setSort(field.key); setDirection("ASC"); } }
   async function remove(record) {
     setStatus("saving"); setError("");
     try { await recordsApi.remove(language, token, applicationId, model.key, record.id); setDialog(null); if (records.length === 1 && page > 1) setPage((value) => value - 1); else notifyMutation(); setStatus("ready"); }
@@ -80,7 +83,7 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={style}>
       <header className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-black">{component.config?.title ?? model.pluralName}</h3><p className="text-xs text-slate-400">{mode === "preview" ? "Önizləmə strukturu" : `${pagination.total} qeyd`}</p></div><div className="flex flex-wrap gap-2">{mode === "published" && component.config?.showSearch !== false && <label className="relative min-w-52 flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[var(--runtime-primary)]" onChange={(event) => setSearch(event.target.value)} placeholder="Axtar..." value={search} /></label>}{may("Create") && <Button onClick={() => setDialog({ type: "create" })}><Plus className="size-4" /> Yeni qeyd</Button>}</div></header>
       {error && <InlineError message={error} />}
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{fields.map((field) => <th className="px-5 py-3" key={field.id}>{field.label}</th>)}{mode === "published" && <th className="px-5 py-3 text-right">Əməliyyat</th>}</tr></thead><tbody className="divide-y divide-slate-100">{records.map((record) => <tr className="hover:bg-slate-50/70" key={record.id}>{fields.map((field) => <td className="max-w-64 truncate px-5 py-3" key={field.id}>{renderValue(record[field.key], field.type)}</td>)}{mode === "published" && <td className="px-5 py-3"><div className="flex justify-end"><Icon label="Bax" onClick={() => show(record)}><Eye className="size-4" /></Icon>{may("Update") && <Icon label="Redaktə et" onClick={() => setDialog({ type: "edit", record })}><Pencil className="size-4" /></Icon>}{may("Delete") && <Icon danger label="Sil" onClick={() => setDialog({ type: "delete", record })}><Trash2 className="size-4" /></Icon>}</div></td>}</tr>)}{!records.length && <tr><td className="px-5 py-12 text-center text-slate-400" colSpan={fields.length + 1}>{status === "loading" ? "Yüklənir..." : mode === "preview" ? "Önizləmə real məlumat göstərmir." : component.config?.emptyMessage ?? "Bu cədvəldə hələ qeyd yoxdur."}</td></tr>}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{fields.map((field) => <th className="px-5 py-3" key={field.id}>{field.sortable && mode === "published" ? <button className="inline-flex items-center gap-2 hover:text-slate-900" onClick={() => changeSort(field)} type="button">{field.label}{sort !== field.key ? <ArrowUpDown className="size-3.5" /> : direction === "ASC" ? <ArrowUp className="size-3.5 text-[var(--runtime-primary)]" /> : <ArrowDown className="size-3.5 text-[var(--runtime-primary)]" />}</button> : field.label}</th>)}{mode === "published" && <th className="px-5 py-3 text-right">Əməliyyat</th>}</tr></thead><tbody className="divide-y divide-slate-100">{records.map((record) => <tr className="hover:bg-slate-50/70" key={record.id}>{fields.map((field) => <td className="max-w-64 truncate px-5 py-3" key={field.id}>{renderValue(record[field.key], field.type)}</td>)}{mode === "published" && <td className="px-5 py-3"><div className="flex justify-end"><Icon label="Bax" onClick={() => show(record)}><Eye className="size-4" /></Icon>{may("Update") && <Icon label="Redaktə et" onClick={() => setDialog({ type: "edit", record })}><Pencil className="size-4" /></Icon>}{may("Delete") && <Icon danger label="Sil" onClick={() => setDialog({ type: "delete", record })}><Trash2 className="size-4" /></Icon>}</div></td>}</tr>)}{!records.length && <tr><td className="px-5 py-12 text-center text-slate-400" colSpan={fields.length + 1}>{status === "loading" ? "Yüklənir..." : mode === "preview" ? "Önizləmə real məlumat göstərmir." : component.config?.emptyMessage ?? "Bu cədvəldə hələ qeyd yoxdur."}</td></tr>}</tbody></table></div>
       {mode === "published" && pagination.pages > 1 && <footer className="flex items-center justify-between border-t border-slate-200 px-5 py-3"><p className="text-xs font-bold text-slate-400">Səhifə {pagination.page} / {pagination.pages}</p><div className="flex gap-2"><Icon disabled={page <= 1} label="Əvvəlki" onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft className="size-4" /></Icon><Icon disabled={page >= pagination.pages} label="Növbəti" onClick={() => setPage((value) => value + 1)}><ChevronRight className="size-4" /></Icon></div></footer>}
     </section>
     {dialog?.type === "create" && <Modal description={`${model.name} cədvəlinə yeni məlumat daxil edin.`} onClose={() => setDialog(null)} title="Yeni qeyd"><RecordForm applicationId={applicationId} fields={visibleFields(model)} language={language} model={model} models={models} onCancel={() => setDialog(null)} onSaved={() => { setDialog(null); notifyMutation(); }} relations={relations} token={token} /></Modal>}
@@ -128,7 +131,7 @@ function RuntimeInput({ applicationId, field, language, modelKey, value, onChang
   if (["SELECT", "MULTI_SELECT"].includes(field.type)) { const options = field.presentation?.options ?? field.validation?.options ?? []; const multiple = field.type === "MULTI_SELECT"; return <label className="text-sm font-bold text-slate-700">{field.label}<select className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" multiple={multiple} required={field.required} value={multiple ? (Array.isArray(value) ? value : []) : value ?? ""} onChange={(event) => onChange(multiple ? [...event.target.selectedOptions].map((option) => option.value) : event.target.value)}>{!multiple && <option value="">Seçin</option>}{options.map((option) => { const key = typeof option === "object" ? option.value : option; return <option key={String(key)} value={key}>{typeof option === "object" ? option.label : option}</option>; })}</select></label>; }
   const numeric = ["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field.type);
   const type = numeric ? "number" : field.type === "DATE" ? "date" : field.type === "DATETIME" ? "datetime-local" : field.type === "TIME" ? "time" : field.type === "EMAIL" ? "email" : field.type === "URL" ? "url" : field.type === "PHONE" ? "tel" : "text";
-  return <label className="text-sm font-bold text-slate-700">{field.label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" required={field.required} type={type} value={value ?? ""} onChange={(event) => onChange(numeric && event.target.value !== "" ? Number(event.target.value) : event.target.value)} /></label>;
+  return <label className="text-sm font-bold text-slate-700">{field.label}<input className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal" max={numeric ? field.validation?.max : undefined} maxLength={!numeric ? field.validation?.maxLength : undefined} min={numeric ? field.validation?.min : undefined} minLength={!numeric ? field.validation?.minLength : undefined} pattern={field.validation?.pattern} placeholder={field.presentation?.placeholder} required={field.required} step={numeric && field.type !== "INTEGER" ? "any" : undefined} type={type} value={value ?? ""} onChange={(event) => onChange(numeric && event.target.value !== "" ? Number(event.target.value) : event.target.value)} /></label>;
 }
 
 function RuntimeFileInput({ applicationId, field, language, modelKey, onChange, token, value }) {
