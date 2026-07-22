@@ -24,6 +24,7 @@ function normalizePath(value) {
     : value?.pathname
       ? `${value.pathname}${value.search ?? ""}${value.hash ?? ""}`
       : null;
-  if (!path?.startsWith("/") || path.startsWith("//") || path.startsWith("/auth/")) return null;
+  const invitationPath = path?.startsWith("/auth/application-invitation?");
+  if (!path?.startsWith("/") || path.startsWith("//") || (path.startsWith("/auth/") && !invitationPath)) return null;
   return path;
 }

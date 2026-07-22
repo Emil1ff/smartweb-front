@@ -13,7 +13,7 @@ import {
   UsersPage,
   WorkspacesPage,
 } from "@/configs/dashboardLazyPages";
-import { ForgotPasswordPage, GoogleCallbackPage, RegisterPage, ResetPasswordPage, SignInPage, TwoFactorLoginPage, VerifyEmailPage } from "@/configs/authLazyPages";
+import { ApplicationInvitationPage, ForgotPasswordPage, GoogleCallbackPage, RegisterPage, ResetPasswordPage, SignInPage, TwoFactorLoginPage, VerifyEmailPage } from "@/configs/authLazyPages";
 
 const icon = { className: "size-5" };
 
@@ -55,6 +55,7 @@ export const routes = [
       { name: "E-poçtu təsdiqlə", path: "/verify-email", element: <VerifyEmailPage /> },
       { name: "2FA təsdiqi", path: "/two-factor", element: <TwoFactorLoginPage /> },
       { name: "Google callback", path: "/google/callback", element: <GoogleCallbackPage /> },
+      { name: "Tətbiq dəvəti", path: "/application-invitation", element: <ApplicationInvitationPage /> },
     ],
   },
 ];

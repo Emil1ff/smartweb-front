@@ -105,6 +105,20 @@
       "subtitle": "Google hesabınız SmartWeb sessiyasına təhlükəsiz qoşulur.",
       "processing": "Giriş tamamlanır...",
       "missing": "Birdəfəlik Google giriş ticket-i tapılmadı."
+    },
+    "applicationInvitation": {
+      "eyebrow": "Tətbiq üzvlüyü",
+      "title": "Dəvəti qəbul edin",
+      "subtitle": "Sizə göndərilmiş dəvəti SmartWeb hesabınızla təhlükəsiz qəbul edin.",
+      "session": "Sessiya yoxlanılır...",
+      "invalid": "Dəvət linki yanlışdır və ya token çatışmır.",
+      "authRequired": "Davam etmək üçün hesabınıza daxil olun",
+      "authDescription": "Dəvətin göndərildiyi e-poçt ünvanına aid hesabdan istifadə edin.",
+      "signIn": "Daxil ol",
+      "register": "Hesab yarat",
+      "accepting": "Dəvət qəbul edilir...",
+      "accepted": "Dəvət qəbul edildi. Tətbiq açılır...",
+      "switchAccount": "Başqa hesabla daxil ol"
     }
   },
   "security": {

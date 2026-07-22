@@ -105,6 +105,20 @@
       "subtitle": "Your Google account is being securely connected to SmartWeb.",
       "processing": "Completing sign in...",
       "missing": "The one-time Google sign-in ticket is missing."
+    },
+    "applicationInvitation": {
+      "eyebrow": "Application membership",
+      "title": "Accept your invitation",
+      "subtitle": "Securely accept the invitation with your SmartWeb account.",
+      "session": "Checking your session...",
+      "invalid": "The invitation link is invalid or its token is missing.",
+      "authRequired": "Sign in to continue",
+      "authDescription": "Use the account that belongs to the invited email address.",
+      "signIn": "Sign in",
+      "register": "Create account",
+      "accepting": "Accepting invitation...",
+      "accepted": "Invitation accepted. Opening the application...",
+      "switchAccount": "Sign in with another account"
     }
   },
   "security": {

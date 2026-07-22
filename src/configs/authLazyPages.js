@@ -13,3 +13,6 @@ export const TwoFactorLoginPage = lazy(() => import("@/pages/auth/two-factor"));
 export const GoogleCallbackPage = lazy(
   () => import("@/pages/auth/google-callback"),
 );
+export const ApplicationInvitationPage = lazy(
+  () => import("@/pages/auth/application-invitation"),
+);

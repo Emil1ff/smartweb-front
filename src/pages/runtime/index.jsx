@@ -909,6 +909,8 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [inviteLink, setInviteLink] = useState("");
+  const [inviteCopied, setInviteCopied] = useState(false);
 
   async function mutate(key, request) {
     setBusy(key);
@@ -927,13 +929,40 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
 
   async function invite(event) {
     event.preventDefault();
-    const sent = await mutate("invite", () =>
-      applicationAccessApi.invite(language, token, applicationId, {
+    setBusy("invite");
+    setError("");
+    setInviteLink("");
+    setInviteCopied(false);
+    try {
+      const response = await applicationAccessApi.invite(
+        language,
+        token,
+        applicationId,
+        {
         email,
         expiresInHours: 72,
-      }),
-    );
-    if (sent) setEmail("");
+        },
+      );
+      const invitationToken = response.data.invitation.token;
+      setInviteLink(
+        `${window.location.origin}/auth/application-invitation?token=${encodeURIComponent(invitationToken)}`,
+      );
+      setEmail("");
+      onChanged();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function copyInvitationLink() {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+    } catch {
+      setError("Link avtomatik kopyalanmadı. Linki seçib əl ilə kopyalayın.");
+    }
   }
 
   return (
@@ -954,6 +983,24 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
           {busy === "invite" ? "Göndərilir..." : "İstifadəçi dəvət et"}
         </Button>
       </form>
+      {inviteLink && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="font-black text-emerald-950">Dəvət linki hazırdır</p>
+          <p className="mt-1 text-sm text-emerald-700">
+            Link yalnız bir dəfə istifadə olunur və 72 saat qüvvədədir.
+          </p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <input
+              className="min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-xs text-slate-600"
+              readOnly
+              value={inviteLink}
+            />
+            <Button onClick={copyInvitationLink} type="button">
+              {inviteCopied ? "Kopyalandı" : "Linki kopyala"}
+            </Button>
+          </div>
+        </section>
+      )}
       {error && (
         <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">
           {error}
