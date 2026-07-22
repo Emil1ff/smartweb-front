@@ -10,6 +10,8 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
   const [form, setForm] = useState(() => initialForm(type, builder, sourceModel));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const selectedTemplate = builder.templates.find((item) => item.key === form.templateKey);
+  const missingRequiredModel = type === "page" && selectedTemplate?.requiresModel && !form.modelId;
   const availableTargets = useMemo(() => builder.models.filter((model) => model.id !== sourceModel?.id && !findRelationForPair(builder.relations, sourceModel?.id, model.id)), [builder.models, builder.relations, sourceModel?.id]);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -21,13 +23,17 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
 
   async function submit(event) {
     event.preventDefault();
+    if (missingRequiredModel) {
+      setError("Bu səhifə şablonu üçün əvvəlcə məlumat modelində cədvəl yaradın.");
+      return;
+    }
     setSaving(true);
     setError("");
     let action;
     if (type === "model") action = createModel({ applicationId, input: form });
     if (type === "panel") action = createPanel({ applicationId, input: form });
     if (type === "page") {
-      const template = builder.templates.find((item) => item.key === form.templateKey);
+      const template = selectedTemplate;
       if (form.templateKey !== "blank") action = createPageFromTemplate({ applicationId, input: { templateKey: form.templateKey, panelId: form.panelId, modelId: template?.requiresModel ? form.modelId : undefined, name: form.name, slug: form.slug, isHome: false } });
       else action = createPage({ applicationId, input: { panelId: form.panelId, name: form.name, key: form.key, slug: form.slug, type: form.type, isHome: form.isHome } });
     }
@@ -56,7 +62,7 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
   return <Modal title={titles[type]} onClose={onClose}><form className="space-y-4 p-6" onSubmit={submit}>
     {type === "relation" ? <RelationFields availableTargets={availableTargets} form={form} set={set} source={sourceModel} /> : <><Input label="Ad" value={form.name ?? form.label ?? ""} onChange={changeName} />{type === "model" && <Select label="Sahiblik" value={form.ownershipMode} options={[["SHARED", "Ortaq"], ["OWNER", "Yaradana məxsus"], ["ASSIGNED", "Təyin edilən"]]} onChange={(value) => set("ownershipMode", value)} />}{type === "page" && <PageTemplateFields builder={builder} form={form} set={set} />}{type === "field" && <><Select label="Məlumat tipi" value={form.type} options={["TEXT", "LONG_TEXT", "INTEGER", "DECIMAL", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "PHONE", "URL", "SELECT", "IMAGE", "FILE"].map((value) => [value, value])} onChange={(value) => set("type", value)} /><div className="grid gap-3 sm:grid-cols-2"><Check label="Məcburi" checked={form.required} onChange={(value) => set("required", value)} /><Check label="Unikal" checked={form.unique} onChange={(value) => set("unique", value)} /><Check label="Axtarışda" checked={form.searchable} onChange={(value) => set("searchable", value)} /><Check label="Sıralana bilən" checked={form.sortable} onChange={(value) => set("sortable", value)} /></div></>}</>}
     {error && <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
-    <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button disabled={saving || (type === "relation" && !availableTargets.length)} type="submit">{saving ? "Yaradılır..." : "Yarat"}</Button></div>
+    <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button disabled={saving || missingRequiredModel || (type === "relation" && !availableTargets.length)} type="submit">{saving ? "Yaradılır..." : "Yarat"}</Button></div>
   </form></Modal>;
 }
 
@@ -79,7 +85,7 @@ function slugFrom(value) { return normalize(value); }
 function normalize(value) { return value.toLocaleLowerCase("az-AZ").replace(/[əƏ]/g, "e").replace(/[ıİ]/g, "i").replace(/[öÖ]/g, "o").replace(/[üÜ]/g, "u").replace(/[şŞ]/g, "s").replace(/[çÇ]/g, "c").replace(/[ğĞ]/g, "g").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 function PageTemplateFields({ builder, form, set }) {
   const template = builder.templates.find((item) => item.key === form.templateKey);
-  return <><Select label="Səhifə şablonu" value={form.templateKey} options={builder.templates.map((item) => [item.key, templateLabel(item.key, item.name)])} onChange={(value) => set("templateKey", value)} />{template?.description && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">{template.description}</p>}{template?.requiresModel && <Select label="Bağlanacaq cədvəl" value={form.modelId} options={builder.models.map((model) => [model.id, model.name])} onChange={(value) => set("modelId", value)} />}{form.templateKey === "blank" && <Select label="Səhifə tipi" value={form.type} options={[["CUSTOM", "Boş səhifə"], ["DASHBOARD", "Dashboard"], ["DATA_TABLE", "Cədvəl"], ["FORM", "Form"]]} onChange={(value) => set("type", value)} />}</>;
+  return <><Select label="Səhifə şablonu" value={form.templateKey} options={builder.templates.map((item) => [item.key, templateLabel(item.key, item.name)])} onChange={(value) => set("templateKey", value)} />{template?.description && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">{template.description}</p>}{template?.requiresModel && (builder.models.length ? <Select label="Bağlanacaq cədvəl" value={form.modelId} options={builder.models.map((model) => [model.id, model.name])} onChange={(value) => set("modelId", value)} /> : <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-800">Bu şablondan istifadə etmək üçün əvvəlcə Məlumat modeli bölməsində cədvəl yaradın.</p>)}{form.templateKey === "blank" && <Select label="Səhifə tipi" value={form.type} options={[["CUSTOM", "Boş səhifə"], ["DASHBOARD", "Dashboard"], ["DATA_TABLE", "Cədvəl"], ["FORM", "Form"]]} onChange={(value) => set("type", value)} />}</>;
 }
 function templateLabel(key, fallback) { return ({ blank: "Boş səhifə", "data-table": "Məlumat cədvəli", "crud-management": "CRUD idarəetməsi", "analytics-overview": "Analitika icmalı" })[key] ?? fallback; }
 function Input({ label, onChange, ...props }) { return <label className="block text-sm font-bold text-slate-700">{label}<input required className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" onChange={(event) => onChange(event.target.value)} {...props} /></label>; }

@@ -1,5 +1,5 @@
 import { ArrowLeft, Database, Eye, LayoutDashboard, Rocket } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -14,7 +14,7 @@ export function StudioChrome({ application, builder, section, children, onPublis
   const [previewError, setPreviewError] = useState("");
   const published = (application?.publishedVersion ?? 0) > 0 || builder.versions.length > 0;
 
-  async function openPreview() {
+  const openPreview = useCallback(async () => {
     const tab = window.open("about:blank", "_blank");
     setPreviewing(true);
     setPreviewError("");
@@ -29,13 +29,13 @@ export function StudioChrome({ application, builder, section, children, onPublis
     } finally {
       setPreviewing(false);
     }
-  }
+  }, [application.id, language, token]);
 
   useEffect(() => {
     const handler = () => openPreview();
     window.addEventListener("smartweb:open-preview", handler);
     return () => window.removeEventListener("smartweb:open-preview", handler);
-  });
+  }, [openPreview]);
 
   return <div className="min-h-screen bg-slate-100 text-slate-950 lg:grid lg:grid-cols-[272px_1fr]">
     <aside className="hidden h-screen flex-col border-r border-slate-800 bg-slate-950 text-white lg:sticky lg:top-0 lg:flex">

@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { publishApplication } from "@/store/slices/builderSlice";
 import { loadPreview, loadPublishedRuntime } from "@/store/slices/runtimeSlice";
-import { applicationAccessApi, applicationSystemApi } from "@/services/api";
 import { recordsApi } from "@/services/api";
+import { applicationAccessApi, applicationSystemApi } from "@/services/api";
 
 export function PreviewRuntimePage() {
   const { lang = "az", previewToken, panelSlug, pageSlug } = useParams();
@@ -153,7 +153,8 @@ function SystemPage({ page, mode, applicationId, access }) {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState(mode === "preview" ? "preview" : "loading");
   const [error, setError] = useState("");
-  const cards = { profile: ["Profil", "Şəxsi məlumatlarınızı və hesab seçimlərini idarə edin."], notifications: ["Bildirişlər", "Sistem və komanda bildirişlərini burada izləyin."], audit: ["Audit jurnalı", "Tətbiq daxilində baş verən vacib əməliyyatlar."], settings: ["Tənzimləmələr", "Saytın giriş, görünüş və təhlükəsizlik parametrləri."] };
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const cards = { profile: ["Profil", "Şəxsi məlumatlarınızı və hesab seçimlərini idarə edin."], notifications: ["Bildirişlər", "Sistem və komanda bildirişlərini burada izləyin."], audit: ["Audit jurnalı", "Tətbiq daxilində baş verən vacib əməliyyatlar."], settings: ["Tənzimləmələr", "Saytın giriş, görünüş və təhlükəsizlik parametrləri."], users: ["İstifadəçilər", "Üzvləri, dəvətləri və onların tətbiq rollarını idarə edin."], roles: ["Rol və icazələr", "Bu tətbiqə məxsus rolları və icazə paketlərini idarə edin."] };
   const [title, text] = cards[page.slug] ?? [page.name, "Sistem səhifəsi"];
 
   useEffect(() => {
@@ -161,19 +162,76 @@ function SystemPage({ page, mode, applicationId, access }) {
     let active = true;
     loadSystemPage(page.slug, language, token, applicationId).then((value) => { if (active) { setData(value); setStatus("ready"); } }).catch((requestError) => { if (active) { setError(requestError.message); setStatus("error"); } });
     return () => { active = false; };
-  }, [applicationId, language, mode, page.slug, token]);
+  }, [applicationId, language, mode, page.slug, reloadNonce, token]);
 
-  return <div><header className="mb-7"><h2 className="text-3xl font-black">{title}</h2><p className="mt-2 text-sm text-slate-500">{text}</p></header>{status === "preview" ? <PageState type="empty" title="Sistem məlumatları preview-də gizlidir" description="Bu səhifənin strukturu görünür, real istifadəçi məlumatı yalnız canlı runtime-da yüklənir." /> : status === "loading" ? <PageState type="loading" title="Sistem məlumatları yüklənir" /> : status === "error" ? <PageState type="error" title="Səhifə yüklənmədi" description={error} /> : <SystemPageContent access={access} data={data} page={page} />}</div>;
+  return <div><header className="mb-7"><h2 className="text-3xl font-black">{title}</h2><p className="mt-2 text-sm text-slate-500">{text}</p></header>{status === "preview" ? <PageState type="empty" title="Sistem məlumatları preview-də gizlidir" description="Bu səhifənin strukturu görünür, real istifadəçi məlumatı yalnız canlı runtime-da yüklənir." /> : status === "loading" ? <PageState type="loading" title="Sistem məlumatları yüklənir" /> : status === "error" ? <PageState type="error" title="Səhifə yüklənmədi" description={error} /> : <SystemPageContent access={access} applicationId={applicationId} data={data} language={language} onChanged={() => setReloadNonce((value) => value + 1)} page={page} token={token} />}</div>;
 }
 
-function SystemPageContent({ page, data, access }) {
+function SystemPageContent({ page, data, access, applicationId, language, token, onChanged }) {
   if (page.slug === "profile") { const profile = data.profile ?? data; return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="flex items-center gap-4"><span className="grid size-14 place-items-center rounded-2xl bg-[var(--runtime-primary)] text-lg font-black text-white">{`${profile.firstName?.[0] ?? "U"}${profile.lastName?.[0] ?? ""}`}</span><div><h3 className="text-lg font-black">{[profile.firstName, profile.lastName].filter(Boolean).join(" ") || profile.displayName || "İstifadəçi"}</h3><p className="text-sm text-slate-500">{profile.email}</p></div></div><div className="mt-6 grid gap-4 sm:grid-cols-2"><ReadOnly label="İstifadəçi adı" value={profile.username} /><ReadOnly label="Telefon" value={profile.phoneNumber} /><ReadOnly label="Dil" value={profile.language ?? profile.locale} /><ReadOnly label="Saat qurşağı" value={profile.timezone} /></div></section>; }
   if (page.slug === "notifications") { const items = data.notifications ?? []; return <ListCards items={items} empty="Bildiriş yoxdur" render={(item) => ({ title: item.title, text: item.message, meta: formatDate(item.createdAt), unread: !item.readAt })} />; }
   if (page.slug === "audit") { const items = data.events ?? []; return <ListCards items={items} empty="Audit hadisəsi yoxdur" render={(item) => ({ title: item.action ?? item.eventType, text: item.description ?? item.actor?.email ?? item.resource, meta: formatDate(item.createdAt) })} />; }
-  if (page.slug === "users" || page.slug === "members") { const items = data.memberships ?? data.members ?? []; return <ListCards items={items} empty="Üzv yoxdur" render={(item) => ({ title: item.user?.displayName ?? item.user?.email ?? item.email, text: item.roles?.map((role) => role.name).join(", ") || item.role || "MEMBER", meta: item.status })} />; }
-  if (page.slug === "roles" || page.slug === "access") { const roles = data.roles ?? []; return <div className="grid gap-4 md:grid-cols-2">{roles.map((role) => <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={role.id}><h3 className="font-black">{role.name}</h3><p className="mt-1 text-sm text-slate-500">{role.description || "Açıqlama yoxdur"}</p><p className="mt-4 text-xs font-black text-[var(--runtime-primary)]">{role.permissions?.length ?? role.permissionIds?.length ?? 0} icazə</p></section>)}</div>; }
+  if (page.slug === "users" || page.slug === "members") return <MembersManager applicationId={applicationId} data={data} language={language} onChanged={onChanged} token={token} />;
+  if (page.slug === "roles" || page.slug === "access") return <RolesManager applicationId={applicationId} data={data} language={language} onChanged={onChanged} token={token} />;
   const settings = data.settings ?? data;
   return <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-black">Tətbiq tənzimləmələri</h3><p className="mt-1 text-sm text-slate-500">Bu bölmə yalnız Site Root üçün açıqdır.</p></div><span className={`rounded-xl px-3 py-2 text-xs font-black ${access?.isOwner ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{access?.isOwner ? "SITE ROOT" : "READ ONLY"}</span></div><div className="mt-6 grid gap-4 sm:grid-cols-2"><ReadOnly label="Dəstək e-poçtu" value={settings.supportEmail} /><ReadOnly label="Saat qurşağı" value={settings.defaultTimezone} /><ReadOnly label="Tarix formatı" value={settings.dateFormat} /><ReadOnly label="Valyuta" value={settings.currency} /></div></section>;
+}
+
+function MembersManager({ applicationId, data, language, token, onChanged }) {
+  const memberships = data.memberships ?? [];
+  const invitations = data.invitations ?? [];
+  const roles = data.roles ?? [];
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function mutate(key, request) {
+    setBusy(key); setError("");
+    try { await request(); onChanged(); return true; }
+    catch (requestError) { setError(requestError.message); return false; }
+    finally { setBusy(""); }
+  }
+
+  async function invite(event) {
+    event.preventDefault();
+    const sent = await mutate("invite", () => applicationAccessApi.invite(language, token, applicationId, { email, expiresInHours: 72 }));
+    if (sent) setEmail("");
+  }
+
+  return <div className="space-y-6">
+    <form className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row" onSubmit={invite}><input className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm" onChange={(event) => setEmail(event.target.value)} placeholder="member@example.com" required type="email" value={email} /><Button disabled={busy === "invite"} type="submit">{busy === "invite" ? "Göndərilir..." : "İstifadəçi dəvət et"}</Button></form>
+    {error && <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
+    <div className="grid gap-4 xl:grid-cols-2">{memberships.map((membership) => <MemberCard applicationId={applicationId} busy={busy} key={membership.id} language={language} membership={membership} mutate={mutate} roles={roles} token={token} />)}{!memberships.length && <PageState type="empty" title="Üzv yoxdur" />}</div>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="font-black">Gözləyən dəvətlər</h3><div className="mt-4 divide-y divide-slate-100">{invitations.map((invitation) => <div className="flex flex-wrap items-center justify-between gap-3 py-3" key={invitation.id}><div><p className="text-sm font-bold">{invitation.email}</p><p className="text-xs text-slate-400">{invitation.effectiveStatus ?? invitation.status} · {formatDate(invitation.expiresAt)}</p></div>{(invitation.effectiveStatus ?? invitation.status) === "PENDING" && <Button disabled={busy === invitation.id} variant="secondary" onClick={() => mutate(invitation.id, () => applicationAccessApi.revokeInvitation(language, token, applicationId, invitation.id))}>Ləğv et</Button>}</div>)}{!invitations.length && <p className="py-6 text-sm text-slate-400">Dəvət yoxdur.</p>}</div></section>
+  </div>;
+}
+
+function MemberCard({ applicationId, membership, roles, language, token, mutate, busy }) {
+  const [selected, setSelected] = useState(() => membership.roles?.map((role) => role.id) ?? []);
+  const owner = membership.role === "OWNER";
+  const user = membership.user ?? {};
+  const name = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(" ") || user.username || user.email;
+  const toggle = (roleId) => setSelected((current) => current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId]);
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><h3 className="font-black">{name}</h3><p className="text-sm text-slate-500">{user.email}</p></div><span className={`rounded-lg px-2.5 py-1 text-xs font-black ${membership.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{owner ? "SITE ROOT" : membership.status}</span></div>{!owner && <><div className="mt-5 flex flex-wrap gap-2">{roles.filter((role) => !role.isOwner).map((role) => <label className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-bold ${selected.includes(role.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`} key={role.id}><input checked={selected.includes(role.id)} className="sr-only" onChange={() => toggle(role.id)} type="checkbox" />{role.name}</label>)}</div><div className="mt-5 flex flex-wrap gap-2"><Button disabled={busy === `${membership.id}:roles`} onClick={() => mutate(`${membership.id}:roles`, () => applicationAccessApi.replaceMemberRoles(language, token, applicationId, membership.id, { roleIds: selected, version: membership.version }))}>Rolları saxla</Button><Button variant="secondary" disabled={busy === membership.id} onClick={() => mutate(membership.id, () => applicationAccessApi.updateMember(language, token, applicationId, membership.id, { status: membership.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE", version: membership.version }))}>{membership.status === "ACTIVE" ? "Dayandır" : "Aktiv et"}</Button><Button variant="danger" disabled={busy === `${membership.id}:remove`} onClick={() => mutate(`${membership.id}:remove`, () => applicationAccessApi.removeMember(language, token, applicationId, membership.id))}>Sil</Button></div></>}</section>;
+}
+
+function RolesManager({ applicationId, data, language, token, onChanged }) {
+  const roles = data.roles ?? [];
+  const permissions = data.permissions ?? [];
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function mutate(key, request) { setBusy(key); setError(""); try { await request(); onChanged(); return true; } catch (requestError) { setError(requestError.message); return false; } finally { setBusy(""); } }
+  async function create(event) { event.preventDefault(); const saved = await mutate("create", () => applicationAccessApi.createRole(language, token, applicationId, { name, description, priority: 0 })); if (saved) { setName(""); setDescription(""); } }
+  return <div className="space-y-6"><form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-[1fr_2fr_auto]" onSubmit={create}><input className="rounded-xl border border-slate-200 px-4 py-3 text-sm" onChange={(event) => setName(event.target.value)} placeholder="Rolun adı" required value={name} /><input className="rounded-xl border border-slate-200 px-4 py-3 text-sm" onChange={(event) => setDescription(event.target.value)} placeholder="Açıqlama" value={description} /><Button disabled={busy === "create"} type="submit">Rol yarat</Button></form>{error && <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}<div className="grid gap-4 xl:grid-cols-2">{roles.map((role) => <RoleCard applicationId={applicationId} busy={busy} key={role.id} language={language} mutate={mutate} permissions={permissions} role={role} token={token} />)}</div></div>;
+}
+
+function RoleCard({ applicationId, role, permissions, language, token, mutate, busy }) {
+  const immutable = role.isSystem || role.isOwner || role.isDefault;
+  const [selected, setSelected] = useState(() => role.permissions?.map((permission) => permission.id) ?? []);
+  const toggle = (permissionId) => setSelected((current) => current.includes(permissionId) ? current.filter((id) => id !== permissionId) : [...current, permissionId]);
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><h3 className="font-black">{role.name}</h3><p className="mt-1 text-sm text-slate-500">{role.description || "Açıqlama yoxdur"}</p></div>{immutable && <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-500">SYSTEM</span>}</div><div className="mt-5 flex max-h-48 flex-wrap gap-2 overflow-y-auto">{permissions.map((permission) => <label className={`rounded-lg border px-3 py-2 text-xs font-bold ${immutable ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${selected.includes(permission.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`} key={permission.id}><input checked={selected.includes(permission.id)} className="sr-only" disabled={immutable} onChange={() => toggle(permission.id)} type="checkbox" />{permission.code}</label>)}</div>{!immutable && <div className="mt-5 flex gap-2"><Button disabled={busy === `${role.id}:permissions`} onClick={() => mutate(`${role.id}:permissions`, () => applicationAccessApi.replaceRolePermissions(language, token, applicationId, role.id, { permissionIds: selected, version: role.version }))}>İcazələri saxla</Button><Button variant="danger" disabled={busy === `${role.id}:remove`} onClick={() => mutate(`${role.id}:remove`, () => applicationAccessApi.removeRole(language, token, applicationId, role.id))}>Rolu sil</Button></div>}</section>;
 }
 
 async function loadSystemPage(slug, language, token, applicationId) {
@@ -181,7 +239,7 @@ async function loadSystemPage(slug, language, token, applicationId) {
   if (slug === "notifications") return (await applicationSystemApi.notifications(language, token, applicationId, "limit=100")).data;
   if (slug === "audit") return (await applicationSystemApi.audit(language, token, applicationId, "limit=100")).data;
   if (slug === "settings") return (await applicationSystemApi.settings(language, token, applicationId)).data;
-  if (slug === "users" || slug === "members") return (await applicationAccessApi.members(language, token, applicationId)).data;
+  if (slug === "users" || slug === "members") { const [members, invitations, roles] = await Promise.all([applicationAccessApi.members(language, token, applicationId), applicationAccessApi.invitations(language, token, applicationId), applicationAccessApi.roles(language, token, applicationId)]); return { memberships: members.data.memberships ?? [], invitations: invitations.data.invitations ?? [], roles: roles.data.roles ?? [] }; }
   if (slug === "roles" || slug === "access") { const [roles, permissions] = await Promise.all([applicationAccessApi.roles(language, token, applicationId), applicationAccessApi.permissions(language, token, applicationId)]); return { roles: roles.data.roles ?? [], permissions: permissions.data.permissions ?? [] }; }
   return {};
 }
