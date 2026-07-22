@@ -46,7 +46,7 @@ function Content({ section, application, builder, setDialog, dispatch, applicati
   if (section === "overview") return <><Heading title="Sistemin icmalı" text="Dashboard-un backenddəki real vəziyyəti." /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Panel", builder.panels.length], ["Səhifə", builder.pages.length], ["Cədvəl", builder.models.length], ["Əlaqə", builder.relations.length]].map(([label, value]) => <Card key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></Card>)}</div><Card className="mt-5"><h2 className="font-bold">Sürətli başlanğıc</h2><div className="mt-4 flex flex-wrap gap-2">{application?.panelMode === "MULTIPLE" && <Button onClick={() => setDialog("panel")}><Plus className="size-4" /> Panel</Button>}<Button variant="secondary" onClick={() => setDialog("page")}>Səhifə yarat</Button><Button variant="secondary" onClick={() => setDialog("model")}>Cədvəl yarat</Button></div></Card></>;
   if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => setDialog("model")} onCreateField={() => setDialog("field")} onCreateRelation={() => setDialog("relation")} />;
   if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} setDialog={setDialog} dispatch={dispatch} />;
-  if (section === "publish") return <><Heading title="Yayımlama" text="Draft dəyişikliklərini canlı versiyaya çıxarın." /><Card><p className="text-sm text-slate-500">Cari draft</p><p className="mt-1 text-3xl font-black">Revision {builder.draft?.revision ?? application?.draftRevision ?? 1}</p><p className="mt-2 text-sm text-slate-500">{builder.versions.length} versiya yayımlanıb</p><Button className="mt-5" disabled={builder.mutationStatus === "loading"} onClick={async () => { const result = await dispatch(publishApplication({ applicationId, expectedRevision: builder.draft?.revision ?? application?.draftRevision ?? 1 })); if (!result.type.endsWith("/rejected")) { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); } }}><Rocket className="size-4" /> Canlıya yayımla</Button></Card></>;
+  if (section === "publish") return <PublishSection application={application} applicationId={applicationId} builder={builder} dispatch={dispatch} />;
   if (section === "data") return <DataSection applicationId={applicationId} models={builder.models} active={application?.status === "ACTIVE"} />;
   if (section === "access") return <AccessSection applicationId={applicationId} />;
   if (section === "permissions") return <AccessSection applicationId={applicationId} rbac />;
@@ -54,6 +54,32 @@ function Content({ section, application, builder, setDialog, dispatch, applicati
   if (section === "settings") return <SettingsSection application={application} />;
   if (section === "notifications" || section === "audit") return <ApplicationSystemSection applicationId={applicationId} type={section} />;
   return <><Heading title={navigation.find(([key]) => key === section)?.[1] ?? "Studio"} text="Bu modul backend API ilə əlaqələndirilir." /><PageState type="empty" title="İdarəetmə paneli hazırlanır" /></>;
+}
+
+function PublishSection({ application, applicationId, builder, dispatch }) {
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+
+  async function publish() {
+    setMessage("");
+    const result = await dispatch(publishApplication({ applicationId }));
+    if (result.type.endsWith("/rejected")) {
+      const conflict = result.payload?.code === "DRAFT_REVISION_CONFLICT";
+      setMessageType("error");
+      setMessage(conflict
+        ? "Draft başqa sorğu tərəfindən dəyişdirildi. Ən son revision yükləndi; dəyişiklikləri nəzərdən keçirib yenidən yayımlayın."
+        : result.payload?.message ?? "Yayımlama tamamlanmadı.");
+      return;
+    }
+    setMessageType("success");
+    setMessage(`Versiya ${result.payload.version.version} uğurla canlıya yayımlandı.`);
+    await Promise.all([
+      dispatch(fetchApplication(applicationId)),
+      dispatch(bootstrapBuilder(applicationId)),
+    ]);
+  }
+
+  return <><Heading title="Yayımlama" text="Yayımlamadan dərhal əvvəl serverdəki ən son draft revision yoxlanılır." /><Card><p className="text-sm text-slate-500">Cari draft</p><p className="mt-1 text-3xl font-black">Revision {builder.draft?.revision ?? application?.draftRevision ?? 1}</p><p className="mt-2 text-sm text-slate-500">{builder.versions.length} versiya yayımlanıb</p>{message && <p className={`mt-4 rounded-xl p-3 text-sm font-semibold ${messageType === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message}</p>}<Button className="mt-5" disabled={builder.mutationStatus === "loading"} onClick={publish}><Rocket className="size-4" /> {builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button></Card></>;
 }
 
 function PagesSection({ applicationId, builder, setDialog, dispatch }) {

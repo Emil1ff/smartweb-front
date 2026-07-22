@@ -80,10 +80,33 @@ export const createRelation = createMutation(
   (language, token, { applicationId, input }) => schemaApi.createRelation(language, token, applicationId, input),
   (data) => data.relation,
 );
-export const publishApplication = createMutation(
+export const publishApplication = createAsyncThunk(
   "builder/publish",
-  (language, token, { applicationId, expectedRevision }) => publishingApi.publish(language, token, applicationId, { expectedRevision }),
-  (data) => data.version,
+  async ({ applicationId }, { getState, rejectWithValue }) => {
+    const { language, token } = context(getState);
+    try {
+      const latest = await publishingApi.draft(language, token, applicationId);
+      const expectedRevision = latest.data.draft?.revision;
+      const published = await publishingApi.publish(language, token, applicationId, { expectedRevision });
+      const refreshed = await publishingApi.draft(language, token, applicationId);
+      return { version: published.data.version, draft: refreshed.data.draft };
+    } catch (error) {
+      let latestDraft = null;
+      if (error.code === "DRAFT_REVISION_CONFLICT") {
+        try {
+          latestDraft = (await publishingApi.draft(language, token, applicationId)).data.draft;
+        } catch {
+          // The original publish error is more useful than a refresh failure.
+        }
+      }
+      return rejectWithValue({
+        code: error.code,
+        status: error.status,
+        message: error.message,
+        latestDraft,
+      });
+    }
+  },
 );
 export const fetchPageComponents = createMutation(
   "builder/fetchComponents",
@@ -137,8 +160,11 @@ const builderSlice = createSlice({
       })
       .addCase(createRelation.fulfilled, (state, action) => { state.relations.push(action.payload); })
       .addCase(publishApplication.fulfilled, (state, action) => {
-        state.versions.unshift(action.payload);
-        state.draft = state.draft ? { ...state.draft, dirty: false } : state.draft;
+        state.versions.unshift(action.payload.version);
+        state.draft = action.payload.draft;
+      })
+      .addCase(publishApplication.rejected, (state, action) => {
+        if (action.payload?.latestDraft) state.draft = action.payload.latestDraft;
       })
       .addCase(fetchPageComponents.fulfilled, (state, action) => {
         state.componentsByPage[action.payload.pageId] = action.payload.components;
