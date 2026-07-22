@@ -44,8 +44,10 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
       .catch((requestError) => { if (active) { setError(requestError.message); setStatus("error"); } });
     load();
     const refresh = (event) => event.detail?.modelKey === modelKey && load();
+    const liveRefresh = (event) => matchesLiveRecordEvent(event, applicationId, modelKey) && load();
     window.addEventListener("smartweb:runtime-record-mutated", refresh);
-    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
+    window.addEventListener("smartweb:domain-event", liveRefresh);
+    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); window.removeEventListener("smartweb:domain-event", liveRefresh); };
   }, [applicationId, component.type, direction, filters, language, mode, modelKey, page, pageSize, query, sort, token]);
 
   useEffect(() => {
@@ -56,8 +58,11 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
       try { const response = await recordsApi.aggregate(language, token, applicationId, model.key, { aggregation: "COUNT", filters: [] }); if (active) setCount(response.data.value ?? 0); }
       catch (requestError) { if (active) setError(requestError.message); }
     };
-    refresh(); window.addEventListener("smartweb:runtime-record-mutated", refresh);
-    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); };
+    const liveRefresh = (event) => matchesLiveRecordEvent(event, applicationId, model.key) && refresh();
+    refresh();
+    window.addEventListener("smartweb:runtime-record-mutated", refresh);
+    window.addEventListener("smartweb:domain-event", liveRefresh);
+    return () => { active = false; window.removeEventListener("smartweb:runtime-record-mutated", refresh); window.removeEventListener("smartweb:domain-event", liveRefresh); };
   }, [applicationId, component.type, language, mode, model?.key, token]);
 
   useEffect(() => {
@@ -66,6 +71,23 @@ export function RuntimeDataComponent({ access, accessMode, applicationId, compon
     window.addEventListener("smartweb:runtime-record-selected", choose);
     return () => window.removeEventListener("smartweb:runtime-record-selected", choose);
   }, [component.type, model?.key]);
+
+  useEffect(() => {
+    if (component.type !== "DETAIL" || mode !== "published" || !selected?.id || !modelKey) return undefined;
+    let active = true;
+    const refresh = async (event) => {
+      if (!matchesLiveRecordEvent(event, applicationId, modelKey) || event.detail.aggregateId !== selected.id) return;
+      if (event.detail.type === "application.record.deleted.v1") { setSelected(null); return; }
+      try {
+        const response = await recordsApi.get(language, token, applicationId, modelKey, selected.id);
+        if (active) setSelected(response.data.record ?? null);
+      } catch {
+        if (active) setSelected(null);
+      }
+    };
+    window.addEventListener("smartweb:domain-event", refresh);
+    return () => { active = false; window.removeEventListener("smartweb:domain-event", refresh); };
+  }, [applicationId, component.type, language, mode, modelKey, selected?.id, token]);
 
   function notifyMutation() { window.dispatchEvent(new CustomEvent("smartweb:runtime-record-mutated", { detail: { modelKey: model.key } })); }
   function show(record) { setDialog({ type: "detail", record }); window.dispatchEvent(new CustomEvent("smartweb:runtime-record-selected", { detail: { modelKey: model.key, record } })); }
@@ -238,3 +260,4 @@ function operatorsFor(field) { if (!field) return ["EQ"]; if (["INTEGER", "DECIM
 function operatorLabel(operator) { return ({ EQ: "Bərabərdir", NE: "Bərabər deyil", CONTAINS: "Tərkibindədir", STARTS_WITH: "Bununla başlayır", ENDS_WITH: "Bununla bitir", GT: "Böyükdür", GTE: "Böyük və ya bərabərdir", LT: "Kiçikdir", LTE: "Kiçik və ya bərabərdir", IS_NULL: "Boşdur" })[operator] ?? operator; }
 function normalizeFilter(item, field) { if (item.operator === "IS_NULL") return { field: item.field, operator: item.operator }; if (field?.type === "BOOLEAN") return { ...item, value: item.value === true || item.value === "true" }; if (["INTEGER", "DECIMAL", "CURRENCY", "PERCENT"].includes(field?.type)) return { ...item, value: Number(item.value) }; return item; }
 function absoluteAssetUrl(path) { if (/^https?:\/\//i.test(path)) return path; if (/^https?:\/\//i.test(env.apiUrl)) return `${new URL(env.apiUrl).origin}${path}`; return path; }
+function matchesLiveRecordEvent(event, applicationId, modelKey) { const live = event.detail; return Boolean(live?.type?.startsWith("application.record.") && live.scope?.applicationId === applicationId && (!live.scope?.modelKey || live.scope.modelKey === modelKey)); }

@@ -8,6 +8,7 @@ import { publishApplication } from "@/store/slices/builderSlice";
 import { loadPreview, loadPublishedRuntime } from "@/store/slices/runtimeSlice";
 import { applicationAccessApi, applicationSystemApi } from "@/services/api";
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
+import { LiveUpdates } from "@/components/live/LiveUpdates";
 
 export function PreviewRuntimePage() {
   const { lang = "az", previewToken, panelSlug, pageSlug } = useParams();
@@ -64,6 +65,7 @@ function RuntimePage({ mode, lang, previewToken, applicationId, panelSlug, pageS
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950" style={themeVariables(application.theme)}>
+      {mode === "published" && <LiveUpdates area="runtime" />}
       {mode === "preview" && <PreviewBanner error={publishError} onBack={() => window.close()} onPublish={publish} revision={data.preview?.draftRevision} />}
       <div className={`min-h-screen lg:grid lg:grid-cols-[272px_1fr] ${mode === "preview" ? "pt-16" : ""}`}>
         <RuntimeSidebar basePath={basePath} current={currentRoute} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} panels={data.panels ?? []} title={application.name} />
