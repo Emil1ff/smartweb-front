@@ -10,6 +10,7 @@ import {
   clearAuthReturnPath,
   rememberAuthReturnPath,
 } from "@/utils/authReturnPath";
+import { isHostedApplicationHost } from "@/configs";
 
 const invitationTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
@@ -48,7 +49,10 @@ export function ApplicationInvitation() {
         const applicationId = response.data.membership.applicationId;
         setStatus("accepted");
         clearAuthReturnPath();
-        navigate(`/app/${applicationId}`, { replace: true });
+        navigate(
+          isHostedApplicationHost() ? "/" : `/app/${applicationId}`,
+          { replace: true },
+        );
       })
       .catch((requestError) => {
         setError(requestError.message);

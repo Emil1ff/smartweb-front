@@ -44,6 +44,34 @@ export const loadPublishedRuntime = createAsyncThunk(
   },
 );
 
+export const loadHostedRuntime = createAsyncThunk(
+  "runtime/loadHosted",
+  async ({ panelSlug, pageSlug }, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = authContext(getState);
+      const bootstrap = await publishingApi.hostedBootstrap(language, token);
+      const route = resolveRoute(bootstrap.data.panels, panelSlug, pageSlug);
+      const page = route
+        ? await publishingApi.hostedPage(
+            language,
+            token,
+            route.panel.slug,
+            route.page.slug,
+          )
+        : null;
+      return {
+        mode: "hosted",
+        applicationId: bootstrap.data.application.id,
+        bootstrap: bootstrap.data,
+        route,
+        page: page?.data ?? null,
+      };
+    } catch (error) {
+      return failure(error, rejectWithValue);
+    }
+  },
+);
+
 const initialState = {
   mode: null,
   previewToken: null,

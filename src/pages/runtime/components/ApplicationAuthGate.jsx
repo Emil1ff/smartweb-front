@@ -32,16 +32,23 @@ const emptyRegistration = {
   confirmPassword: "",
 };
 
-export function ApplicationAuthGate({ children }) {
-  const { applicationId } = useParams();
+export function ApplicationAuthGate({
+  children,
+  applicationId: explicitApplicationId,
+  application: initialApplication = null,
+}) {
+  const { applicationId: routeApplicationId } = useParams();
+  const applicationId = explicitApplicationId ?? routeApplicationId;
   const location = useLocation();
   const dispatch = useDispatch();
   const language = useSelector((state) => state.ui.language);
   const { user, tokens, loading, isInitialized } = useSelector(
     (state) => state.auth,
   );
-  const [application, setApplication] = useState(null);
-  const [registrationPublic, setRegistrationPublic] = useState(false);
+  const [application, setApplication] = useState(initialApplication);
+  const [registrationPublic, setRegistrationPublic] = useState(
+    initialApplication?.registrationMode === "PUBLIC",
+  );
   const [access, setAccess] = useState({
     status: "checking",
     message: "",
