@@ -65,6 +65,21 @@ export const createPage = createMutation(
   (language, token, { applicationId, input }) => builderApi.createPage(language, token, applicationId, input),
   (data) => data.page,
 );
+export const createPageFromTemplate = createMutation(
+  "builder/createPageFromTemplate",
+  (language, token, { applicationId, input }) => builderApi.createPageFromTemplate(language, token, applicationId, input),
+  (data) => data.page,
+);
+export const deletePage = createMutation(
+  "builder/deletePage",
+  (language, token, { applicationId, pageId }) => builderApi.removePage(language, token, applicationId, pageId),
+  (_data, payload) => payload.pageId,
+);
+export const reorderPages = createMutation(
+  "builder/reorderPages",
+  (language, token, { applicationId, panelId, pages }) => builderApi.reorderPages(language, token, applicationId, panelId, { pages }),
+  (data) => data.pages,
+);
 export const createModel = createMutation(
   "builder/createModel",
   (language, token, { applicationId, input }) => schemaApi.createModel(language, token, applicationId, input),
@@ -177,6 +192,15 @@ const builderSlice = createSlice({
       })
       .addCase(createPanel.fulfilled, (state, action) => { state.panels.push(action.payload); })
       .addCase(createPage.fulfilled, (state, action) => { state.pages.push(action.payload); })
+      .addCase(createPageFromTemplate.fulfilled, (state, action) => {
+        state.pages.push(action.payload);
+        state.componentsByPage[action.payload.id] = action.payload.components ?? [];
+      })
+      .addCase(deletePage.fulfilled, (state, action) => {
+        state.pages = state.pages.filter((page) => page.id !== action.payload);
+        delete state.componentsByPage[action.payload];
+      })
+      .addCase(reorderPages.fulfilled, (state, action) => { state.pages = action.payload; })
       .addCase(createModel.fulfilled, (state, action) => { state.models.push(action.payload); })
       .addCase(createField.fulfilled, (state, action) => {
         const index = state.models.findIndex((model) => model.id === action.payload.modelId);
