@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { Route, Routes } from "react-router-dom";
+import { Auth } from "@/layouts";
+import { NotFound } from "@/pages/404";
+import PrivacyPolicyPage from "@/pages/privacy-policy";
+import { PageState } from "@/components/ui/PageState";
+import { publishingApi } from "@/services/api";
+import { PublishedRuntimePage } from "@/pages/runtime";
+import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
+
+export default function HostedApplicationApp() {
+  const language = useSelector((state) => state.ui.language);
+  const [context, setContext] = useState({
+    status: "loading",
+    application: null,
+    error: "",
+  });
+
+  useEffect(() => {
+    let active = true;
+    publishingApi
+      .hostedContext(language)
+      .then((response) => {
+        if (active)
+          setContext({
+            status: "ready",
+            application: response.data.application,
+            error: "",
+          });
+      })
+      .catch((error) => {
+        if (active)
+          setContext({
+            status: "failed",
+            application: null,
+            error: error.message,
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  if (context.status === "loading")
+    return <PageState type="loading" title="Sayt hazırlanır" />;
+  if (context.status === "failed")
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+        <PageState
+          description={context.error}
+          title="Bu ünvanda yayımlanmış sayt tapılmadı"
+          type="error"
+        />
+      </main>
+    );
+
+  const application = context.application;
+  return (
+    <Routes>
+      <Route element={<Auth />} path="/auth/*" />
+      <Route element={<PrivacyPolicyPage />} path="/privacy-policy" />
+      <Route
+        element={
+          <ApplicationAuthGate
+            application={application}
+            applicationId={application.id}
+          >
+            <PublishedRuntimePage
+              applicationId={application.id}
+              hosted
+            />
+          </ApplicationAuthGate>
+        }
+        path="/:panelSlug?/:pageSlug?"
+      />
+      <Route element={<NotFound />} path="*" />
+    </Routes>
+  );
+}

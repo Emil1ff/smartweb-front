@@ -17,7 +17,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { publishApplication } from "@/store/slices/builderSlice";
-import { loadPreview, loadPublishedRuntime } from "@/store/slices/runtimeSlice";
+import {
+  loadHostedRuntime,
+  loadPreview,
+  loadPublishedRuntime,
+} from "@/store/slices/runtimeSlice";
 import { applicationAccessApi, applicationSystemApi } from "@/services/api";
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
@@ -35,14 +39,22 @@ export function PreviewRuntimePage() {
   );
 }
 
-export function PublishedRuntimePage() {
-  const { applicationId, panelSlug, pageSlug } = useParams();
+export function PublishedRuntimePage({
+  applicationId: explicitApplicationId,
+  hosted = false,
+}) {
+  const {
+    applicationId: routeApplicationId,
+    panelSlug,
+    pageSlug,
+  } = useParams();
+  const applicationId = explicitApplicationId ?? routeApplicationId;
   const language = useSelector((state) => state.ui.language);
   return (
     <RuntimePage
       applicationId={applicationId}
       lang={language}
-      mode="published"
+      mode={hosted ? "hosted" : "published"}
       pageSlug={pageSlug}
       panelSlug={panelSlug}
     />
@@ -67,6 +79,8 @@ function RuntimePage({
   useEffect(() => {
     if (mode === "preview")
       dispatch(loadPreview({ previewToken, panelSlug, pageSlug }));
+    else if (mode === "hosted")
+      dispatch(loadHostedRuntime({ panelSlug, pageSlug }));
     else dispatch(loadPublishedRuntime({ applicationId, panelSlug, pageSlug }));
   }, [applicationId, dispatch, mode, pageSlug, panelSlug, previewToken]);
 
@@ -76,7 +90,9 @@ function RuntimePage({
   const basePath =
     mode === "preview"
       ? `/${lang}/preview/${previewToken}`
-      : `/app/${applicationId}`;
+      : mode === "hosted"
+        ? ""
+        : `/app/${applicationId}`;
 
   useEffect(() => {
     if (!currentRoute || panelSlug || pageSlug) return;
@@ -113,6 +129,8 @@ function RuntimePage({
           onAction={() =>
             mode === "preview"
               ? dispatch(loadPreview({ previewToken, panelSlug, pageSlug }))
+              : mode === "hosted"
+                ? dispatch(loadHostedRuntime({ panelSlug, pageSlug }))
               : dispatch(
                   loadPublishedRuntime({ applicationId, panelSlug, pageSlug }),
                 )
@@ -128,7 +146,7 @@ function RuntimePage({
       className="min-h-screen bg-slate-50 text-slate-950"
       style={themeVariables(application.theme)}
     >
-      {mode === "published" && <LiveUpdates area="runtime" />}
+      {mode !== "preview" && <LiveUpdates area="runtime" />}
       {mode === "preview" && (
         <PreviewBanner
           error={publishError}

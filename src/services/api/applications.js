@@ -47,4 +47,9 @@ export const publishingApi = {
     http(`${base(language, applicationId)}/runtime/bootstrap`, { token }),
   runtimePage: (language, token, applicationId, panelSlug, pageSlug) =>
     http(`${base(language, applicationId)}/runtime/panels/${panelSlug}/pages/${pageSlug}`, { token }),
+  hostedContext: (language) => http(`/${language}/runtime/context`),
+  hostedBootstrap: (language, token) =>
+    http(`/${language}/runtime/bootstrap`, { token }),
+  hostedPage: (language, token, panelSlug, pageSlug) =>
+    http(`/${language}/runtime/panels/${panelSlug}/pages/${pageSlug}`, { token }),
 };

@@ -3,4 +3,13 @@ export const env = {
   liveUrl: import.meta.env.VITE_LIVE_URL ?? "",
   socketPath: import.meta.env.VITE_SOCKET_PATH ?? "/api/socket.io",
   googleOAuthEnabled: import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === "true",
+  platformHosts: (import.meta.env.VITE_PLATFORM_HOSTS ?? "localhost,127.0.0.1")
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
 };
+
+export function isHostedApplicationHost(hostname = window.location.hostname) {
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, "");
+  return !env.platformHosts.includes(normalized);
+}

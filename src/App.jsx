@@ -9,11 +9,13 @@ import { Admin, Auth, Studio } from "@/layouts";
 import { NotFound } from "@/pages/404";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
 import { PanelTransitionProvider } from "@/components/transitions/PanelTransitionProvider";
+import { isHostedApplicationHost } from "@/configs";
 
 const ApplicationStudioPage = lazy(() => import("@/pages/studio/application"));
 const PreviewRuntimePage = lazy(() => import("@/pages/runtime").then((module) => ({ default: module.PreviewRuntimePage })));
 const PublishedRuntimePage = lazy(() => import("@/pages/runtime"));
 const ApplicationAuthGate = lazy(() => import("@/pages/runtime/components/ApplicationAuthGate"));
+const HostedApplicationApp = lazy(() => import("@/pages/runtime/HostedApplicationApp"));
 
 function PageLoader() {
   return (
@@ -24,6 +26,13 @@ function PageLoader() {
 }
 
 export default function App() {
+  if (isHostedApplicationHost())
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <HostedApplicationApp />
+      </Suspense>
+    );
+
   return (
     <PanelTransitionProvider>
       <Suspense fallback={<PageLoader />}>
