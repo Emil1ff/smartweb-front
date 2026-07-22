@@ -13,6 +13,7 @@ import { PanelTransitionProvider } from "@/components/transitions/PanelTransitio
 const ApplicationStudioPage = lazy(() => import("@/pages/studio/application"));
 const PreviewRuntimePage = lazy(() => import("@/pages/runtime").then((module) => ({ default: module.PreviewRuntimePage })));
 const PublishedRuntimePage = lazy(() => import("@/pages/runtime"));
+const ApplicationAuthGate = lazy(() => import("@/pages/runtime/components/ApplicationAuthGate"));
 
 function PageLoader() {
   return (
@@ -65,7 +66,7 @@ export default function App() {
           />
           <Route element={<PreviewRuntimePage />} path="/:lang/preview/:previewToken/:panelSlug?/:pageSlug?" />
           <Route
-            element={<ProtectedRoute><PublishedRuntimePage /></ProtectedRoute>}
+            element={<ApplicationAuthGate><PublishedRuntimePage /></ApplicationAuthGate>}
             path="/app/:applicationId/:panelSlug?/:pageSlug?"
           />
           <Route element={<Navigate replace to="/" />} path="/dashboard/*" />

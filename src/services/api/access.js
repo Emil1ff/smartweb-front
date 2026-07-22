@@ -3,6 +3,9 @@ import { http } from "@/services/http";
 const base = (language, applicationId) => `/${language}/applications/${applicationId}`;
 
 export const applicationAccessApi = {
+  registrationInfo: (language, applicationId) => http(`${base(language, applicationId)}/registration`),
+  register: (language, applicationId, body) => http(`${base(language, applicationId)}/registration`, { method: "POST", body }),
+  join: (language, token, applicationId) => http(`${base(language, applicationId)}/registration/join`, { method: "POST", token }),
   me: (language, token, applicationId) => http(`${base(language, applicationId)}/access/me`, { token }),
   members: (language, token, applicationId) => http(`${base(language, applicationId)}/members`, { token }),
   updateMember: (language, token, applicationId, membershipId, body) => http(`${base(language, applicationId)}/members/${membershipId}`, { method: "PATCH", token, body }),

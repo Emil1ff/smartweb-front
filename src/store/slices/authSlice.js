@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { authApi } from "@/services/api";
+import { applicationAccessApi, authApi } from "@/services/api";
 import {
   clearSession,
   clearTwoFactorChallenge,
@@ -74,6 +74,21 @@ export const registerUser = createAsyncThunk(
       const response = await authApi.register(language, body);
       saveSession(response.data.tokens);
       return await resolveUser(language, response.data.tokens);
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  },
+);
+
+export const registerApplicationUser = createAsyncThunk(
+  "auth/registerApplication",
+  async ({ applicationId, body }, { getState, rejectWithValue }) => {
+    try {
+      const language = getState().ui.language;
+      const response = await applicationAccessApi.register(language, applicationId, body);
+      saveSession(response.data.tokens);
+      const session = await resolveUser(language, response.data.tokens);
+      return { ...session, membership: response.data.membership, verificationRequired: response.data.verificationRequired };
     } catch (error) {
       return rejectWithValue(error.message);
     }
@@ -204,6 +219,9 @@ const authSlice = createSlice({
       .addCase(registerUser.pending, requestPending)
       .addCase(registerUser.fulfilled, sessionFulfilled)
       .addCase(registerUser.rejected, sessionRejected)
+      .addCase(registerApplicationUser.pending, requestPending)
+      .addCase(registerApplicationUser.fulfilled, sessionFulfilled)
+      .addCase(registerApplicationUser.rejected, sessionRejected)
       .addCase(verifyTwoFactorLogin.pending, requestPending)
       .addCase(verifyTwoFactorLogin.fulfilled, sessionFulfilled)
       .addCase(verifyTwoFactorLogin.rejected, requestRejected)

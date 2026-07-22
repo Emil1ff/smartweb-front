@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { authApi } from "@/services/api";
 import { useAppSelector } from "@/store/exports";
 import {
@@ -9,10 +9,13 @@ import {
   FormField,
   SubmitButton,
 } from "@/pages/auth/components/AuthForm";
+import { getAuthReturnPath } from "@/utils/authReturnPath";
 
 export function VerifyEmail() {
   const { t } = useTranslation();
   const language = useAppSelector((state) => state.ui.language);
+  const location = useLocation();
+  const returnPath = getAuthReturnPath(location);
   const [params] = useSearchParams();
   const requestLanguage = params.get("lang") ?? language;
   const initialToken = params.get("token") ?? "";
@@ -46,8 +49,18 @@ export function VerifyEmail() {
   return (
     <AuthFormPage
       footer={
-        <Link className="font-semibold text-blue-600" to="/auth/sign-in">
-          {t("auth.common.backToLogin")}
+        <Link
+          className="font-semibold text-blue-600"
+          state={{ from: returnPath }}
+          to={
+            mode === "confirm" && state.success && returnPath
+              ? returnPath
+              : "/auth/sign-in"
+          }
+        >
+          {mode === "confirm" && state.success && returnPath
+            ? "Tətbiqə qayıt"
+            : t("auth.common.backToLogin")}
         </Link>
       }
       subtitle={t("auth.verify.subtitle")}
