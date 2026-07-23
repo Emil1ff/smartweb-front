@@ -24,6 +24,7 @@ export const recordsApi = {
   list: (language, token, applicationId, modelKey, query = "") => http(`${base(language, applicationId)}/data/${modelKey}${query ? `?${query}` : ""}`, { token }),
   query: (language, token, applicationId, modelKey, body) => http(`${base(language, applicationId)}/data/${modelKey}/query`, { method: "POST", token, body }),
   aggregate: (language, token, applicationId, modelKey, body) => http(`${base(language, applicationId)}/data/${modelKey}/aggregate`, { method: "POST", token, body }),
+  principals: (language, token, applicationId, modelKey, action) => http(`${base(language, applicationId)}/data/${modelKey}/principals?action=${encodeURIComponent(action)}`, { token }),
   create: (language, token, applicationId, modelKey, body) => http(`${base(language, applicationId)}/data/${modelKey}`, { method: "POST", token, body }),
   get: (language, token, applicationId, modelKey, recordId) => http(`${base(language, applicationId)}/data/${modelKey}/${recordId}`, { token }),
   update: (language, token, applicationId, modelKey, recordId, body) => http(`${base(language, applicationId)}/data/${modelKey}/${recordId}`, { method: "PATCH", token, body }),

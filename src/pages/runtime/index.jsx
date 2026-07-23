@@ -1435,12 +1435,23 @@ function RoleCard({
   const [selected, setSelected] = useState(
     () => role.permissions?.map((permission) => permission.id) ?? [],
   );
+  const [recordScopes, setRecordScopes] = useState(() =>
+    Object.fromEntries(
+      (role.permissions ?? [])
+        .filter((permission) => permission.recordScope)
+        .map((permission) => [permission.id, permission.recordScope]),
+    ),
+  );
   const toggle = (permissionId) =>
-    setSelected((current) =>
-      current.includes(permissionId)
-        ? current.filter((id) => id !== permissionId)
-        : [...current, permissionId],
-    );
+    setSelected((current) => {
+      if (!current.includes(permissionId)) return [...current, permissionId];
+      setRecordScopes((scopes) => {
+        const next = { ...scopes };
+        delete next[permissionId];
+        return next;
+      });
+      return current.filter((id) => id !== permissionId);
+    });
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
@@ -1457,31 +1468,54 @@ function RoleCard({
         )}
       </div>
       <div className="mt-5 flex max-h-48 flex-wrap gap-2 overflow-y-auto">
-        {permissions.map((permission) => (
-          <label
-            className={`rounded-lg border px-3 py-2 text-xs font-bold ${immutable ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${selected.includes(permission.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
-            key={permission.id}
-            title={
-              permission.uiUsages?.length
-                ? `${permission.uiUsages.length} səhifə komponentində istifadə olunur`
-                : "API icazəsidir; hazırda ayrıca UI komponentinə bağlanmayıb"
-            }
-          >
-            <input
-              checked={selected.includes(permission.id)}
-              className="sr-only"
-              disabled={immutable}
-              onChange={() => toggle(permission.id)}
-              type="checkbox"
-            />
-            <span>{permission.code}</span>
-            {permission.uiUsages?.length > 0 && (
-              <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] text-emerald-700">
-                UI {permission.uiUsages.length}
-              </span>
-            )}
-          </label>
-        ))}
+        {permissions.map((permission) => {
+          const checked = selected.includes(permission.id);
+          const modelPermission = permission.resource?.type === "MODEL";
+          return (
+            <div
+              className={`rounded-lg border p-2 text-xs font-bold ${immutable ? "opacity-60" : ""} ${checked ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
+              key={permission.id}
+              title={
+                permission.uiUsages?.length
+                  ? `${permission.uiUsages.length} səhifə komponentində istifadə olunur`
+                  : "API icazəsidir; hazırda ayrıca UI komponentinə bağlanmayıb"
+              }
+            >
+              <label className={immutable ? "cursor-not-allowed" : "cursor-pointer"}>
+                <input
+                  checked={checked}
+                  className="mr-2 accent-indigo-600"
+                  disabled={immutable}
+                  onChange={() => toggle(permission.id)}
+                  type="checkbox"
+                />
+                <span>{permission.code}</span>
+                {permission.uiUsages?.length > 0 && (
+                  <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] text-emerald-700">
+                    UI {permission.uiUsages.length}
+                  </span>
+                )}
+              </label>
+              {checked && modelPermission && !immutable && (
+                <select
+                  className="mt-2 block w-full rounded-md border border-indigo-200 bg-white px-2 py-1.5 text-[11px] text-slate-700"
+                  onChange={(event) =>
+                    setRecordScopes((current) => ({
+                      ...current,
+                      [permission.id]: event.target.value || undefined,
+                    }))
+                  }
+                  value={recordScopes[permission.id] ?? ""}
+                >
+                  <option value="">Model qaydası</option>
+                  <option value="ALL">Bütün qeydlər</option>
+                  <option value="OWN">Öz yaratdıqları</option>
+                  <option value="ASSIGNED">Ona təyin edilənlər</option>
+                </select>
+              )}
+            </div>
+          );
+        })}
       </div>
       {!immutable && (
         <div className="mt-5 flex gap-2">
@@ -1494,7 +1528,16 @@ function RoleCard({
                   token,
                   applicationId,
                   role.id,
-                  { permissionIds: selected, version: role.version },
+                  {
+                    permissionIds: selected,
+                    recordScopes: Object.fromEntries(
+                      Object.entries(recordScopes).filter(
+                        ([permissionId, scope]) =>
+                          selected.includes(permissionId) && scope,
+                      ),
+                    ),
+                    version: role.version,
+                  },
                 ),
               )
             }
