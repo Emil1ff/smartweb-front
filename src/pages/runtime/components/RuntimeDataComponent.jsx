@@ -60,6 +60,10 @@ export function RuntimeDataComponent({
     (access?.isOwner ||
       accessMode !== "RBAC" ||
       access?.permissionCodes?.includes(`${modelKey}.${action}`));
+  const mayAssign = (action) =>
+    mode === "published" &&
+    (access?.isOwner ||
+      access?.recordScopes?.[`${modelKey}.${action}`]?.includes("ALL"));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -304,6 +308,7 @@ export function RuntimeDataComponent({
           </p>
         ) : may("Create") ? (
           <RecordForm
+            canAssign={mayAssign("Create")}
             applicationId={applicationId}
             fields={fields}
             language={language}
@@ -527,6 +532,7 @@ export function RuntimeDataComponent({
           title="Yeni qeyd"
         >
           <RecordForm
+            canAssign={mayAssign("Create")}
             applicationId={applicationId}
             fields={visibleFields(model)}
             language={language}
@@ -549,6 +555,7 @@ export function RuntimeDataComponent({
           title="Qeydi redaktə et"
         >
           <RecordForm
+            canAssign={mayAssign("Update")}
             applicationId={applicationId}
             fields={visibleFields(model)}
             language={language}
@@ -622,6 +629,7 @@ export function RuntimeDataComponent({
 
 function RecordForm({
   applicationId,
+  canAssign = false,
   fields,
   language,
   model,
@@ -634,10 +642,41 @@ function RecordForm({
   token,
 }) {
   const [form, setForm] = useState(() => initialForm(fields, record));
+  const [principals, setPrincipals] = useState([]);
+  const [ownerId, setOwnerId] = useState(record?.ownerId ?? "");
+  const [assignedTo, setAssignedTo] = useState(record?.assignedTo ?? "");
   const [relationValues, setRelationValues] = useState({});
   const [relationOptions, setRelationOptions] = useState({});
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (!canAssign) return undefined;
+    let active = true;
+    recordsApi
+      .principals(
+        language,
+        token,
+        applicationId,
+        model.key,
+        record ? "Update" : "Create",
+      )
+      .then((response) => {
+        if (active) setPrincipals(response.data.principals ?? []);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    applicationId,
+    canAssign,
+    language,
+    model.key,
+    record,
+    token,
+  ]);
   useEffect(() => {
     let active = true;
     Promise.all(
@@ -730,12 +769,20 @@ function RecordForm({
           applicationId,
           model.key,
           record.id,
-          { data, relations: relationPayload, version: record.version },
+          {
+            data,
+            relations: relationPayload,
+            version: record.version,
+            ...(ownerId ? { ownerId } : {}),
+            ...(assignedTo ? { assignedTo } : {}),
+          },
         );
       else
         await recordsApi.create(language, token, applicationId, model.key, {
           data,
           relations: relationPayload,
+          ...(ownerId ? { ownerId } : {}),
+          ...(assignedTo ? { assignedTo } : {}),
         });
       setStatus("saved");
       onSaved?.();
@@ -752,6 +799,22 @@ function RecordForm({
   return (
     <form className="p-6" onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
+        {canAssign && (
+          <>
+            <PrincipalInput
+              label="Qeydin sahibi"
+              onChange={setOwnerId}
+              principals={principals}
+              value={ownerId}
+            />
+            <PrincipalInput
+              label="Təyin olunan istifadəçi"
+              onChange={setAssignedTo}
+              principals={principals}
+              value={assignedTo}
+            />
+          </>
+        )}
         {fields.map((field) => (
           <RuntimeInput
             applicationId={applicationId}
@@ -791,6 +854,26 @@ function RecordForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+function PrincipalInput({ label, onChange, principals, value }) {
+  return (
+    <label className="grid gap-2 text-sm font-bold text-slate-700">
+      <span>{label}</span>
+      <select
+        className="h-11 rounded-xl border border-slate-200 bg-white px-3 font-medium outline-none focus:border-[var(--runtime-primary)]"
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        <option value="">Cari istifadəçi</option>
+        {principals.map((principal) => (
+          <option key={principal.id} value={principal.id}>
+            {principal.displayName} · {principal.email}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
