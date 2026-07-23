@@ -163,6 +163,7 @@ export const createPageComponent = createMutation(
 
 const initialState = {
   applicationId: null,
+  loadedApplicationId: null,
   panels: [],
   pages: [],
   models: [],
@@ -183,12 +184,30 @@ const builderSlice = createSlice({
   reducers: { resetBuilder: () => initialState },
   extraReducers: (builder) => {
     builder
-      .addCase(bootstrapBuilder.pending, (state) => {
+      .addCase(bootstrapBuilder.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        if (state.applicationId !== action.meta.arg) {
+          state.applicationId = action.meta.arg;
+          state.loadedApplicationId = null;
+          state.panels = [];
+          state.pages = [];
+          state.models = [];
+          state.relations = [];
+          state.registry = [];
+          state.templates = [];
+          state.draft = null;
+          state.versions = [];
+          state.componentsByPage = {};
+        }
       })
       .addCase(bootstrapBuilder.fulfilled, (state, action) => {
-        Object.assign(state, action.payload, { status: "succeeded", error: null });
+        if (state.applicationId !== action.payload.applicationId) return;
+        Object.assign(state, action.payload, {
+          loadedApplicationId: action.payload.applicationId,
+          status: "succeeded",
+          error: null,
+        });
       })
       .addCase(createPanel.fulfilled, (state, action) => { state.panels.push(action.payload); })
       .addCase(createPage.fulfilled, (state, action) => { state.pages.push(action.payload); })
@@ -241,6 +260,12 @@ const builderSlice = createSlice({
       .addMatcher(
         (action) => action.type.startsWith("builder/") && action.type.endsWith("/rejected"),
         (state, action) => {
+          if (action.meta?.aborted) return;
+          if (
+            action.type === bootstrapBuilder.rejected.type &&
+            state.applicationId !== action.meta.arg
+          )
+            return;
           state.status = state.status === "loading" ? "failed" : state.status;
           state.mutationStatus = "failed";
           state.error = action.payload;

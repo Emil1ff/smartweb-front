@@ -7,7 +7,7 @@ import { bootstrapBuilder, publishApplication } from "@/store/slices/builderSlic
 import { FilesSection, SettingsSection } from "./components/ResourceSections";
 import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
-import { OverviewSection, PagesSection, PublishSection } from "./components/StudioSections";
+import { OverviewSection, PagesSection, PanelsSection, PublishSection } from "./components/StudioSections";
 import { SchemaDesigner } from "./components/SchemaDesigner";
 import { StudioChrome } from "./components/StudioChrome";
 import { SchemaDeletionDialog } from "./components/SchemaDeletionDialog";
@@ -39,8 +39,19 @@ export function ApplicationStudioPage() {
     return () => { clearTimeout(timer); window.removeEventListener("smartweb:domain-event", refresh); };
   }, [applicationId, dispatch]);
 
-  if ((applications.status === "loading" || builder.status === "loading") && !applications.current) return <PageState type="loading" title="Studio hazırlanır" />;
-  if (applications.status === "failed" || builder.status === "failed") return <PageState type="error" title="Studio açıla bilmədi" description={applications.error?.message ?? builder.error?.message} onAction={() => { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); }} actionLabel="Yenidən yoxla" />;
+  const applicationScoped =
+    applications.currentApplicationId === applicationId;
+  const builderScoped = builder.applicationId === applicationId;
+  if (
+    (applicationScoped && applications.status === "failed") ||
+    (builderScoped && builder.status === "failed")
+  )
+    return <PageState type="error" title="Studio açıla bilmədi" description={applications.error?.message ?? builder.error?.message} onAction={() => { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); }} actionLabel="Yenidən yoxla" />;
+  if (
+    applications.current?.id !== applicationId ||
+    builder.loadedApplicationId !== applicationId
+  )
+    return <PageState type="loading" title="Studio hazırlanır" />;
   const application = applications.current;
   if (!application) return null;
 
@@ -51,14 +62,24 @@ export function ApplicationStudioPage() {
   }
 
   return <StudioChrome application={application} builder={builder} section={section} onPublish={quickPublish}>
-    <StudioContent application={application} applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={setDialog} onDelete={setDeleting} section={section} />
+    <StudioContent
+      application={application}
+      applicationId={applicationId}
+      builder={builder}
+      dispatch={dispatch}
+      onCreate={setDialog}
+      onDelete={setDeleting}
+      onOpenPanelPages={(panelId) => navigate(`/studio/applications/${applicationId}/pages?panel=${panelId}`)}
+      section={section}
+    />
     {dialog && <CreateResourceDialog applicationId={applicationId} builder={builder} dialog={dialog} dispatch={dispatch} onClose={() => setDialog(null)} />}
     {deleting && <SchemaDeletionDialog applicationId={applicationId} dispatch={dispatch} resource={deleting} onClose={() => setDeleting(null)} />}
   </StudioChrome>;
 }
 
-function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete }) {
+function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onOpenPanelPages }) {
   if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} />;
+  if (section === "panels") return <PanelsSection application={application} applicationId={applicationId} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
   if (section === "design") return <DesignSection application={application} />;
   if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} />;
   if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={onCreate} />;

@@ -3,7 +3,11 @@ import { http } from "@/services/http";
 const base = (language, applicationId) => `/${language}/applications/${applicationId}`;
 
 export const applicationsApi = {
-  list: (language, token, workspaceId) => http(`/${language}/workspaces/${workspaceId}/applications`, { token }),
+  list: (language, token, workspaceId, signal) =>
+    http(`/${language}/workspaces/${workspaceId}/applications`, {
+      token,
+      signal,
+    }),
   create: (language, token, workspaceId, body) => http(`/${language}/workspaces/${workspaceId}/applications`, { method: "POST", token, body }),
   get: (language, token, applicationId) => http(base(language, applicationId), { token }),
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),

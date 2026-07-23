@@ -2,16 +2,18 @@ import {
   AlertCircle,
   ArchiveRestore,
   Boxes,
+  ExternalLink,
+  LoaderCircle,
   Pencil,
   Plus,
   Trash2,
-  ExternalLink,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
+import { createApplication } from "@/store/slices/applicationsSlice";
 import {
   deleteWorkspace,
   fetchWorkspaces,
@@ -28,6 +30,8 @@ export function WorkspacesPage({ adminMode = false }) {
     (state) => state.workspaces,
   );
   const [editor, setEditor] = useState(undefined);
+  const [bootstrapName, setBootstrapName] = useState("");
+  const isBootstrapping = Boolean(bootstrapName);
 
   useEffect(() => {
     dispatch(fetchWorkspaces(includeDeleted));
@@ -38,12 +42,49 @@ export function WorkspacesPage({ adminMode = false }) {
     await dispatch(deleteWorkspace(workspace.id));
   }
 
+  async function bootstrapWorkspace(workspace) {
+    if (isBootstrapping) return;
+    setBootstrapName(workspace.name);
+    const action = await dispatch(
+      createApplication({
+        workspaceId: workspace.id,
+        input: {
+          name: workspace.name,
+          defaultLanguage: ["az", "en", "ru"].includes(language)
+            ? language
+            : "az",
+          panelName: "Admin panel",
+          layoutType: "SIDEBAR",
+          registrationMode: "CLOSED",
+          visibility: "PRIVATE",
+        },
+      }),
+    );
+    setBootstrapName("");
+
+    const route = `/studio/workspaces/${workspace.id}/applications`;
+    if (createApplication.fulfilled.match(action)) {
+      navigate(route, { state: { bootstrapped: true } });
+      return;
+    }
+
+    navigate(route, {
+      state: {
+        bootstrapError:
+          action.payload?.message ??
+          "İş sahəsi yaradıldı, amma əsas sistem avtomatik qurulmadı.",
+      },
+    });
+  }
+
   return (
     <div className="dashboard-page">
       <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p
-            className={`text-sm font-semibold ${adminMode ? "text-indigo-600" : "text-cyan-700"}`}
+            className={`text-sm font-semibold ${
+              adminMode ? "text-indigo-600" : "text-cyan-700"
+            }`}
           >
             {adminMode ? "Platforma reyestri" : "Layihə studiyası"}
           </p>
@@ -53,22 +94,40 @@ export function WorkspacesPage({ adminMode = false }) {
           <p className="mt-2 text-slate-500">
             {adminMode
               ? "SmartWeb daxilində yaradılmış workspace-ləri sistem səviyyəsində izləyin."
-              : "Dashboard və landing layihələriniz üçün ayrılmış iş sahələrini idarə edin."}
+              : "Hər iş sahəsində bir-biri ilə əlaqəli dashboard panellərini və landing səthini idarə edin."}
           </p>
         </div>
         {!adminMode && (
-          <Button onClick={() => setEditor(null)}>
+          <Button
+            disabled={isBootstrapping}
+            onClick={() => setEditor(null)}
+          >
             <Plus className="size-4" />
             Yeni iş sahəsi
           </Button>
         )}
       </header>
+
+      {bootstrapName && (
+        <div
+          aria-live="polite"
+          className="mb-4 flex items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-800"
+        >
+          <LoaderCircle className="size-5 animate-spin" />
+          <span>
+            <strong>{bootstrapName}</strong> üçün əsas sistem və Admin panel
+            qurulur...
+          </span>
+        </div>
+      )}
+
       <div className="dashboard-toolbar mb-4 flex items-center justify-between">
         <span className="text-sm text-slate-500">{items.length} nəticə</span>
         <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-600">
           <input
             checked={includeDeleted}
             className="size-4 accent-indigo-600"
+            disabled={isBootstrapping}
             onChange={(event) =>
               dispatch(setIncludeDeleted(event.target.checked))
             }
@@ -77,6 +136,7 @@ export function WorkspacesPage({ adminMode = false }) {
           Silinənləri göstər
         </label>
       </div>
+
       {error && items.length > 0 && (
         <p
           className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -86,6 +146,7 @@ export function WorkspacesPage({ adminMode = false }) {
           {error.message}
         </p>
       )}
+
       {status === "loading" && items.length === 0 ? (
         <PageState type="loading" title="İş sahələri yüklənir" />
       ) : status === "failed" && items.length === 0 ? (
@@ -98,13 +159,19 @@ export function WorkspacesPage({ adminMode = false }) {
         />
       ) : items.length === 0 ? (
         <PageState
-          actionLabel={adminMode ? undefined : "İlk iş sahəsini yarat"}
+          actionLabel={
+            adminMode || isBootstrapping
+              ? undefined
+              : "İlk iş sahəsini yarat"
+          }
           description={
             adminMode
               ? "Sistemdə workspace tapılmadı."
-              : "Dashboard və landing layihələri bu iş sahələrinin daxilində qurulacaq."
+              : "Panel quruluşu workspace yaradılarkən bir dəfə seçiləcək."
           }
-          onAction={adminMode ? undefined : () => setEditor(null)}
+          onAction={
+            adminMode || isBootstrapping ? undefined : () => setEditor(null)
+          }
           title="Hələ iş sahəsi yoxdur"
           type="empty"
         />
@@ -112,12 +179,18 @@ export function WorkspacesPage({ adminMode = false }) {
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((workspace) => (
             <article
-              className={`dashboard-card p-5 ${workspace.deletedAt ? "border-red-200 opacity-70" : ""}`}
+              className={`dashboard-card p-5 ${
+                workspace.deletedAt ? "border-red-200 opacity-70" : ""
+              }`}
               key={workspace.id}
             >
               <div className="flex items-start gap-4">
                 <span
-                  className={`grid size-11 place-items-center rounded-xl ${adminMode ? "bg-indigo-50 text-indigo-600" : "bg-cyan-50 text-cyan-700"}`}
+                  className={`grid size-11 place-items-center rounded-xl ${
+                    adminMode
+                      ? "bg-indigo-50 text-indigo-600"
+                      : "bg-cyan-50 text-cyan-700"
+                  }`}
                 >
                   <Boxes className="size-5" />
                 </span>
@@ -129,10 +202,19 @@ export function WorkspacesPage({ adminMode = false }) {
                     {workspace.slug}
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                  {workspace.type}
-                </span>
               </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <WorkspaceBadge>
+                  {workspace.type === "COMPANY" ? "Şirkət" : "Şəxsi"}
+                </WorkspaceBadge>
+                <WorkspaceBadge accent>
+                  {workspace.panelMode === "MULTIPLE"
+                    ? "Çoxpanelli"
+                    : "Təkpanelli"}
+                </WorkspaceBadge>
+              </div>
+
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <span className="text-xs font-semibold text-emerald-700">
                   {workspace.membershipRole}
@@ -143,7 +225,9 @@ export function WorkspacesPage({ adminMode = false }) {
                       <Button
                         aria-label="Bərpa et"
                         className="px-3"
-                        disabled={mutationStatus === "loading"}
+                        disabled={
+                          mutationStatus === "loading" || isBootstrapping
+                        }
                         onClick={() => dispatch(restoreWorkspace(workspace.id))}
                         variant="ghost"
                       >
@@ -154,11 +238,10 @@ export function WorkspacesPage({ adminMode = false }) {
                         <Button
                           aria-label="Studioya keç"
                           className="px-3 text-indigo-600"
+                          disabled={isBootstrapping}
                           onClick={() =>
-                            window.open(
+                            navigate(
                               `/studio/workspaces/${workspace.id}/applications`,
-                              "_blank",
-                              "noopener,noreferrer",
                             )
                           }
                           variant="ghost"
@@ -168,6 +251,7 @@ export function WorkspacesPage({ adminMode = false }) {
                         <Button
                           aria-label="Redaktə et"
                           className="px-3"
+                          disabled={isBootstrapping}
                           onClick={() => setEditor(workspace)}
                           variant="ghost"
                         >
@@ -176,7 +260,9 @@ export function WorkspacesPage({ adminMode = false }) {
                         <Button
                           aria-label="Sil"
                           className="px-3 text-red-600"
-                          disabled={mutationStatus === "loading"}
+                          disabled={
+                            mutationStatus === "loading" || isBootstrapping
+                          }
                           onClick={() => remove(workspace)}
                           variant="ghost"
                         >
@@ -191,18 +277,29 @@ export function WorkspacesPage({ adminMode = false }) {
           ))}
         </section>
       )}
+
       {!adminMode && editor !== undefined && (
         <WorkspaceFormModal
           onClose={() => setEditor(undefined)}
-          onCreated={(workspace) =>
-            navigate(`/studio/workspaces/${workspace.id}/applications`, {
-              state: { createApplication: true },
-            })
-          }
+          onCreated={bootstrapWorkspace}
           workspace={editor}
         />
       )}
     </div>
+  );
+}
+
+function WorkspaceBadge({ accent = false, children }) {
+  return (
+    <span
+      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+        accent
+          ? "bg-indigo-50 text-indigo-700"
+          : "bg-slate-100 text-slate-600"
+      }`}
+    >
+      {children}
+    </span>
   );
 }
 

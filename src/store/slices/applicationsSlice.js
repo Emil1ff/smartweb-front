@@ -16,7 +16,13 @@ export const fetchApplications = createAsyncThunk(
     try {
       const { language, token } = context(getState);
       const response = await applicationsApi.list(language, token, workspaceId, signal);
-      return { workspaceId, applications: response.data.applications };
+      return {
+        workspaceId,
+        workspace: response.data.workspace ?? null,
+        canonicalApplicationId: response.data.canonicalApplicationId ?? null,
+        legacyApplicationCount: response.data.legacyApplicationCount ?? 0,
+        applications: response.data.applications,
+      };
     } catch (error) {
       return rejected(error, rejectWithValue);
     }
@@ -83,7 +89,11 @@ export const deleteApplication = createAsyncThunk(
 
 const initialState = {
   workspaceId: null,
+  workspace: null,
+  canonicalApplicationId: null,
+  legacyApplicationCount: 0,
   items: [],
+  currentApplicationId: null,
   current: null,
   domains: [],
   status: "idle",
@@ -97,14 +107,35 @@ const applicationsSlice = createSlice({
   reducers: { resetApplications: () => initialState },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchApplications.pending, loading)
+      .addCase(fetchApplications.pending, (state, action) => {
+        loading(state);
+        if (state.workspaceId !== action.meta.arg) {
+          state.workspaceId = action.meta.arg;
+          state.workspace = null;
+          state.canonicalApplicationId = null;
+          state.legacyApplicationCount = 0;
+          state.items = [];
+        }
+      })
       .addCase(fetchApplications.fulfilled, (state, action) => {
+        if (state.workspaceId !== action.payload.workspaceId) return;
         state.status = "succeeded";
         state.workspaceId = action.payload.workspaceId;
+        state.workspace = action.payload.workspace;
+        state.canonicalApplicationId = action.payload.canonicalApplicationId;
+        state.legacyApplicationCount = action.payload.legacyApplicationCount;
         state.items = action.payload.applications;
       })
-      .addCase(fetchApplication.pending, loading)
+      .addCase(fetchApplication.pending, (state, action) => {
+        loading(state);
+        state.currentApplicationId = action.meta.arg;
+        if (state.current?.id !== action.meta.arg) {
+          state.current = null;
+          state.domains = [];
+        }
+      })
       .addCase(fetchApplication.fulfilled, (state, action) => {
+        if (state.currentApplicationId !== action.payload.application.id) return;
         state.status = "succeeded";
         state.current = action.payload.application;
         state.domains = action.payload.domains;
@@ -112,7 +143,13 @@ const applicationsSlice = createSlice({
       .addCase(createApplication.pending, mutating)
       .addCase(createApplication.fulfilled, (state, action) => {
         state.mutationStatus = "succeeded";
+        if (state.workspaceId !== action.meta.arg.workspaceId) return;
         state.items.unshift(action.payload);
+        if (action.payload.isCanonical) {
+          state.canonicalApplicationId = action.payload.id;
+        } else if (action.payload.isCanonical === false) {
+          state.legacyApplicationCount += 1;
+        }
       })
       .addCase(updateApplication.pending, mutating)
       .addCase(updateApplication.fulfilled, (state, action) => {
@@ -124,11 +161,32 @@ const applicationsSlice = createSlice({
       .addCase(deleteApplication.pending, mutating)
       .addCase(deleteApplication.fulfilled, (state, action) => {
         state.mutationStatus = "succeeded";
+        const removed = state.items.find((item) => item.id === action.payload);
         state.items = state.items.filter((item) => item.id !== action.payload);
+        if (state.canonicalApplicationId === action.payload) {
+          state.canonicalApplicationId = null;
+        }
+        if (removed?.isCanonical === false) {
+          state.legacyApplicationCount = Math.max(
+            0,
+            state.legacyApplicationCount - 1,
+          );
+        }
       })
       .addMatcher(
         (action) => action.type.startsWith("applications/") && action.type.endsWith("/rejected"),
         (state, action) => {
+          if (action.meta?.aborted) return;
+          if (
+            action.type === fetchApplications.rejected.type &&
+            state.workspaceId !== action.meta.arg
+          )
+            return;
+          if (
+            action.type === fetchApplication.rejected.type &&
+            state.currentApplicationId !== action.meta.arg
+          )
+            return;
           state.status = state.status === "loading" ? "failed" : state.status;
           state.mutationStatus = state.mutationStatus === "loading" ? "failed" : state.mutationStatus;
           state.error = action.payload;

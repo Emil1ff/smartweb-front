@@ -1,3 +1,10 @@
+import {
+  Building2,
+  Check,
+  LayoutDashboard,
+  PanelsTopLeft,
+  UserRound,
+} from "lucide-react";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
@@ -6,6 +13,40 @@ import {
   createWorkspace,
   updateWorkspace,
 } from "@/store/slices/workspacesSlice";
+
+const ownershipOptions = [
+  {
+    value: "PERSONAL",
+    title: "Şəxsi",
+    description: "Fərdi layihə və şəxsi idarəetmə üçün.",
+    icon: UserRound,
+  },
+  {
+    value: "COMPANY",
+    title: "Şirkət",
+    description: "Komanda, müştəri və biznes layihələri üçün.",
+    icon: Building2,
+  },
+];
+
+const topologyOptions = [
+  {
+    value: "SINGLE",
+    title: "Təkpanelli sistem",
+    description:
+      "Bir idarəetmə dashboard-u və həmin sistemə bağlı bir landing səthi.",
+    detail: "Əlavə dashboard paneli yaradılmır.",
+    icon: LayoutDashboard,
+  },
+  {
+    value: "MULTIPLE",
+    title: "Çoxpanelli sistem",
+    description:
+      "Admin, resident, operator kimi bir neçə panel eyni sistem daxilində işləyir.",
+    detail: "Məlumat modeli, giriş, domen və rollar bütün panellər üçün ortaqdır.",
+    icon: PanelsTopLeft,
+  },
+];
 
 export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   const dispatch = useDispatch();
@@ -17,13 +58,18 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
     name: workspace?.name ?? "",
     slug: workspace?.slug ?? "",
     type: workspace?.type ?? "PERSONAL",
+    panelMode: workspace?.panelMode ?? "SINGLE",
   });
 
   async function submit(event) {
     event.preventDefault();
     setError("");
     const name = form.name.trim();
-    if (!name) return setError("Ad boş ola bilməz.");
+    if (!name) {
+      setError("Ad boş ola bilməz.");
+      return;
+    }
+
     try {
       if (workspace) {
         await dispatch(
@@ -33,15 +79,19 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
             version: workspace.version,
           }),
         ).unwrap();
-      } else {
-        const input = { name, type: form.type };
-        if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
-        const created = await dispatch(createWorkspace(input)).unwrap();
         onClose();
-        onCreated?.(created);
         return;
       }
+
+      const input = {
+        name,
+        type: form.type,
+        panelMode: form.panelMode,
+      };
+      if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
+      const created = await dispatch(createWorkspace(input)).unwrap();
       onClose();
+      onCreated?.(created);
     } catch (requestError) {
       setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
     }
@@ -51,27 +101,33 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
     <Modal
       description={
         workspace
-          ? "Adı dəyişin; versiya server tərəfindən yoxlanacaq."
-          : "Yeni sistem üçün əsas iş sahəsini yaradın."
+          ? "Workspace adı dəyişdirilə bilər. Sistem quruluşu yaradıldıqdan sonra sabit qalır."
+          : "Sahibliyi və bütün sistem üçün keçərli panel quruluşunu bir dəfə seçin."
       }
       onClose={onClose}
       title={workspace ? "İş sahəsini redaktə et" : "Yeni iş sahəsi"}
     >
       <form className="space-y-5 p-6" onSubmit={submit}>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-          Ad
+        <label className="block text-sm font-medium text-slate-700">
+          İş sahəsinin adı
           <input
             autoFocus
             className="field mt-2 w-full"
             maxLength={120}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onChange={(event) =>
+              setForm((current) => ({
+                ...current,
+                name: event.target.value,
+              }))
+            }
             required
             value={form.name}
           />
         </label>
+
         {!workspace && (
           <>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label className="block text-sm font-medium text-slate-700">
               Slug{" "}
               <span className="font-normal text-slate-400">
                 (boş olsa avtomatik yaranır)
@@ -79,30 +135,89 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
               <input
                 className="field mt-2 w-full"
                 maxLength={80}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    slug: e.target.value.replace(/[^a-z0-9-]/g, ""),
-                  })
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    slug: event.target.value.replace(/[^a-z0-9-]/g, ""),
+                  }))
                 }
                 pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
                 placeholder="meselen-acme-studio"
                 value={form.slug}
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Növ
-              <select
-                className="field mt-2 w-full"
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
-                value={form.type}
-              >
-                <option value="PERSONAL">Şəxsi</option>
-                <option value="COMPANY">Şirkət</option>
-              </select>
-            </label>
+
+            <fieldset>
+              <legend className="text-sm font-semibold text-slate-700">
+                Sahiblik
+              </legend>
+              <p className="mt-1 text-xs text-slate-500">
+                Bu seçim workspace-in kim üçün yaradıldığını göstərir.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {ownershipOptions.map((option) => (
+                  <ChoiceCard
+                    key={option.value}
+                    checked={form.type === option.value}
+                    name="workspace-ownership"
+                    onChange={() =>
+                      setForm((current) => ({
+                        ...current,
+                        type: option.value,
+                      }))
+                    }
+                    option={option}
+                  />
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="text-sm font-semibold text-slate-700">
+                Sistem quruluşu
+              </legend>
+              <p className="mt-1 text-xs text-slate-500">
+                Bu seçim workspace daxilindəki bütün dashboard sisteminə tətbiq
+                olunur.
+              </p>
+              <div className="mt-3 space-y-3">
+                {topologyOptions.map((option) => (
+                  <ChoiceCard
+                    key={option.value}
+                    checked={form.panelMode === option.value}
+                    name="workspace-panel-mode"
+                    onChange={() =>
+                      setForm((current) => ({
+                        ...current,
+                        panelMode: option.value,
+                      }))
+                    }
+                    option={option}
+                    wide
+                  />
+                ))}
+              </div>
+            </fieldset>
           </>
         )}
+
+        {workspace && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
+              Sistem quruluşu
+            </p>
+            <p className="mt-2 font-semibold text-slate-900">
+              {workspace.panelMode === "MULTIPLE"
+                ? "Çoxpanelli sistem"
+                : "Təkpanelli sistem"}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Məlumat və giriş sərhədlərini qorumaq üçün bu seçim sonradan
+              dəyişdirilmir.
+            </p>
+          </div>
+        )}
+
         {error && (
           <p
             className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
@@ -111,15 +226,70 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
           <Button onClick={onClose} variant="secondary">
             Ləğv et
           </Button>
           <Button disabled={mutationStatus === "loading"} type="submit">
-            {mutationStatus === "loading" ? "Saxlanılır..." : "Saxla"}
+            {mutationStatus === "loading"
+              ? "Saxlanılır..."
+              : workspace
+                ? "Dəyişikliyi saxla"
+                : "İş sahəsini yarat"}
           </Button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+function ChoiceCard({ checked, name, onChange, option, wide = false }) {
+  const Icon = option.icon;
+
+  return (
+    <label
+      className={`relative flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${
+        checked
+          ? "border-indigo-500 bg-indigo-50 shadow-[0_8px_24px_rgba(79,70,229,0.1)]"
+          : "border-slate-200 bg-white hover:border-slate-300"
+      } ${wide ? "items-start" : "items-center"}`}
+    >
+      <input
+        checked={checked}
+        className="sr-only"
+        name={name}
+        onChange={onChange}
+        type="radio"
+        value={option.value}
+      />
+      <span
+        className={`grid size-10 shrink-0 place-items-center rounded-xl ${
+          checked
+            ? "bg-indigo-600 text-white"
+            : "bg-slate-100 text-slate-500"
+        }`}
+      >
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-slate-900">
+          {option.title}
+        </span>
+        <span className="mt-1 block text-xs leading-5 text-slate-500">
+          {option.description}
+        </span>
+        {option.detail && (
+          <span className="mt-1 block text-xs font-medium text-slate-600">
+            {option.detail}
+          </span>
+        )}
+      </span>
+      {checked && (
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">
+          <Check className="size-3.5" />
+        </span>
+      )}
+    </label>
   );
 }
