@@ -1,7 +1,7 @@
 import { ArrowLeft, ExternalLink, LayoutDashboard, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { deleteApplication, fetchApplications } from "@/store/slices/applicationsSlice";
@@ -10,10 +10,18 @@ import { ApplicationFormModal } from "./components/ApplicationFormModal";
 export function ApplicationsPage() {
   const { workspaceId } = useParams();
   const dispatch = useDispatch();
+  const location = useLocation();
+  const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
   const { items, status, mutationStatus, error } = useSelector((state) => state.applications);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(
+    () => Boolean(location.state?.createApplication),
+  );
   useEffect(() => { dispatch(fetchApplications(workspaceId)); }, [dispatch, language, workspaceId]);
+  useEffect(() => {
+    if (!location.state?.createApplication) return;
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   const openStudio = (application) => window.open(`/studio/applications/${application.id}/overview`, "_blank", "noopener,noreferrer");
   async function remove(application) { if (window.confirm(`“${application.name}” sistemi silinsin?`)) await dispatch(deleteApplication(application.id)); }
 
