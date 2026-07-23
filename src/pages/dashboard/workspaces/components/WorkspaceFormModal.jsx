@@ -7,7 +7,7 @@ import {
   updateWorkspace,
 } from "@/store/slices/workspacesSlice";
 
-export function WorkspaceFormModal({ workspace, onClose }) {
+export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   const dispatch = useDispatch();
   const mutationStatus = useSelector(
     (state) => state.workspaces.mutationStatus,
@@ -36,7 +36,10 @@ export function WorkspaceFormModal({ workspace, onClose }) {
       } else {
         const input = { name, type: form.type };
         if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
-        await dispatch(createWorkspace(input)).unwrap();
+        const created = await dispatch(createWorkspace(input)).unwrap();
+        onClose();
+        onCreated?.(created);
+        return;
       }
       onClose();
     } catch (requestError) {

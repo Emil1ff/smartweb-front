@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import {
@@ -21,6 +22,7 @@ import { WorkspaceFormModal } from "./components/WorkspaceFormModal";
 
 export function WorkspacesPage({ adminMode = false }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
   const { items, status, mutationStatus, includeDeleted, error } = useSelector(
     (state) => state.workspaces,
@@ -192,6 +194,11 @@ export function WorkspacesPage({ adminMode = false }) {
       {!adminMode && editor !== undefined && (
         <WorkspaceFormModal
           onClose={() => setEditor(undefined)}
+          onCreated={(workspace) =>
+            navigate(`/studio/workspaces/${workspace.id}/applications`, {
+              state: { createApplication: true },
+            })
+          }
           workspace={editor}
         />
       )}
