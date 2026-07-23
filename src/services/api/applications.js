@@ -16,6 +16,12 @@ export const builderApi = {
   panels: (language, token, applicationId) => http(`${base(language, applicationId)}/panels`, { token }),
   createPanel: (language, token, applicationId, body) => http(`${base(language, applicationId)}/panels`, { method: "POST", token, body }),
   updatePanel: (language, token, applicationId, panelId, body) => http(`${base(language, applicationId)}/panels/${panelId}`, { method: "PATCH", token, body }),
+  replacePanelAudienceRoles: (language, token, applicationId, panelId, body) =>
+    http(`${base(language, applicationId)}/panels/${panelId}/audience-roles`, {
+      method: "PUT",
+      token,
+      body,
+    }),
   pages: (language, token, applicationId) => http(`${base(language, applicationId)}/pages`, { token }),
   page: (language, token, applicationId, pageId) => http(`${base(language, applicationId)}/pages/${pageId}`, { token }),
   createPage: (language, token, applicationId, body) => http(`${base(language, applicationId)}/pages`, { method: "POST", token, body }),

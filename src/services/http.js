@@ -47,7 +47,8 @@ async function request(
     !retried &&
     !path.endsWith("/auth/refresh")
   ) {
-    const refreshed = await refreshAccessToken(path);
+    const language = path.split("/").filter(Boolean)[0] || "az";
+    const refreshed = await refreshSession(language);
     if (refreshed)
       return request(
         path,
@@ -66,12 +67,32 @@ async function request(
   return payload;
 }
 
-async function refreshAccessToken(path) {
-  const session = loadSession();
-  if (!session?.refreshToken) return null;
-  const language = path.split("/").filter(Boolean)[0] || "az";
+export async function refreshSession(language = "az") {
   if (!refreshPromise) {
-    refreshPromise = fetch(`${env.apiUrl}/${language}/auth/refresh`, {
+    const expectedRefreshToken = loadSession()?.refreshToken;
+    if (!expectedRefreshToken) return null;
+    refreshPromise = withRefreshLock(async () => {
+      const current = loadSession();
+      if (!current?.refreshToken) return null;
+      if (current.refreshToken !== expectedRefreshToken) return current;
+      return rotateRefreshToken(language, current);
+    }).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+async function withRefreshLock(operation) {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request("smartweb-auth-refresh", operation);
+  }
+  return operation();
+}
+
+async function rotateRefreshToken(language, session) {
+  try {
+    const response = await fetch(`${env.apiUrl}/${language}/auth/refresh`, {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -82,28 +103,21 @@ async function refreshAccessToken(path) {
         refreshToken: session.refreshToken,
         sessionId: session.sessionId,
       }),
-    })
-      .then(async (response) => {
-        const payload = parsePayload(await response.text());
-        if (!response.ok || !payload?.data?.tokens) {
-          clearSession();
-          notifySession("smartweb:session-expired");
-          return null;
-        }
-        saveSession(payload.data.tokens);
-        notifySession("smartweb:session-refreshed", payload.data.tokens);
-        return payload.data.tokens;
-      })
-      .catch(() => {
-        clearSession();
-        notifySession("smartweb:session-expired");
-        return null;
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
+    });
+    const payload = parsePayload(await response.text());
+    if (!response.ok || !payload?.data?.tokens) {
+      clearSession();
+      notifySession("smartweb:session-expired");
+      return null;
+    }
+    saveSession(payload.data.tokens);
+    notifySession("smartweb:session-refreshed", payload.data.tokens);
+    return payload.data.tokens;
+  } catch {
+    clearSession();
+    notifySession("smartweb:session-expired");
+    return null;
   }
-  return refreshPromise;
 }
 
 function notifySession(name, detail) {

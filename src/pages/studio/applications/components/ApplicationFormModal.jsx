@@ -11,7 +11,14 @@ export function ApplicationFormModal({ workspaceId, onClose, onCreated }) {
   const pending = useSelector((state) => state.applications.mutationStatus === "loading");
   const error = useSelector((state) => state.applications.error);
   const [form, setForm] = useState(initial);
-  const set = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+  const set = (name, value) =>
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === "panelMode" && value === "MULTIPLE"
+        ? { accessMode: "RBAC" }
+        : {}),
+    }));
 
   async function submit(event) {
     event.preventDefault();
@@ -27,9 +34,10 @@ export function ApplicationFormModal({ workspaceId, onClose, onCreated }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <Select label="Panel quruluşu" value={form.panelMode} onChange={(value) => set("panelMode", value)} options={[["SINGLE", "Tək panel"], ["MULTIPLE", "Çox panel"]]} />
       <Select label="Menyu quruluşu" value={form.layoutType} onChange={(value) => set("layoutType", value)} options={[["SIDEBAR", "Yan menyu"], ["TOPBAR", "Üst menyu"], ["HYBRID", "Hibrid"]]} />
-      <Select label="İcazə sistemi" value={form.accessMode} onChange={(value) => set("accessMode", value)} options={[["SIMPLE", "Sadə üzvlük"], ["RBAC", "Rol və icazələr"]]} />
+      <Select disabled={form.panelMode === "MULTIPLE"} label="İcazə sistemi" value={form.accessMode} onChange={(value) => set("accessMode", value)} options={[["SIMPLE", "Sadə üzvlük"], ["RBAC", "Rol və icazələr"]]} />
       <Select label="Qeydiyyat" value={form.registrationMode} onChange={(value) => set("registrationMode", value)} options={[["CLOSED", "Bağlı"], ["INVITE_ONLY", "Yalnız dəvət"], ["PUBLIC", "Açıq qeydiyyat"]]} />
     </div>
+    {form.panelMode === "MULTIPLE" && <p className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-700">Hər panel üçün ayrıca auditoriya rolu avtomatik yaranacaq. İstifadəçi yalnız ona verilən rolların panellərinə daxil olacaq.</p>}
     <Field label="İlk panelin adı" required value={form.panelName} onChange={(value) => set("panelName", value)} />
     {error?.message && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error.message}</p>}
     <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Button onClick={onClose} variant="secondary">Ləğv et</Button><Button disabled={pending || !form.name.trim()} type="submit">{pending ? "Yaradılır..." : "Dashboard yarat"}</Button></div>
