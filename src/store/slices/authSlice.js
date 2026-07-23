@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { applicationAccessApi, authApi } from "@/services/api";
+import { refreshSession } from "@/services/http";
 import {
   clearSession,
   clearTwoFactorChallenge,
@@ -28,9 +29,10 @@ export const initializeAuth = createAsyncThunk(
         return rejectWithValue(error.message);
       }
       try {
-        const response = await authApi.refresh(language, tokens.refreshToken);
-        saveSession(response.data.tokens);
-        return await resolveUser(language, response.data.tokens);
+        const refreshedTokens = await refreshSession(language);
+        if (!refreshedTokens)
+          throw new Error("Sessiya yenilənə bilmədi.", { cause: error });
+        return await resolveUser(language, refreshedTokens);
       } catch (refreshError) {
         clearSession();
         return rejectWithValue(refreshError.message);

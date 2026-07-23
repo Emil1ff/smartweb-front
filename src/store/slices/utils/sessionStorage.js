@@ -1,4 +1,4 @@
-const SESSION_KEY = "smartweb.session";
+export const SESSION_KEY = "smartweb.session";
 const TWO_FACTOR_KEY = "smartweb.two-factor-challenge";
 
 export function loadSession() {

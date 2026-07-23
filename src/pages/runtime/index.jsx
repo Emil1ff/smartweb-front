@@ -17,12 +17,17 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { publishApplication } from "@/store/slices/builderSlice";
+import { logoutUser } from "@/store/slices/authSlice";
 import {
   loadHostedRuntime,
   loadPreview,
   loadPublishedRuntime,
 } from "@/store/slices/runtimeSlice";
-import { applicationAccessApi, applicationSystemApi } from "@/services/api";
+import {
+  applicationAccessApi,
+  applicationSystemApi,
+  builderApi,
+} from "@/services/api";
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
 
@@ -117,6 +122,11 @@ function RuntimePage({
     navigate(`/app/${id}${suffix}`, { replace: true });
   }
 
+  async function logout() {
+    await dispatch(logoutUser());
+    window.location.reload();
+  }
+
   if (runtime.status === "loading" && !data)
     return <PageState type="loading" title="Sayt hazırlanır" />;
   if (runtime.status === "failed")
@@ -163,6 +173,7 @@ function RuntimePage({
           current={currentRoute}
           mobileOpen={mobileOpen}
           onClose={() => setMobileOpen(false)}
+          onLogout={mode === "preview" ? null : logout}
           panels={data.panels ?? []}
           title={application.name}
         />
@@ -254,6 +265,7 @@ function RuntimeSidebar({
   basePath,
   mobileOpen,
   onClose,
+  onLogout,
 }) {
   const links = useMemo(
     () =>
@@ -317,7 +329,12 @@ function RuntimeSidebar({
           ))}
         </nav>
         <div className="border-t border-white/10 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-white/6 p-3">
+          <button
+            className="flex w-full items-center gap-3 rounded-xl bg-white/6 p-3 text-left transition hover:bg-white/10 disabled:cursor-default"
+            disabled={!onLogout}
+            onClick={onLogout}
+            type="button"
+          >
             <span className="grid size-9 place-items-center rounded-xl bg-white/10">
               <UserRound className="size-4" />
             </span>
@@ -327,8 +344,8 @@ function RuntimeSidebar({
                 Təhlükəsiz sessiya
               </p>
             </div>
-            <LogOut className="ml-auto size-4 text-slate-500" />
-          </div>
+            {onLogout && <LogOut className="ml-auto size-4 text-slate-400" />}
+          </button>
         </div>
       </aside>
     </>
@@ -1207,6 +1224,7 @@ function MemberCard({
 function RolesManager({ applicationId, data, language, token, onChanged }) {
   const roles = data.roles ?? [];
   const permissions = data.permissions ?? [];
+  const panels = data.panels ?? [];
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState("");
@@ -1267,6 +1285,17 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
           {error}
         </p>
       )}
+      {panels.length > 0 && (
+        <PanelAudienceManager
+          applicationId={applicationId}
+          busy={busy}
+          language={language}
+          mutate={mutate}
+          panels={panels}
+          roles={roles}
+          token={token}
+        />
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         {roles.map((role) => (
           <RoleCard
@@ -1281,6 +1310,114 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+function PanelAudienceManager({
+  applicationId,
+  busy,
+  panels,
+  roles,
+  language,
+  token,
+  mutate,
+}) {
+  const selectableRoles = roles.filter(
+    (role) => !role.isOwner && role.isActive !== false,
+  );
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <h3 className="font-black">Panel auditoriyası</h3>
+        <p className="mt-1 text-sm text-slate-500">
+          Hər panel yalnız burada seçilən rollara sahib istifadəçilərə görünür.
+          Bir istifadəçiyə bir neçə rol veriləndə o, uyğun panellər arasında keçə
+          bilər.
+        </p>
+      </div>
+      <div className="mt-5 grid gap-4 xl:grid-cols-2">
+        {panels.map((panel) => (
+          <PanelAudienceCard
+            applicationId={applicationId}
+            busy={busy}
+            key={`${panel.id}:${panel.version}`}
+            language={language}
+            mutate={mutate}
+            panel={panel}
+            roles={selectableRoles}
+            token={token}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PanelAudienceCard({
+  applicationId,
+  busy,
+  panel,
+  roles,
+  language,
+  token,
+  mutate,
+}) {
+  const [selected, setSelected] = useState(
+    () => panel.audienceRoles?.map((assignment) => assignment.roleId) ?? [],
+  );
+  const toggle = (roleId) =>
+    setSelected((current) =>
+      current.includes(roleId)
+        ? current.filter((id) => id !== roleId)
+        : [...current, roleId],
+    );
+  return (
+    <div className="rounded-xl border border-slate-200 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-black">{panel.name}</p>
+          <p className="text-xs text-slate-400">/{panel.slug}</p>
+        </div>
+        <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-[10px] font-black text-indigo-700">
+          {selected.length} ROL
+        </span>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {roles.map((role) => (
+          <label
+            className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-bold ${selected.includes(role.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
+            key={role.id}
+          >
+            <input
+              checked={selected.includes(role.id)}
+              className="sr-only"
+              onChange={() => toggle(role.id)}
+              type="checkbox"
+            />
+            {role.name}
+          </label>
+        ))}
+      </div>
+      <Button
+        className="mt-4"
+        disabled={
+          selected.length === 0 || busy === `${panel.id}:audience`
+        }
+        onClick={() =>
+          mutate(`${panel.id}:audience`, () =>
+            builderApi.replacePanelAudienceRoles(
+              language,
+              token,
+              applicationId,
+              panel.id,
+              { roleIds: selected, version: panel.version },
+            ),
+          )
+        }
+      >
+        Auditoriyanı saxla
+      </Button>
     </div>
   );
 }
@@ -1324,6 +1461,11 @@ function RoleCard({
           <label
             className={`rounded-lg border px-3 py-2 text-xs font-bold ${immutable ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${selected.includes(permission.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
             key={permission.id}
+            title={
+              permission.uiUsages?.length
+                ? `${permission.uiUsages.length} səhifə komponentində istifadə olunur`
+                : "API icazəsidir; hazırda ayrıca UI komponentinə bağlanmayıb"
+            }
           >
             <input
               checked={selected.includes(permission.id)}
@@ -1332,7 +1474,12 @@ function RoleCard({
               onChange={() => toggle(permission.id)}
               type="checkbox"
             />
-            {permission.code}
+            <span>{permission.code}</span>
+            {permission.uiUsages?.length > 0 && (
+              <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] text-emerald-700">
+                UI {permission.uiUsages.length}
+              </span>
+            )}
           </label>
         ))}
       </div>
@@ -1414,13 +1561,15 @@ async function loadSystemPage(slug, language, token, applicationId) {
     };
   }
   if (slug === "roles" || slug === "access") {
-    const [roles, permissions] = await Promise.all([
+    const [roles, permissions, panels] = await Promise.all([
       applicationAccessApi.roles(language, token, applicationId),
       applicationAccessApi.permissions(language, token, applicationId),
+      builderApi.panels(language, token, applicationId),
     ]);
     return {
       roles: roles.data.roles ?? [],
       permissions: permissions.data.permissions ?? [],
+      panels: panels.data.panels ?? [],
     };
   }
   return {};
