@@ -141,7 +141,7 @@ export function LandingSection({ application, applicationId }) {
     }
     const input = newLandingComponentInput(
       type,
-      components.length,
+      components,
       application.name,
       landing.pages,
     );
@@ -347,7 +347,7 @@ function LandingOnboarding({
       ...(description.trim() ? { description: description.trim() } : {}),
       templateKey,
       visibility: "PUBLIC",
-      enabled: false,
+      enabled: true,
     });
   }
 

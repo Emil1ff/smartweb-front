@@ -247,20 +247,32 @@ export function defaultLandingConfig(
 
 export function newLandingComponentInput(
   type,
-  order,
+  components,
   applicationName,
   pages,
 ) {
   const height = minimumHeight(type);
-  const y = Math.min(999, order * 4);
+  const componentList = Array.isArray(components) ? components : [];
+  const nextY = (device) =>
+    Math.min(
+      999 - height,
+      componentList.reduce((maximum, component) => {
+        const placement = component?.grid?.[device];
+        if (!placement) return maximum;
+        return Math.max(
+          maximum,
+          Number(placement.y ?? 0) + Number(placement.height ?? 1),
+        );
+      }, 0),
+    );
   return {
     key: `${type.toLowerCase()}_${Date.now().toString(36)}`,
     type,
     componentVersion: 1,
     grid: {
-      desktop: placement(y, height),
-      tablet: placement(y, height),
-      mobile: placement(y, height),
+      desktop: placement(nextY("desktop"), height),
+      tablet: placement(nextY("tablet"), height),
+      mobile: placement(nextY("mobile"), height),
     },
     config: compactLandingConfig(
       defaultLandingConfig(type, applicationName, pages),
