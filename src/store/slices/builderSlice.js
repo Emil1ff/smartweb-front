@@ -260,7 +260,12 @@ const initialState = {
 const builderSlice = createSlice({
   name: "builder",
   initialState,
-  reducers: { resetBuilder: () => initialState },
+  reducers: {
+    resetBuilder: () => initialState,
+    landingDraftChanged(state) {
+      if (Number.isInteger(state.draft?.revision)) state.draft.revision += 1;
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(bootstrapBuilder.pending, (state, action) => {
@@ -392,5 +397,5 @@ const builderSlice = createSlice({
   },
 });
 
-export const { resetBuilder } = builderSlice.actions;
+export const { landingDraftChanged, resetBuilder } = builderSlice.actions;
 export default builderSlice.reducer;

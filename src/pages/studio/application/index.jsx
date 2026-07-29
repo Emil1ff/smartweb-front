@@ -7,6 +7,7 @@ import { bootstrapBuilder } from "@/store/slices/builderSlice";
 import { FilesSection, SettingsSection } from "./components/ResourceSections";
 import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
+import { LandingSection } from "./components/LandingSection";
 import { OverviewSection, PagesSection, PanelsSection, PublishSection } from "./components/StudioSections";
 import { SchemaDesigner } from "./components/SchemaDesigner";
 import { StudioChrome } from "./components/StudioChrome";
@@ -78,6 +79,13 @@ function StudioContent({ section, application, applicationId, builder, dispatch,
   if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} onNavigate={onNavigateSection} />;
   if (section === "panels") return <PanelsSection application={application} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
   if (section === "design") return <DesignSection application={application} />;
+  if (section === "landing")
+    return (
+      <LandingSection
+        application={application}
+        applicationId={applicationId}
+      />
+    );
   if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} />;
   if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={onCreate} />;
   if (section === "files") return <FilesSection applicationId={applicationId} />;

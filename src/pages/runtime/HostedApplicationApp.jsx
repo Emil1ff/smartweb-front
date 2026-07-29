@@ -8,6 +8,7 @@ import { PageState } from "@/components/ui/PageState";
 import { publishingApi } from "@/services/api";
 import { PublishedRuntimePage } from "@/pages/runtime";
 import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
+import { LandingHostedRuntimePage } from "@/pages/landing-runtime";
 
 export default function HostedApplicationApp() {
   const language = useSelector((state) => state.ui.language);
@@ -60,6 +61,7 @@ export default function HostedApplicationApp() {
     <Routes>
       <Route element={<Auth />} path="/auth/*" />
       <Route element={<PrivacyPolicyPage />} path="/privacy-policy" />
+      <Route element={<LandingHostedRuntimePage />} path="/:pageSlug?" />
       <Route
         element={
           <ApplicationAuthGate
@@ -69,10 +71,11 @@ export default function HostedApplicationApp() {
             <PublishedRuntimePage
               applicationId={application.id}
               hosted
+              hostedBasePath="/portal"
             />
           </ApplicationAuthGate>
         }
-        path="/:panelSlug?/:pageSlug?"
+        path="/portal/:panelSlug?/:pageSlug?"
       />
       <Route element={<NotFound />} path="*" />
     </Routes>

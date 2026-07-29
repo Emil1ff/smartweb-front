@@ -17,6 +17,16 @@ const PreviewRuntimePage = lazy(() => import("@/pages/runtime").then((module) =>
 const PublishedRuntimePage = lazy(() => import("@/pages/runtime"));
 const ApplicationAuthGate = lazy(() => import("@/pages/runtime/components/ApplicationAuthGate"));
 const HostedApplicationApp = lazy(() => import("@/pages/runtime/HostedApplicationApp"));
+const LandingPreviewRuntimePage = lazy(() =>
+  import("@/pages/landing-runtime").then((module) => ({
+    default: module.LandingPreviewRuntimePage,
+  })),
+);
+const LandingPublishedAccessGate = lazy(() =>
+  import("@/pages/landing-runtime").then((module) => ({
+    default: module.LandingPublishedAccessGate,
+  })),
+);
 
 function SafePage({ children }) {
   return <RouteErrorBoundary>{children}</RouteErrorBoundary>;
@@ -87,10 +97,26 @@ export default function App() {
           <Route
             element={
               <SafePage>
+                <LandingPreviewRuntimePage />
+              </SafePage>
+            }
+            path="/:lang/preview/:previewToken/site/:pageSlug?"
+          />
+          <Route
+            element={
+              <SafePage>
                 <PreviewRuntimePage />
               </SafePage>
             }
             path="/:lang/preview/:previewToken/:panelSlug?/:pageSlug?"
+          />
+          <Route
+            element={
+              <SafePage>
+                <LandingPublishedAccessGate />
+              </SafePage>
+            }
+            path="/app/:applicationId/site/:pageSlug?"
           />
           <Route
             element={

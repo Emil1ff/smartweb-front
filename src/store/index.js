@@ -11,6 +11,7 @@ import notificationsReducer from "./slices/notificationsSlice";
 import applicationsReducer from "./slices/applicationsSlice";
 import builderReducer from "./slices/builderSlice";
 import applicationResourcesReducer from "./slices/applicationResourcesSlice";
+import landingReducer from "./slices/landingSlice";
 
 export const store = configureStore({
   reducer: {
@@ -25,6 +26,7 @@ export const store = configureStore({
     applications: applicationsReducer,
     builder: builderReducer,
     applicationResources: applicationResourcesReducer,
+    landing: landingReducer,
   },
 });
 

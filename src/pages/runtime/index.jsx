@@ -49,6 +49,7 @@ export function PreviewRuntimePage() {
 export function PublishedRuntimePage({
   applicationId: explicitApplicationId,
   hosted = false,
+  hostedBasePath = "",
 }) {
   const {
     applicationId: routeApplicationId,
@@ -62,6 +63,7 @@ export function PublishedRuntimePage({
       applicationId={applicationId}
       lang={language}
       mode={hosted ? "hosted" : "published"}
+      hostedBasePath={hostedBasePath}
       pageSlug={pageSlug}
       panelSlug={panelSlug}
     />
@@ -75,6 +77,7 @@ function RuntimePage({
   applicationId,
   panelSlug,
   pageSlug,
+  hostedBasePath = "",
 }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -104,7 +107,7 @@ function RuntimePage({
     mode === "preview"
       ? `/${lang}/preview/${previewToken}`
       : mode === "hosted"
-        ? ""
+        ? hostedBasePath
         : `/app/${applicationId}`;
   const runtimePages = useMemo(
     () =>
