@@ -38,7 +38,11 @@ export const builderApi = {
   components: (language, token, applicationId, pageId) => http(`${base(language, applicationId)}/pages/${pageId}/components`, { token }),
   createComponent: (language, token, applicationId, pageId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components`, { method: "POST", token, body }),
   updateComponent: (language, token, applicationId, pageId, componentId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components/${componentId}`, { method: "PATCH", token, body }),
-  removeComponent: (language, token, applicationId, pageId, componentId) => http(`${base(language, applicationId)}/pages/${pageId}/components/${componentId}`, { method: "DELETE", token }),
+  removeComponent: (language, token, applicationId, pageId, componentId, version) =>
+    http(
+      `${base(language, applicationId)}/pages/${pageId}/components/${componentId}?version=${encodeURIComponent(version)}`,
+      { method: "DELETE", token },
+    ),
   updateLayout: (language, token, applicationId, pageId, body) => http(`${base(language, applicationId)}/pages/${pageId}/components/layout`, { method: "PUT", token, body }),
 };
 

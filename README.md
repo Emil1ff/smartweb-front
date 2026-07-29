@@ -1,16 +1,54 @@
-# React + Vite
+# SmartWeb Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SmartWeb-in React, Redux Toolkit, React Router və Tailwind CSS əsaslı istifadəçi
+interfeysidir. Tətbiq üç ayrı təcrübəni bir frontend daxilində saxlayır:
 
-Currently, two official plugins are available:
+- platforma administrator paneli;
+- layihə sahibinin no-code Builder Studio-su;
+- yaradılmış sistemlərin panel və rol əsaslı canlı runtime-ı.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Lokal başlatma
 
-## React Compiler
+Backend `http://127.0.0.1:3000` ünvanında işlədikdən sonra:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
 
-## Expanding the ESLint configuration
+Frontend standart olaraq `http://localhost:3001` ünvanında açılır.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+`.env` daxilində frontend üçün lazım olan dəyişənləri saxlayın. Backend
+secret-lərini və SMTP məlumatlarını frontend mühitinə köçürməyin.
+
+## Əsas məhsul axını
+
+1. İstifadəçi qeydiyyatdan keçir və ya hesabına daxil olur.
+2. Şəxsi və ya şirkət iş sahəsi yaradır.
+3. İş sahəsi üçün təkpanelli və ya çoxpanelli sistem quruluşunu seçir.
+4. Studio daxilində panelləri, məlumat modelini, əlaqələri və səhifələri qurur.
+5. Dəyişiklikləri önizləyir və versiya kimi yayımlayır.
+6. Canlı runtime istifadəçiyə verilən panel rollarına və icazələrə görə açılır.
+
+## Qovluq istiqamətləri
+
+```text
+src/
+├── components/   Ortaq UI, auth qoruması və canlı yeniləmələr
+├── configs/      Frontend mühit konfiqurasiyası
+├── layouts/      Platforma və Studio layout-ları
+├── pages/        Auth, dashboard, Studio və runtime səhifələri
+├── services/     HTTP və backend API adapterləri
+└── store/        Redux store və feature slice-ları
+```
+
+## Keyfiyyət yoxlaması
+
+```powershell
+npm run lint
+npm run build
+```
+
+Lokal təqdimat ssenarisi backend repository-sindəki
+`docs/technical/PRESENTATION-RUNBOOK.md` sənədində saxlanılır.

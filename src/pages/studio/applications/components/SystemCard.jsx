@@ -1,4 +1,6 @@
 import {
+  CheckCircle2,
+  Circle,
   Database,
   ExternalLink,
   FileText,
@@ -20,6 +22,23 @@ export function SystemCard({
 }) {
   const panels = application.panels ?? [];
   const counts = application._count ?? {};
+  const authoredPageCount = Math.max(
+    0,
+    (counts.pages ?? 0) - panels.length * 6,
+  );
+  const steps = [
+    { label: "Ən azı bir panel hazırdır", done: panels.length > 0 },
+    { label: "Məlumat cədvəli yaradılıb", done: (counts.models ?? 0) > 0 },
+    { label: "Panel üçün səhifə hazırlanıb", done: authoredPageCount > 0 },
+    {
+      label: "İlk canlı versiya yayımlanıb",
+      done:
+        (application.publishedVersion ?? 0) > 0 ||
+        application.status === "PUBLISHED",
+    },
+  ];
+  const completedSteps = steps.filter((step) => step.done).length;
+  const nextStep = steps.find((step) => !step.done)?.label;
 
   return (
     <article className="dashboard-card overflow-hidden">
@@ -32,17 +51,25 @@ export function SystemCard({
             primary={primary}
           />
           <ResourceMetrics counts={counts} />
+          <SetupProgress
+            completed={completedSteps}
+            nextStep={nextStep}
+            steps={steps}
+          />
           <div className="mt-5 flex flex-wrap gap-2">
             <Badge>
               {application.panelMode === "MULTIPLE"
-                ? "Çoxpanelli"
-                : "Təkpanelli"}
+                ? "Bir neçə panel"
+                : "Tək panel"}
             </Badge>
             <Badge icon={<ShieldCheck className="size-3" />}>
-              {application.accessMode}
+              {application.accessMode === "RBAC"
+                ? "Rol və icazələrlə giriş"
+                : "Sadə üzvlük"}
             </Badge>
-            <Badge icon={<Globe2 className="size-3" />}>Ortaq domen</Badge>
-            <Badge>{application.status}</Badge>
+            <Badge icon={<Globe2 className="size-3" />}>
+              Panellər eyni sayt ünvanındadır
+            </Badge>
           </div>
         </div>
 
@@ -51,16 +78,17 @@ export function SystemCard({
 
       <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3">
         <span className="text-xs text-slate-400">
-          Sistem versiyası: v{application.version ?? 1}
+          Son dəyişiklik: #{application.version ?? 1}
         </span>
         <Button
-          aria-label="Sistemi sil"
-          className="min-h-8 px-2 text-red-600"
+          aria-label={`${application.name} sistemini sil`}
+          className="min-h-8 px-3 text-red-600"
           disabled={disabled}
           onClick={onRemove}
           variant="ghost"
         >
           <Trash2 className="size-4" />
+          Sistemi sil
         </Button>
       </div>
     </article>
@@ -79,14 +107,16 @@ function SystemHeader({ application, legacy, onOpen, primary }) {
             <h2 className="truncate text-xl font-black text-slate-950">
               {application.name}
             </h2>
-            {primary && <Badge accent>Vahid sistem</Badge>}
-            {legacy && <Badge>Köhnə ayrıca sistem</Badge>}
+            {primary && <Badge accent>Əsas sistem</Badge>}
+            {legacy && <Badge>Köhnə sistem</Badge>}
           </div>
-          <p className="mt-1 text-sm text-slate-500">/{application.slug}</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Sayt ünvanı: /{application.slug}
+          </p>
         </div>
       </div>
       <Button onClick={onOpen}>
-        Studionu aç
+        Qurmağa davam et
         <ExternalLink className="size-4" />
       </Button>
     </div>
@@ -115,6 +145,48 @@ function ResourceMetrics({ counts }) {
   );
 }
 
+function SetupProgress({ completed, nextStep, steps }) {
+  const progress = Math.round((completed / steps.length) * 100);
+
+  return (
+    <section className="mt-5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-black text-slate-900">
+            Quraşdırma: {completed}/{steps.length} mərhələ
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            {nextStep
+              ? `Növbəti addım: ${nextStep}`
+              : "Əsas quraşdırma tamamlanıb. Sistemi yoxlaya bilərsiniz."}
+          </p>
+        </div>
+        <span className="text-sm font-black text-indigo-700">{progress}%</span>
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
+        <span
+          className="block h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+      <ul className="mt-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+        {steps.map((step) => (
+          <li className="flex items-center gap-2" key={step.label}>
+            {step.done ? (
+              <CheckCircle2 className="size-4 text-emerald-600" />
+            ) : (
+              <Circle className="size-4 text-slate-300" />
+            )}
+            <span className={step.done ? "font-semibold text-slate-800" : ""}>
+              {step.label}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function PanelList({ panels }) {
   return (
     <div className="border-t border-slate-100 bg-slate-50/70 p-6 lg:border-l lg:border-t-0">
@@ -122,7 +194,7 @@ function PanelList({ panels }) {
         <div>
           <p className="text-sm font-black text-slate-900">Əlaqəli panellər</p>
           <p className="mt-1 text-xs text-slate-500">
-            Hamısı bu sistemin resurslarını paylaşır.
+            Hamısı eyni məlumat və istifadəçilərlə işləyir.
           </p>
         </div>
         <Badge accent>{panels.length} panel</Badge>
@@ -143,10 +215,12 @@ function PanelList({ panels }) {
                   {panel.name}
                 </p>
                 <p className="truncate text-xs text-slate-500">
-                  /{panel.slug} · {panel.layoutType}
+                  {panel.isDefault
+                    ? "İdarəçilər üçün əsas panel"
+                    : "Ayrıca auditoriya üçün panel"}
                 </p>
               </div>
-              {panel.isDefault && <Badge>Admin</Badge>}
+              {panel.isDefault && <Badge>Əsas panel</Badge>}
             </div>
           ))
         ) : (

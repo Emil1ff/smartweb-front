@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { authApi } from "@/services/api";
 import { createLiveSocket } from "@/services/liveSocket";
-import { initializeAuth, replaceUser } from "@/store/slices/authSlice";
+import { replaceUser } from "@/store/slices/authSlice";
 import {
   fetchModules,
   fetchPermissions,
@@ -105,14 +105,12 @@ export function LiveUpdates({ area }) {
     };
 
     socket.on("connect", () => dispatch(liveConnected()));
-    socket.on("disconnect", (reason) => {
+    socket.on("disconnect", () => {
       dispatch(liveDisconnected());
-      if (reason === "io server disconnect") dispatch(initializeAuth());
     });
     socket.on("connect_error", (error) => dispatch(liveFailed(error.message)));
     socket.on("live:error", ({ code }) => {
       dispatch(liveFailed(code));
-      dispatch(initializeAuth());
     });
     socket.on("domain:event", domainEvent);
 

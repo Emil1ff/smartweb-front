@@ -6,6 +6,7 @@ import {
 } from "@/store/slices/utils/sessionStorage";
 
 let refreshPromise = null;
+const REFRESH_TIMEOUT_MS = 10_000;
 
 export class ApiError extends Error {
   constructor(message, status, code, payload) {
@@ -27,7 +28,7 @@ async function request(
   retried,
 ) {
   const isFormData = body instanceof FormData;
-  const effectiveToken = token ? (loadSession()?.accessToken ?? token) : null;
+  const effectiveToken = token ?? null;
   const response = await fetch(`${env.apiUrl}${path}`, {
     method,
     signal,
@@ -55,6 +56,13 @@ async function request(
         { method, token: refreshed.accessToken, body, signal, headers },
         true,
       );
+    expireStoredSession();
+    throw new ApiError(
+      errorMessage(payload),
+      response.status,
+      "AUTH_SESSION_EXPIRED",
+      payload,
+    );
   }
   if (!response.ok) {
     throw new ApiError(
@@ -91,9 +99,13 @@ async function withRefreshLock(operation) {
 }
 
 async function rotateRefreshToken(language, session) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
+  let response;
   try {
-    const response = await fetch(`${env.apiUrl}/${language}/auth/refresh`, {
+    response = await fetch(`${env.apiUrl}/${language}/auth/refresh`, {
       method: "POST",
+      signal: controller.signal,
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
@@ -104,20 +116,47 @@ async function rotateRefreshToken(language, session) {
         sessionId: session.sessionId,
       }),
     });
-    const payload = parsePayload(await response.text());
-    if (!response.ok || !payload?.data?.tokens) {
-      clearSession();
-      notifySession("smartweb:session-expired");
-      return null;
-    }
-    saveSession(payload.data.tokens);
-    notifySession("smartweb:session-refreshed", payload.data.tokens);
-    return payload.data.tokens;
-  } catch {
-    clearSession();
-    notifySession("smartweb:session-expired");
-    return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
+  const payload = parsePayload(await response.text());
+
+  if (response.status === 401 || response.status === 403) {
+    expireStoredSession();
+    throw new ApiError(
+      errorMessage(payload),
+      response.status,
+      "AUTH_SESSION_EXPIRED",
+      payload,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      errorMessage(payload),
+      response.status,
+      payload?.code ?? "AUTH_REFRESH_UNAVAILABLE",
+      payload,
+    );
+  }
+
+  if (!payload?.data?.tokens) {
+    throw new ApiError(
+      "Sessiya yeniləmə cavabı etibarsızdır.",
+      response.status,
+      "AUTH_REFRESH_RESPONSE_INVALID",
+      payload,
+    );
+  }
+
+  saveSession(payload.data.tokens);
+  notifySession("smartweb:session-refreshed", payload.data.tokens);
+  return payload.data.tokens;
+}
+
+function expireStoredSession() {
+  clearSession();
+  notifySession("smartweb:session-expired");
 }
 
 function notifySession(name, detail) {

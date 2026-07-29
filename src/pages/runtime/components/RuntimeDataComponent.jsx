@@ -7,63 +7,99 @@ import {
   Download,
   Eye,
   Funnel,
+  Inbox,
   Pencil,
   Plus,
   Search,
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import {
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { filesApi, recordsApi } from "@/services/api";
 import { env } from "@/configs";
+import { getComponentGridProps } from "@/utils/componentGrid";
 
 const emptyPagination = { page: 1, total: 0, pages: 0 };
+const emptyConfiguredFilters = Object.freeze([]);
 
 export function RuntimeDataComponent({
   access,
   accessMode,
   applicationId,
+  basePath = "",
   component,
   mode,
   model,
   models = [],
+  pages = [],
   relations = [],
 }) {
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const copy = runtimeCopy(language);
+  const configuredSort = component.binding?.sort;
+  const configuredFilters = Array.isArray(component.binding?.filters)
+    ? component.binding.filters
+    : emptyConfiguredFilters;
+  const formMode = component.binding?.mode ?? "CREATE";
+  const recordParam = component.binding?.recordParam ?? "id";
+  const requestedRecordId = searchParams.get(recordParam);
+  const routedRecord = location.state?.smartwebRecord;
   const [records, setRecords] = useState([]);
   const [pagination, setPagination] = useState(emptyPagination);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("");
-  const [direction, setDirection] = useState("DESC");
-  const [filters, setFilters] = useState([]);
-  const [status, setStatus] = useState("idle");
+  const [sort, setSort] = useState(configuredSort?.field ?? "");
+  const [direction, setDirection] = useState(
+    configuredSort?.direction ?? "DESC",
+  );
+  const [filters, setFilters] = useState(emptyConfiguredFilters);
+  const [status, setStatus] = useState(() =>
+    mode !== "preview" &&
+    component.type === "TABLE" &&
+    model?.key
+      ? "loading"
+      : "idle",
+  );
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() =>
+    routedRecord?.record &&
+    (!routedRecord.modelId || routedRecord.modelId === model?.id) &&
+    (!routedRecord.modelKey || routedRecord.modelKey === model?.key) &&
+    (component.type === "DETAIL" ||
+      (component.type === "FORM" && formMode === "UPDATE"))
+      ? routedRecord.record
+      : null,
+  );
   const [count, setCount] = useState(null);
-  const width = Math.min(12, component.grid?.desktop?.width ?? 12);
-  const style = { gridColumn: `span ${width} / span ${width}` };
+  const gridProps = getComponentGridProps(component.grid);
   const pageSize = Math.min(100, component.config?.pageSize ?? 25);
   const modelKey = model?.key;
+  const modelRelationKeys = relationKeysForModel(relations, model?.id);
   const fields = visibleFields(
     model,
     component.binding?.columns ?? component.binding?.fields,
-  );
+  ).filter(({ key }) => !modelRelationKeys.has(key));
+  const componentTitle = runtimeComponentTitle(component, model, copy);
+  const emptyMessage = runtimeEmptyMessage(component.config?.emptyMessage, copy);
   const may = (action) =>
-    mode === "published" &&
+    mode !== "preview" &&
     (access?.isOwner ||
       accessMode !== "RBAC" ||
       access?.permissionCodes?.includes(`${modelKey}.${action}`));
-  const mayAssign = (action) =>
-    mode === "published" &&
-    (access?.isOwner ||
-      access?.recordScopes?.[`${modelKey}.${action}`]?.includes("ALL"));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -75,8 +111,8 @@ export function RuntimeDataComponent({
 
   useEffect(() => {
     if (
-      ["STATISTIC", "DETAIL"].includes(component.type) ||
-      mode !== "published" ||
+      component.type !== "TABLE" ||
+      mode === "preview" ||
       !modelKey
     )
       return undefined;
@@ -87,7 +123,7 @@ export function RuntimeDataComponent({
           page,
           limit: pageSize,
           direction,
-          filters,
+          filters: [...configuredFilters, ...filters],
           ...(query ? { search: query } : {}),
           ...(sort ? { sort } : {}),
         })
@@ -119,6 +155,7 @@ export function RuntimeDataComponent({
   }, [
     applicationId,
     component.type,
+    configuredFilters,
     direction,
     filters,
     language,
@@ -132,7 +169,7 @@ export function RuntimeDataComponent({
   ]);
 
   useEffect(() => {
-    if (component.type !== "STATISTIC" || mode !== "published" || !model?.key)
+    if (component.type !== "STATISTIC" || mode === "preview" || !model?.key)
       return undefined;
     let active = true;
     const refresh = async (event) => {
@@ -143,7 +180,13 @@ export function RuntimeDataComponent({
           token,
           applicationId,
           model.key,
-          { aggregation: "COUNT", filters: [] },
+          {
+            aggregation: component.binding?.aggregation ?? "COUNT",
+            ...(component.binding?.field
+              ? { field: component.binding.field }
+              : {}),
+            filters: configuredFilters,
+          },
         );
         if (active) setCount(response.data.value ?? 0);
       } catch (requestError) {
@@ -160,21 +203,80 @@ export function RuntimeDataComponent({
       window.removeEventListener("smartweb:runtime-record-mutated", refresh);
       window.removeEventListener("smartweb:domain-event", liveRefresh);
     };
-  }, [applicationId, component.type, language, mode, model?.key, token]);
+  }, [
+    applicationId,
+    component.binding?.aggregation,
+    component.binding?.field,
+    component.type,
+    configuredFilters,
+    language,
+    mode,
+    model?.key,
+    token,
+  ]);
 
   useEffect(() => {
-    if (component.type !== "DETAIL") return undefined;
+    if (
+      component.type !== "DETAIL" &&
+      !(component.type === "FORM" && formMode === "UPDATE")
+    )
+      return undefined;
     const choose = (event) =>
       event.detail?.modelKey === model?.key && setSelected(event.detail.record);
     window.addEventListener("smartweb:runtime-record-selected", choose);
     return () =>
       window.removeEventListener("smartweb:runtime-record-selected", choose);
-  }, [component.type, model?.key]);
+  }, [component.type, formMode, model?.key]);
 
   useEffect(() => {
     if (
-      component.type !== "DETAIL" ||
-      mode !== "published" ||
+      mode === "preview" ||
+      !requestedRecordId ||
+      !modelKey ||
+      (component.type !== "DETAIL" &&
+        !(component.type === "FORM" && formMode === "UPDATE"))
+    )
+      return undefined;
+    let active = true;
+    recordsApi
+      .get(
+        language,
+        token,
+        applicationId,
+        modelKey,
+        requestedRecordId,
+      )
+      .then((response) => {
+        if (active) {
+          setSelected(response.data.record ?? null);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setSelected(null);
+          setError(requestError.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    applicationId,
+    component.type,
+    formMode,
+    language,
+    mode,
+    modelKey,
+    requestedRecordId,
+    token,
+  ]);
+
+  useEffect(() => {
+    if (
+      (component.type !== "DETAIL" &&
+        !(component.type === "FORM" && formMode === "UPDATE")) ||
+      mode === "preview" ||
       !selected?.id ||
       !modelKey
     )
@@ -211,6 +313,7 @@ export function RuntimeDataComponent({
   }, [
     applicationId,
     component.type,
+    formMode,
     language,
     mode,
     modelKey,
@@ -234,7 +337,7 @@ export function RuntimeDataComponent({
     );
   }
   function changeSort(field) {
-    if (!field.sortable || mode !== "published") return;
+    if (!field.sortable || mode === "preview") return;
     setPage(1);
     if (sort === field.key)
       setDirection((value) => (value === "ASC" ? "DESC" : "ASC"));
@@ -255,6 +358,7 @@ export function RuntimeDataComponent({
         record.id,
       );
       setDialog(null);
+      if (selected?.id === record.id) setSelected(null);
       if (records.length === 1 && page > 1) setPage((value) => value - 1);
       else notifyMutation();
       setStatus("ready");
@@ -263,12 +367,57 @@ export function RuntimeDataComponent({
       setStatus("error");
     }
   }
+  function canExecuteAction(action) {
+    if (action.type === "DELETE_RECORD") return may("Delete");
+    if (action.type === "OPEN_FORM") return may("Update");
+    return true;
+  }
+  function executeAction(action, record) {
+    if (!action || !canExecuteAction(action)) return;
+    if (action.type === "DELETE_RECORD") {
+      if (record) setDialog({ type: "delete", record });
+      return;
+    }
+    const target = pages.find((pageItem) => pageItem.id === action.targetPageId);
+    if (!target?.panelSlug || !target.slug) {
+      setError(
+        "Hədəf səhifə bu istifadəçi üçün əlçatan deyil və ya artıq silinib.",
+      );
+      return;
+    }
+    const carriesRecord = ["OPEN_DETAIL", "OPEN_FORM"].includes(action.type);
+    const recordQuery =
+      carriesRecord && record?.id
+        ? `?id=${encodeURIComponent(record.id)}`
+        : "";
+    if (carriesRecord && record)
+      window.dispatchEvent(
+        new CustomEvent("smartweb:runtime-record-selected", {
+          detail: { modelKey: model.key, record },
+        }),
+      );
+    navigate(
+      `${basePath}/${target.panelSlug}/${target.slug}${recordQuery}`,
+      {
+        state:
+          carriesRecord && record
+            ? {
+                smartwebRecord: {
+                  modelId: model.id,
+                  modelKey: model.key,
+                  record,
+                },
+              }
+            : null,
+      },
+    );
+  }
 
   if (!model)
     return (
       <section
-        className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-800"
-        style={style}
+        {...gridProps}
+        className={`${gridProps.className} rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-800`}
       >
         Komponentin məlumat modeli tapılmadı.
       </section>
@@ -276,91 +425,157 @@ export function RuntimeDataComponent({
   if (component.type === "STATISTIC")
     return (
       <section
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-        style={style}
+        {...gridProps}
+        className={`${gridProps.className} rounded-2xl border border-slate-200 bg-white p-5 shadow-sm`}
       >
         <p className="text-sm font-bold text-slate-500">
           {component.config?.label ?? model.pluralName}
         </p>
         <p className="mt-4 text-4xl font-black">
-          {mode === "preview" ? "—" : (count ?? "…")}
+          {mode === "preview"
+            ? "—"
+            : count == null
+              ? "…"
+              : formatAggregateValue(
+                  count,
+                  component.config?.format,
+                  language,
+                  component.config?.emptyValue,
+                )}
         </p>
         <p className="mt-2 text-xs text-slate-400">
           {mode === "preview"
             ? "Önizləmə real məlumat göstərmir"
-            : "Ümumi qeyd sayı"}
+            : statisticCaption(
+                component.binding?.aggregation,
+                component.binding?.field,
+                model,
+              )}
         </p>
+        {component.config?.action && (
+          <Button
+            className="mt-4"
+            variant="secondary"
+            onClick={() => executeAction(component.config.action)}
+          >
+            {runtimeActionLabel(component.config.action)}
+            <ChevronRight className="size-4" />
+          </Button>
+        )}
         {error && <InlineError message={error} />}
       </section>
     );
   if (component.type === "FORM")
     return (
       <section
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        style={style}
+        {...gridProps}
+        className={`${gridProps.className} rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6`}
       >
         <h3 className="text-lg font-black">
-          {component.config?.title ?? `Yeni ${model.name}`}
+          {componentTitle}
         </h3>
         {mode === "preview" ? (
           <p className="mt-4 text-sm text-slate-500">
             Form önizləmə rejimində deaktivdir.
           </p>
-        ) : may("Create") ? (
+        ) : formMode === "UPDATE" && !selected ? (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
+            Yenilənəcək qeydi cədvəldə <b>Bax</b> düyməsi ilə seçin və ya URL-ə{" "}
+            <code>?{recordParam}=qeyd-id</code> parametrini əlavə edin.
+          </div>
+        ) : may(formMode === "UPDATE" ? "Update" : "Create") ? (
           <RecordForm
-            canAssign={mayAssign("Create")}
             applicationId={applicationId}
+            compact
             fields={fields}
+            key={formMode === "UPDATE" ? selected?.id : "create"}
             language={language}
             model={model}
             models={models}
-            onSaved={notifyMutation}
+            onSaved={(savedRecord) => {
+              notifyMutation();
+              if (component.config?.successAction)
+                executeAction(component.config.successAction, savedRecord);
+            }}
+            record={formMode === "UPDATE" ? selected : undefined}
             relations={relations}
-            submitLabel={component.config?.submitLabel}
+            submitLabel={runtimeSubmitLabel(
+              component.config?.submitLabel,
+              copy,
+            )}
             token={token}
           />
         ) : (
           <p className="mt-4 text-sm text-slate-500">
-            Yeni qeyd yaratmaq icazəniz yoxdur.
+            {formMode === "UPDATE"
+              ? "Qeydi yeniləmək icazəniz yoxdur."
+              : "Yeni qeyd yaratmaq icazəniz yoxdur."}
           </p>
         )}
+        {error && <InlineError message={error} />}
       </section>
     );
   if (component.type === "DETAIL")
     return (
-      <section
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        style={style}
-      >
-        <h3 className="text-lg font-black">
-          {component.config?.title ?? model.name}
-        </h3>
-        {selected ? (
-          <RecordDetails
-            applicationId={applicationId}
-            fields={fields}
-            language={language}
-            record={selected}
-            token={token}
+      <>
+        <section
+          {...gridProps}
+          className={`${gridProps.className} rounded-2xl border border-slate-200 bg-white p-6 shadow-sm`}
+        >
+          <h3 className="text-lg font-black">
+            {component.config?.title ?? model.name}
+          </h3>
+          {selected ? (
+            <>
+              <RecordDetails
+                applicationId={applicationId}
+                fields={fields}
+                language={language}
+                record={selected}
+                token={token}
+              />
+              {Array.isArray(component.config?.actions) &&
+                component.config.actions.length > 0 && (
+                  <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                    {component.config.actions
+                      .filter(canExecuteAction)
+                      .map((action, index) => (
+                        <RuntimeActionButton
+                          action={action}
+                          key={`${action.type}-${action.targetPageId ?? index}`}
+                          onClick={() => executeAction(action, selected)}
+                        />
+                      ))}
+                  </div>
+                )}
+            </>
+          ) : (
+            <p className="mt-5 text-sm text-slate-400">
+              Detalları görmək üçün cədvəldən qeyd seçin.
+            </p>
+          )}
+          {error && <InlineError message={error} />}
+        </section>
+        {dialog?.type === "delete" && (
+          <DeleteRecordDialog
+            busy={status === "saving"}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => remove(dialog.record)}
           />
-        ) : (
-          <p className="mt-5 text-sm text-slate-400">
-            Detalları görmək üçün cədvəldən qeyd seçin.
-          </p>
         )}
-      </section>
+      </>
     );
 
   return (
     <>
       <section
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-        style={style}
+        {...gridProps}
+        className={`${gridProps.className} overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm`}
       >
         <header className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-black">
-              {component.config?.title ?? model.pluralName}
+              {componentTitle}
             </h3>
             <p className="text-xs text-slate-400">
               {mode === "preview"
@@ -369,7 +584,7 @@ export function RuntimeDataComponent({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {mode === "published" && component.config?.showSearch !== false && (
+            {mode !== "preview" && component.config?.showSearch !== false && (
               <label className="relative min-w-52 flex-1">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -380,14 +595,22 @@ export function RuntimeDataComponent({
                 />
               </label>
             )}
-            {mode === "published" && filterableFields(model).length > 0 && (
+            {mode !== "preview" && filterableFields(model).length > 0 && (
               <Button
                 variant="secondary"
                 onClick={() => setDialog({ type: "filters" })}
               >
-                <Funnel className="size-4" /> Filter
+                <Funnel className="size-4" /> {copy.filter}
                 {filters.length > 0 ? ` (${filters.length})` : ""}
               </Button>
+            )}
+            {configuredFilters.length > 0 && (
+              <span
+                className="inline-flex min-h-10 items-center rounded-xl bg-indigo-50 px-3 text-xs font-black text-indigo-700"
+                title="Studio tərəfindən təyin edilən sabit filterlər"
+              >
+                {configuredFilters.length} sabit filter
+              </span>
             )}
             {filters.length > 0 && (
               <Icon
@@ -412,9 +635,12 @@ export function RuntimeDataComponent({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
+                {!fields.length && (
+                  <th className="px-5 py-3">{copy.record}</th>
+                )}
                 {fields.map((field) => (
                   <th className="px-5 py-3" key={field.id}>
-                    {field.sortable && mode === "published" ? (
+                    {field.sortable && mode !== "preview" ? (
                       <button
                         className="inline-flex items-center gap-2 hover:text-slate-900"
                         onClick={() => changeSort(field)}
@@ -434,7 +660,7 @@ export function RuntimeDataComponent({
                     )}
                   </th>
                 ))}
-                {mode === "published" && (
+                {mode !== "preview" && (
                   <th className="px-5 py-3 text-right">Əməliyyat</th>
                 )}
               </tr>
@@ -442,6 +668,19 @@ export function RuntimeDataComponent({
             <tbody className="divide-y divide-slate-100">
               {records.map((record) => (
                 <tr className="hover:bg-slate-50/70" key={record.id}>
+                  {!fields.length && (
+                    <td className="px-5 py-3">
+                      <RecordIdentity
+                        applicationId={applicationId}
+                        language={language}
+                        model={model}
+                        models={models}
+                        record={record}
+                        relations={relations}
+                        token={token}
+                      />
+                    </td>
+                  )}
                   {fields.map((field) => (
                     <td className="max-w-64 px-5 py-3" key={field.id}>
                       <RuntimeValue
@@ -453,30 +692,48 @@ export function RuntimeDataComponent({
                       />
                     </td>
                   ))}
-                  {mode === "published" && (
+                  {mode !== "preview" && (
                     <td className="px-5 py-3">
-                      <div className="flex justify-end">
-                        <Icon label="Bax" onClick={() => show(record)}>
-                          <Eye className="size-4" />
-                        </Icon>
-                        {may("Update") && (
-                          <Icon
-                            label="Redaktə et"
-                            onClick={() => setDialog({ type: "edit", record })}
-                          >
-                            <Pencil className="size-4" />
-                          </Icon>
-                        )}
-                        {may("Delete") && (
-                          <Icon
-                            danger
-                            label="Sil"
-                            onClick={() =>
-                              setDialog({ type: "delete", record })
-                            }
-                          >
-                            <Trash2 className="size-4" />
-                          </Icon>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        {Array.isArray(component.config?.rowActions) &&
+                        component.config.rowActions.length > 0 ? (
+                          component.config.rowActions
+                            .filter(canExecuteAction)
+                            .map((action, index) => (
+                              <RuntimeActionButton
+                                action={action}
+                                compact
+                                key={`${action.type}-${action.targetPageId ?? index}`}
+                                onClick={() => executeAction(action, record)}
+                              />
+                            ))
+                        ) : (
+                          <>
+                            <Icon label="Bax" onClick={() => show(record)}>
+                              <Eye className="size-4" />
+                            </Icon>
+                            {may("Update") && (
+                              <Icon
+                                label="Redaktə et"
+                                onClick={() =>
+                                  setDialog({ type: "edit", record })
+                                }
+                              >
+                                <Pencil className="size-4" />
+                              </Icon>
+                            )}
+                            {may("Delete") && (
+                              <Icon
+                                danger
+                                label="Sil"
+                                onClick={() =>
+                                  setDialog({ type: "delete", record })
+                                }
+                              >
+                                <Trash2 className="size-4" />
+                              </Icon>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
@@ -486,22 +743,37 @@ export function RuntimeDataComponent({
               {!records.length && (
                 <tr>
                   <td
-                    className="px-5 py-12 text-center text-slate-400"
-                    colSpan={fields.length + 1}
+                    className="px-5 py-12 text-center text-slate-500"
+                    colSpan={Math.max(1, fields.length) + 1}
                   >
-                    {status === "loading"
-                      ? "Yüklənir..."
-                      : mode === "preview"
-                        ? "Önizləmə real məlumat göstərmir."
-                        : (component.config?.emptyMessage ??
-                          "Bu cədvəldə hələ qeyd yoxdur.")}
+                    <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                      <Inbox className="size-5" />
+                    </span>
+                    <span className="mt-3 block font-bold text-slate-700">
+                      {status === "loading"
+                        ? copy.loading
+                        : mode === "preview"
+                          ? copy.previewNoData
+                          : emptyMessage}
+                    </span>
+                    {status !== "loading" &&
+                      mode !== "preview" &&
+                      may("Create") && (
+                        <button
+                          className="mt-3 text-sm font-black text-[var(--runtime-primary)] hover:underline"
+                          onClick={() => setDialog({ type: "create" })}
+                          type="button"
+                        >
+                          {copy.createFirst}
+                        </button>
+                      )}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-        {mode === "published" && pagination.pages > 1 && (
+        {mode !== "preview" && pagination.pages > 1 && (
           <footer className="flex items-center justify-between border-t border-slate-200 px-5 py-3">
             <p className="text-xs font-bold text-slate-400">
               Səhifə {pagination.page} / {pagination.pages}
@@ -529,10 +801,10 @@ export function RuntimeDataComponent({
         <Modal
           description={`${model.name} cədvəlinə yeni məlumat daxil edin.`}
           onClose={() => setDialog(null)}
-          title="Yeni qeyd"
+          size="wide"
+          title={copy.newRecord(model.name)}
         >
           <RecordForm
-            canAssign={mayAssign("Create")}
             applicationId={applicationId}
             fields={visibleFields(model)}
             language={language}
@@ -544,6 +816,7 @@ export function RuntimeDataComponent({
               notifyMutation();
             }}
             relations={relations}
+            submitLabel={copy.save}
             token={token}
           />
         </Modal>
@@ -552,10 +825,10 @@ export function RuntimeDataComponent({
         <Modal
           description="Dəyişikliklər versiya yoxlaması ilə saxlanacaq."
           onClose={() => setDialog(null)}
+          size="wide"
           title="Qeydi redaktə et"
         >
           <RecordForm
-            canAssign={mayAssign("Update")}
             applicationId={applicationId}
             fields={visibleFields(model)}
             language={language}
@@ -604,24 +877,11 @@ export function RuntimeDataComponent({
         </Modal>
       )}
       {dialog?.type === "delete" && (
-        <Modal
-          description="Bu əməliyyat əlaqəli məlumatlara təsir edə bilər."
-          onClose={() => setDialog(null)}
-          title="Qeydi silmək istəyirsiniz?"
-        >
-          <div className="flex justify-end gap-3 p-6">
-            <Button variant="secondary" onClick={() => setDialog(null)}>
-              Ləğv et
-            </Button>
-            <Button
-              disabled={status === "saving"}
-              variant="danger"
-              onClick={() => remove(dialog.record)}
-            >
-              {status === "saving" ? "Silinir..." : "Bəli, sil"}
-            </Button>
-          </div>
-        </Modal>
+        <DeleteRecordDialog
+          busy={status === "saving"}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => remove(dialog.record)}
+        />
       )}
     </>
   );
@@ -629,7 +889,7 @@ export function RuntimeDataComponent({
 
 function RecordForm({
   applicationId,
-  canAssign = false,
+  compact = false,
   fields,
   language,
   model,
@@ -641,51 +901,35 @@ function RecordForm({
   submitLabel,
   token,
 }) {
-  const [form, setForm] = useState(() => initialForm(fields, record));
-  const [principals, setPrincipals] = useState([]);
-  const [ownerId, setOwnerId] = useState(record?.ownerId ?? "");
-  const [assignedTo, setAssignedTo] = useState(record?.assignedTo ?? "");
+  const copy = runtimeCopy(language);
+  const relationKeys = useMemo(
+    () => relationKeysForModel(relations, model.id),
+    [model.id, relations],
+  );
+  const scalarFields = useMemo(
+    () => fields.filter((field) => !relationKeys.has(field.key)),
+    [fields, relationKeys],
+  );
+  const editableRelations = useMemo(
+    () =>
+      relations.filter(
+        (relation) =>
+          relation.targetModelId === model.id ||
+          (relation.type === "MANY_TO_MANY" &&
+            relation.sourceModelId === model.id),
+      ),
+    [model.id, relations],
+  );
+  const [form, setForm] = useState(() => initialForm(scalarFields, record));
   const [relationValues, setRelationValues] = useState({});
   const [relationOptions, setRelationOptions] = useState({});
+  const [relationFailures, setRelationFailures] = useState(new Set());
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!canAssign) return undefined;
     let active = true;
-    recordsApi
-      .principals(
-        language,
-        token,
-        applicationId,
-        model.key,
-        record ? "Update" : "Create",
-      )
-      .then((response) => {
-        if (active) setPrincipals(response.data.principals ?? []);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [
-    applicationId,
-    canAssign,
-    language,
-    model.key,
-    record,
-    token,
-  ]);
-  useEffect(() => {
-    let active = true;
-    Promise.all(
-      relations
-        .filter(
-          (relation) =>
-            relation.sourceModelId === model.id ||
-            relation.targetModelId === model.id,
-        )
+    Promise.allSettled(
+      editableRelations
         .map(async (relation) => {
           const source = relation.sourceModelId === model.id;
           const relatedModel = models.find(
@@ -723,15 +967,33 @@ function RecordForm({
           };
         }),
     )
-      .then((items) => {
+      .then((results) => {
         if (!active) return;
-        const valid = items.filter(Boolean);
+        const valid = results.flatMap((result) =>
+          result.status === "fulfilled" && result.value ? [result.value] : [],
+        );
+        const failed = results.filter(
+          (result) => result.status === "rejected" || !result.value,
+        );
+        setRelationFailures(
+          new Set(
+            results.flatMap((result, index) =>
+              result.status === "rejected" || !result.value
+                ? [relationKey(editableRelations[index], model.id)]
+                : [],
+            ),
+          ),
+        );
         setRelationOptions(
           Object.fromEntries(valid.map((item) => [item.key, item])),
         );
         setRelationValues(
           Object.fromEntries(valid.map((item) => [item.key, item.current])),
         );
+        if (failed.length)
+          setError(
+            "Bəzi əlaqə seçimləri yüklənmədi. Səhifəni yeniləyib təkrar yoxlayın.",
+          );
       })
       .catch((requestError) => active && setError(requestError.message));
     return () => {
@@ -739,21 +1001,21 @@ function RecordForm({
     };
   }, [
     applicationId,
+    editableRelations,
     language,
     model.id,
     model.key,
     models,
     record,
-    relations,
     token,
   ]);
   async function submit(event) {
     event.preventDefault();
     setStatus("saving");
-    setError("");
+      setError("");
     try {
       const data = Object.fromEntries(
-        fields.flatMap((field) =>
+        scalarFields.flatMap((field) =>
           !field.required && ["", undefined].includes(form[field.key])
             ? []
             : [[field.key, form[field.key]]],
@@ -762,8 +1024,9 @@ function RecordForm({
       const relationPayload = Object.entries(relationValues).map(
         ([key, recordIds]) => ({ key, recordIds }),
       );
+      let response;
       if (record)
-        await recordsApi.update(
+        response = await recordsApi.update(
           language,
           token,
           applicationId,
@@ -773,49 +1036,34 @@ function RecordForm({
             data,
             relations: relationPayload,
             version: record.version,
-            ...(ownerId ? { ownerId } : {}),
-            ...(assignedTo ? { assignedTo } : {}),
           },
         );
       else
-        await recordsApi.create(language, token, applicationId, model.key, {
+        response = await recordsApi.create(language, token, applicationId, model.key, {
           data,
           relations: relationPayload,
-          ...(ownerId ? { ownerId } : {}),
-          ...(assignedTo ? { assignedTo } : {}),
         });
       setStatus("saved");
-      onSaved?.();
-      if (!record) setForm(initialForm(fields));
+      onSaved?.(response?.data?.record ?? record ?? null);
+      if (!record) {
+        setForm(initialForm(scalarFields));
+        setRelationValues(
+          Object.fromEntries(
+            Object.keys(relationOptions).map((key) => [key, []]),
+          ),
+        );
+      }
     } catch (requestError) {
-      setError(
-        requestError.code === "RECORD_VERSION_CONFLICT"
-          ? "Qeyd başqa pəncərədə dəyişdirilib. Siyahını yeniləyib təkrar yoxlayın."
-          : requestError.message,
-      );
+      setError(recordRequestError(requestError, copy));
       setStatus("error");
     }
   }
   return (
-    <form className="p-6" onSubmit={submit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {canAssign && (
-          <>
-            <PrincipalInput
-              label="Qeydin sahibi"
-              onChange={setOwnerId}
-              principals={principals}
-              value={ownerId}
-            />
-            <PrincipalInput
-              label="Təyin olunan istifadəçi"
-              onChange={setAssignedTo}
-              principals={principals}
-              value={assignedTo}
-            />
-          </>
-        )}
-        {fields.map((field) => (
+    <form className={compact ? "mt-5" : "p-6"} onSubmit={submit}>
+      <div
+        className={`grid min-w-0 gap-4 ${compact ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}
+      >
+        {scalarFields.map((field) => (
           <RuntimeInput
             applicationId={applicationId}
             field={field}
@@ -829,51 +1077,44 @@ function RecordForm({
             value={form[field.key]}
           />
         ))}
-        {Object.entries(relationOptions).map(([key, item]) => (
-          <RelationInput
-            item={item}
-            key={key}
-            onChange={(value) =>
-              setRelationValues((current) => ({ ...current, [key]: value }))
-            }
-            value={relationValues[key] ?? []}
-          />
-        ))}
+        {editableRelations.map((relation) => {
+          const key = relationKey(relation, model.id);
+          const item = relationOptions[key];
+          const relatedModel = relatedModelFor(relation, model.id, models);
+          return item ? (
+            <RelationInput
+              currentModel={model}
+              item={item}
+              key={key}
+              onChange={(value) =>
+                setRelationValues((current) => ({ ...current, [key]: value }))
+              }
+              value={relationValues[key] ?? []}
+            />
+          ) : (
+            <RelationInputState
+              failed={relationFailures.has(key)}
+              key={key}
+              loading={!relationFailures.has(key)}
+              relatedModel={relatedModel}
+            />
+          );
+        })}
       </div>
       {error && <InlineError message={error} />}
-      <div className="mt-6 flex justify-end gap-3">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         {onCancel && (
           <Button variant="secondary" onClick={onCancel}>
-            Ləğv et
+            {copy.cancel}
           </Button>
         )}
         <Button disabled={status === "saving"} type="submit">
           {status === "saving"
-            ? "Saxlanılır..."
-            : (submitLabel ?? "Yadda saxla")}
+            ? copy.saving
+            : (runtimeSubmitLabel(submitLabel, copy) ?? copy.save)}
         </Button>
       </div>
     </form>
-  );
-}
-
-function PrincipalInput({ label, onChange, principals, value }) {
-  return (
-    <label className="grid gap-2 text-sm font-bold text-slate-700">
-      <span>{label}</span>
-      <select
-        className="h-11 rounded-xl border border-slate-200 bg-white px-3 font-medium outline-none focus:border-[var(--runtime-primary)]"
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        <option value="">Cari istifadəçi</option>
-        {principals.map((principal) => (
-          <option key={principal.id} value={principal.id}>
-            {principal.displayName} · {principal.email}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -900,7 +1141,7 @@ function RuntimeInput({
     );
   if (field.type === "BOOLEAN")
     return (
-      <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
+      <label className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
         <input
           checked={Boolean(value)}
           onChange={(event) => onChange(event.target.checked)}
@@ -911,10 +1152,10 @@ function RuntimeInput({
     );
   if (["LONG_TEXT", "RICH_TEXT"].includes(field.type))
     return (
-      <label className="text-sm font-bold text-slate-700 sm:col-span-2">
+      <label className="min-w-0 text-sm font-bold text-slate-700 md:col-span-2">
         {field.label}
         <textarea
-          className="mt-2 min-h-28 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
+          className="mt-2 min-h-28 w-full min-w-0 max-w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
           required={field.required}
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value)}
@@ -926,10 +1167,10 @@ function RuntimeInput({
       field.presentation?.options ?? field.validation?.options ?? [];
     const multiple = field.type === "MULTI_SELECT";
     return (
-      <label className="text-sm font-bold text-slate-700">
+      <label className="min-w-0 text-sm font-bold text-slate-700">
         {field.label}
         <select
-          className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
+          className="mt-2 w-full min-w-0 max-w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
           multiple={multiple}
           required={field.required}
           value={multiple ? (Array.isArray(value) ? value : []) : (value ?? "")}
@@ -975,10 +1216,10 @@ function RuntimeInput({
                 ? "tel"
                 : "text";
   return (
-    <label className="text-sm font-bold text-slate-700">
+    <label className="min-w-0 text-sm font-bold text-slate-700">
       {field.label}
       <input
-        className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
+        className="mt-2 w-full min-w-0 max-w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
         max={numeric ? field.validation?.max : undefined}
         maxLength={!numeric ? field.validation?.maxLength : undefined}
         min={numeric ? field.validation?.min : undefined}
@@ -1081,7 +1322,7 @@ function RuntimeFileInput({
   }
 
   return (
-    <fieldset className="rounded-xl border border-slate-200 p-4 sm:col-span-2">
+    <fieldset className="min-w-0 rounded-xl border border-slate-200 p-4 md:col-span-2">
       <legend className="px-1 text-sm font-bold text-slate-700">
         {field.label}
       </legend>
@@ -1125,15 +1366,29 @@ function RuntimeFileInput({
   );
 }
 
-function RelationInput({ item, value, onChange }) {
+function RelationInput({ currentModel, item, value, onChange }) {
   const multiple =
     item.relation.type === "MANY_TO_MANY" ||
     (item.relation.type === "ONE_TO_MANY" && item.source);
+  const hasOptions = item.options.length > 0;
   return (
-    <label className="text-sm font-bold text-slate-700">
-      {item.relation.name}
+    <label className="min-w-0 text-sm font-bold text-slate-700">
+      <span>
+        {multiple
+          ? `Əlaqəli ${item.relatedModel.pluralName ?? item.relatedModel.name}`
+          : item.relatedModel.name}
+        {item.relation.required && !item.source ? " *" : ""}
+      </span>
+      <span className="mt-1 block text-xs font-medium leading-5 text-slate-400">
+        {hasOptions
+          ? multiple
+            ? "Bu qeydlə əlaqələndirmək istədiyiniz məlumatları seçin."
+            : `Bu ${currentModel.name} qeydinin aid olduğu ${item.relatedModel.name} qeydini seçin.`
+          : `Seçmək üçün ${item.relatedModel.name} qeydi yoxdur.`}
+      </span>
       <select
-        className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal"
+        className="mt-2 w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none focus:border-[var(--runtime-primary)] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+        disabled={!hasOptions}
         multiple={multiple}
         required={item.relation.required && !item.source}
         value={multiple ? value : (value[0] ?? "")}
@@ -1147,7 +1402,13 @@ function RelationInput({ item, value, onChange }) {
           )
         }
       >
-        {!multiple && <option value="">Seçilməyib</option>}
+        {!multiple && (
+          <option value="">
+            {hasOptions
+              ? `${item.relatedModel.name} seçin`
+              : "Uyğun qeyd yoxdur"}
+          </option>
+        )}
         {item.options.map((record) => (
           <option key={record.id} value={record.id}>
             {recordLabel(record, item.relatedModel)}
@@ -1155,6 +1416,22 @@ function RelationInput({ item, value, onChange }) {
         ))}
       </select>
     </label>
+  );
+}
+
+function RelationInputState({ failed, loading, relatedModel }) {
+  const name = relatedModel?.name ?? "Əlaqəli məlumat";
+  return (
+    <div className="min-w-0 text-sm font-bold text-slate-700">
+      <span>{name}</span>
+      <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-normal text-slate-400">
+        {failed
+          ? `${name} siyahısı yüklənmədi. Yenidən cəhd edin.`
+          : loading
+            ? `${name} qeydləri yüklənir...`
+            : `${name} modeli tapılmadı.`}
+      </div>
+    </div>
   );
 }
 
@@ -1410,6 +1687,7 @@ function AssetValue({ applicationId, image, language, token, value }) {
 function RecordDetails({ applicationId, fields, language, record, token }) {
   return (
     <div className="mt-2 divide-y divide-slate-100">
+      {!fields.length && <RecordIdentity record={record} />}
       {fields.map((field) => (
         <div
           className="flex items-start justify-between gap-5 py-3 text-sm"
@@ -1438,6 +1716,174 @@ function RecordDetails({ applicationId, fields, language, record, token }) {
     </div>
   );
 }
+
+function RecordIdentity({
+  applicationId,
+  language,
+  model,
+  models = [],
+  record,
+  relations = [],
+  token,
+}) {
+  const relatedDefinitions = useMemo(
+    () =>
+      relations
+        .filter(
+          (relation) =>
+            relation.sourceModelId === model?.id ||
+            relation.targetModelId === model?.id,
+        )
+        .slice(0, 3),
+    [model?.id, relations],
+  );
+  const [relatedLabels, setRelatedLabels] = useState([]);
+  const createdAt = record.createdAt
+    ? new Date(record.createdAt).toLocaleString("az-AZ", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : null;
+
+  useEffect(() => {
+    if (
+      !applicationId ||
+      !language ||
+      !model?.key ||
+      !record?.id ||
+      !relatedDefinitions.length
+    )
+      return undefined;
+
+    let active = true;
+    Promise.allSettled(
+      relatedDefinitions.map(async (relation) => {
+        const key = relationKey(relation, model.id);
+        const relatedModel = relatedModelFor(relation, model.id, models);
+        if (!relatedModel) return null;
+        const response = await recordsApi.related(
+          language,
+          token,
+          applicationId,
+          model.key,
+          record.id,
+          key,
+        );
+        const relatedRecords = response.data.records ?? [];
+        if (!relatedRecords.length) return null;
+        return {
+          key,
+          modelName: relatedModel.name,
+          labels: relatedRecords
+            .slice(0, 2)
+            .map((item) => recordLabel(item, relatedModel)),
+          remaining: Math.max(0, relatedRecords.length - 2),
+        };
+      }),
+    ).then((results) => {
+      if (!active) return;
+      setRelatedLabels(
+        results.flatMap((result) =>
+          result.status === "fulfilled" && result.value ? [result.value] : [],
+        ),
+      );
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    applicationId,
+    language,
+    model?.id,
+    model?.key,
+    models,
+    record?.id,
+    relatedDefinitions,
+    token,
+  ]);
+
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-sm font-bold text-slate-800">
+        {relatedLabels[0]?.labels[0] ??
+          (model?.name ? `${model.name} qeydi` : "Qeyd")}
+      </p>
+      {relatedLabels.length > 0 && (
+        <div className="mt-1 flex max-w-80 flex-wrap gap-1">
+          {relatedLabels.map((item) => (
+            <span
+              className="max-w-64 truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700"
+              key={item.key}
+              title={`${item.modelName}: ${item.labels.join(", ")}`}
+            >
+              {item.modelName}: {item.labels.join(", ")}
+              {item.remaining ? ` +${item.remaining}` : ""}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="mt-0.5 truncate text-xs text-slate-400">
+        #{shortRecordId(record.id)}
+        {createdAt ? ` · ${createdAt}` : ""}
+      </p>
+    </div>
+  );
+}
+
+function RuntimeActionButton({ action, compact = false, onClick }) {
+  const ActionIcon =
+    {
+      DELETE_RECORD: Trash2,
+      NAVIGATE: ChevronRight,
+      OPEN_DETAIL: Eye,
+      OPEN_FORM: Pencil,
+    }[action.type] ?? ChevronRight;
+  return (
+    <Button
+      className={compact ? "min-h-8 px-2.5 text-xs" : ""}
+      variant={action.type === "DELETE_RECORD" ? "danger" : "secondary"}
+      onClick={onClick}
+    >
+      <ActionIcon className="size-3.5" />
+      {runtimeActionLabel(action)}
+    </Button>
+  );
+}
+
+function DeleteRecordDialog({ busy, onCancel, onConfirm }) {
+  return (
+    <Modal
+      description="Bu əməliyyat əlaqəli məlumatlara təsir edə bilər."
+      onClose={onCancel}
+      title="Qeydi silmək istəyirsiniz?"
+    >
+      <div className="flex justify-end gap-3 p-6">
+        <Button variant="secondary" onClick={onCancel}>
+          Ləğv et
+        </Button>
+        <Button disabled={busy} variant="danger" onClick={onConfirm}>
+          {busy ? "Silinir..." : "Bəli, sil"}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function runtimeActionLabel(action) {
+  const configured =
+    typeof action?.label === "string" ? action.label.trim() : "";
+  if (configured) return configured;
+  return (
+    {
+      DELETE_RECORD: "Sil",
+      NAVIGATE: "Keç",
+      OPEN_DETAIL: "Bax",
+      OPEN_FORM: "Redaktə et",
+    }[action?.type] ?? "Aç"
+  );
+}
+
 function Icon({ danger = false, label, ...props }) {
   return (
     <button
@@ -1456,6 +1902,108 @@ function InlineError({ message }) {
     </p>
   );
 }
+
+const runtimeCopies = {
+  az: {
+    cancel: "Ləğv et",
+    createFirst: "İlk qeydi yarat",
+    empty: "Bu cədvəldə hələ qeyd yoxdur.",
+    filter: "Filtr",
+    loading: "Məlumatlar yüklənir...",
+    membershipRequired:
+      "Bu tətbiqdə məlumat yaratmaq üçün sizə aktiv üzvlük verilməlidir.",
+    ownerRequired:
+      "Tətbiqin aktiv sahibi tapılmadı. Əvvəl tətbiq sahibini təyin edin.",
+    previewNoData: "Önizləmədə real məlumat göstərilmir.",
+    record: "Qeyd",
+    save: "Yadda saxla",
+    saving: "Saxlanılır...",
+    versionConflict:
+      "Qeyd başqa pəncərədə dəyişdirilib. Siyahını yeniləyib təkrar yoxlayın.",
+    newRecord: (name) => `Yeni ${name} qeydi`,
+  },
+  en: {
+    cancel: "Cancel",
+    createFirst: "Create the first record",
+    empty: "There are no records in this table yet.",
+    filter: "Filter",
+    loading: "Loading records...",
+    membershipRequired:
+      "You need an active application membership to create records.",
+    ownerRequired:
+      "No active application owner was found. Assign an owner first.",
+    previewNoData: "Live records are hidden in preview.",
+    record: "Record",
+    save: "Save",
+    saving: "Saving...",
+    versionConflict:
+      "This record changed in another window. Refresh the list and try again.",
+    newRecord: (name) => `New ${name} record`,
+  },
+  ru: {
+    cancel: "Отмена",
+    createFirst: "Создать первую запись",
+    empty: "В этой таблице пока нет записей.",
+    filter: "Фильтр",
+    loading: "Записи загружаются...",
+    membershipRequired:
+      "Для создания записи требуется активное участие в приложении.",
+    ownerRequired:
+      "Активный владелец приложения не найден. Сначала назначьте владельца.",
+    previewNoData: "В предпросмотре реальные данные скрыты.",
+    record: "Запись",
+    save: "Сохранить",
+    saving: "Сохраняется...",
+    versionConflict:
+      "Запись была изменена в другом окне. Обновите список и повторите попытку.",
+    newRecord: (name) => `Новая запись «${name}»`,
+  },
+};
+
+function runtimeCopy(language) {
+  return runtimeCopies[String(language ?? "az").toLowerCase()] ?? runtimeCopies.az;
+}
+
+function runtimeComponentTitle(component, model, copy) {
+  const configured = component.config?.title?.trim();
+  if (component.type === "FORM") {
+    const legacyTitles = new Set([
+      `Create ${model.name}`,
+      `New ${model.name}`,
+      `Create ${model.name} record`,
+    ]);
+    if (!configured || legacyTitles.has(configured)) return copy.newRecord(model.name);
+  }
+  return configured || model.pluralName;
+}
+
+function runtimeSubmitLabel(label, copy) {
+  const configured = label?.trim();
+  if (!configured || ["Create", "Save", "Submit"].includes(configured))
+    return copy.save;
+  return configured;
+}
+
+function runtimeEmptyMessage(message, copy) {
+  const configured = message?.trim();
+  if (!configured || ["No records yet.", "No records yet"].includes(configured))
+    return copy.empty;
+  return configured;
+}
+
+function recordRequestError(error, copy) {
+  if (error.code === "RECORD_VERSION_CONFLICT") return copy.versionConflict;
+  if (error.code === "APPLICATION_MEMBERSHIP_REQUIRED")
+    return copy.membershipRequired;
+  if (error.code === "APPLICATION_ACTIVE_OWNER_REQUIRED")
+    return copy.ownerRequired;
+  return error.message;
+}
+
+function shortRecordId(value) {
+  return String(value ?? "—").split("-")[0].toUpperCase();
+}
+
 function initialForm(fields, record) {
   return Object.fromEntries(
     fields.map((field) => [
@@ -1478,6 +2026,29 @@ function visibleFields(model, keys) {
     ? fields.filter((field) => keys.includes(field.key))
     : fields;
 }
+function relationKeysForModel(relations, modelId) {
+  const keys = new Set();
+  for (const relation of relations) {
+    if (relation.sourceModelId === modelId) keys.add(relation.sourceKey);
+    if (relation.targetModelId === modelId) keys.add(relation.targetKey);
+  }
+  return keys;
+}
+
+function relationKey(relation, modelId) {
+  return relation.sourceModelId === modelId
+    ? relation.sourceKey
+    : relation.targetKey;
+}
+
+function relatedModelFor(relation, modelId, models) {
+  const relatedModelId =
+    relation.sourceModelId === modelId
+      ? relation.targetModelId
+      : relation.sourceModelId;
+  return models.find(({ id }) => id === relatedModelId);
+}
+
 function renderValue(value, type) {
   if (value === null || value === undefined || value === "") return "—";
   if (type === "BOOLEAN") return value ? "Bəli" : "Xeyr";
@@ -1496,6 +2067,62 @@ function formatBytes(value) {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
+
+function formatAggregateValue(value, format, language, emptyValue = "—") {
+  const safeEmptyValue =
+    emptyValue === null || emptyValue === undefined || emptyValue === ""
+      ? "—"
+      : String(emptyValue);
+  if (value === null || value === undefined || value === "")
+    return safeEmptyValue;
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue)) return String(value);
+
+  const locale =
+    {
+      az: "az-AZ",
+      en: "en-US",
+      ru: "ru-RU",
+    }[String(language ?? "az").toLowerCase()] ?? "az-AZ";
+  const normalizedFormat = String(format ?? "")
+    .trim()
+    .toUpperCase();
+  const currencyCodes = new Set(["AZN", "USD", "EUR", "GBP", "TRY"]);
+
+  if (currencyCodes.has(normalizedFormat)) {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: normalizedFormat,
+      maximumFractionDigits: 2,
+    }).format(numericValue);
+  }
+  if (["PERCENT", "FAİZ", "%"].includes(normalizedFormat)) {
+    return new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 2,
+    }).format(numericValue) + "%";
+  }
+
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 2,
+  }).format(numericValue);
+  if (!normalizedFormat || ["NUMBER", "ƏDƏD"].includes(normalizedFormat))
+    return formatted;
+  return `${formatted} ${String(format ?? "").trim()}`;
+}
+
+function statisticCaption(aggregation = "COUNT", fieldKey, model) {
+  const operation =
+    {
+      COUNT: "Ümumi qeyd sayı",
+      SUM: "Cəm",
+      AVG: "Orta qiymət",
+      MIN: "Minimum",
+      MAX: "Maksimum",
+    }[aggregation] ?? aggregation;
+  const field = (model?.fields ?? []).find(({ key }) => key === fieldKey);
+  return field ? `${operation} · ${field.label ?? field.name ?? field.key}` : operation;
+}
+
 function filterableFields(model) {
   return visibleFields(model).filter(
     (field) =>

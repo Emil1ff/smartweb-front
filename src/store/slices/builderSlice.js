@@ -7,7 +7,16 @@ function context(getState) {
 }
 
 function rejected(error, rejectWithValue) {
-  return rejectWithValue({ code: error.code, status: error.status, message: error.message });
+  return rejectWithValue({
+    code: error.code,
+    status: error.status,
+    message: error.message,
+    errors: Array.isArray(error.errors)
+      ? error.errors
+      : Array.isArray(error.payload?.errors)
+        ? error.payload.errors
+        : [],
+  });
 }
 
 export const bootstrapBuilder = createAsyncThunk(
@@ -70,6 +79,12 @@ export const createPageFromTemplate = createMutation(
   (language, token, { applicationId, input }) => builderApi.createPageFromTemplate(language, token, applicationId, input),
   (data) => data.page,
 );
+export const updatePage = createMutation(
+  "builder/updatePage",
+  (language, token, { applicationId, pageId, input }) =>
+    builderApi.updatePage(language, token, applicationId, pageId, input),
+  (data) => data.page,
+);
 export const deletePage = createMutation(
   "builder/deletePage",
   (language, token, { applicationId, pageId }) => builderApi.removePage(language, token, applicationId, pageId),
@@ -127,8 +142,15 @@ export const publishApplication = createAsyncThunk(
   async ({ applicationId }, { getState, rejectWithValue }) => {
     const { language, token } = context(getState);
     try {
-      const latest = await publishingApi.draft(language, token, applicationId);
-      const expectedRevision = latest.data.draft?.revision;
+      let expectedRevision = getState().builder.draft?.revision;
+      if (!Number.isInteger(expectedRevision)) {
+        const latest = await publishingApi.draft(
+          language,
+          token,
+          applicationId,
+        );
+        expectedRevision = latest.data.draft?.revision;
+      }
       const published = await publishingApi.publish(language, token, applicationId, { expectedRevision });
       const refreshed = await publishingApi.draft(language, token, applicationId);
       return { version: published.data.version, draft: refreshed.data.draft };
@@ -160,6 +182,63 @@ export const createPageComponent = createMutation(
   (language, token, { applicationId, pageId, input }) => builderApi.createComponent(language, token, applicationId, pageId, input),
   (data, payload) => ({ pageId: payload.pageId, component: data.component }),
 );
+export const updatePageComponent = createMutation(
+  "builder/updateComponent",
+  (language, token, { applicationId, pageId, componentId, input }) =>
+    builderApi.updateComponent(
+      language,
+      token,
+      applicationId,
+      pageId,
+      componentId,
+      input,
+    ),
+  (data, payload) => ({ pageId: payload.pageId, component: data.component }),
+);
+export const deletePageComponent = createMutation(
+  "builder/deleteComponent",
+  (language, token, { applicationId, pageId, componentId, version }) =>
+    builderApi.removeComponent(
+      language,
+      token,
+      applicationId,
+      pageId,
+      componentId,
+      version,
+    ),
+  (_data, payload) => ({
+    pageId: payload.pageId,
+    componentId: payload.componentId,
+  }),
+);
+export const updatePageComponentLayout = createMutation(
+  "builder/updateComponentLayout",
+  (language, token, { applicationId, pageId, components }) =>
+    builderApi.updateLayout(language, token, applicationId, pageId, {
+      components,
+    }),
+  (data, payload) => ({
+    pageId: payload.pageId,
+    components: data.components,
+  }),
+);
+
+const draftMutationFulfilledTypes = new Set([
+  createPanel.fulfilled.type,
+  createPage.fulfilled.type,
+  createPageFromTemplate.fulfilled.type,
+  updatePage.fulfilled.type,
+  deletePage.fulfilled.type,
+  reorderPages.fulfilled.type,
+  createModel.fulfilled.type,
+  createField.fulfilled.type,
+  createRelation.fulfilled.type,
+  deleteSchemaResource.fulfilled.type,
+  createPageComponent.fulfilled.type,
+  updatePageComponent.fulfilled.type,
+  deletePageComponent.fulfilled.type,
+  updatePageComponentLayout.fulfilled.type,
+]);
 
 const initialState = {
   applicationId: null,
@@ -215,6 +294,20 @@ const builderSlice = createSlice({
         state.pages.push(action.payload);
         state.componentsByPage[action.payload.id] = action.payload.components ?? [];
       })
+      .addCase(updatePage.fulfilled, (state, action) => {
+        if (action.payload.isHome) {
+          for (const page of state.pages)
+            if (
+              page.panelId === action.payload.panelId &&
+              page.id !== action.payload.id
+            )
+              page.isHome = false;
+        }
+        const index = state.pages.findIndex(
+          (page) => page.id === action.payload.id,
+        );
+        if (index >= 0) state.pages[index] = action.payload;
+      })
       .addCase(deletePage.fulfilled, (state, action) => {
         state.pages = state.pages.filter((page) => page.id !== action.payload);
         delete state.componentsByPage[action.payload];
@@ -249,6 +342,31 @@ const builderSlice = createSlice({
       .addCase(createPageComponent.fulfilled, (state, action) => {
         (state.componentsByPage[action.payload.pageId] ??= []).push(action.payload.component);
       })
+      .addCase(updatePageComponent.fulfilled, (state, action) => {
+        const components = state.componentsByPage[action.payload.pageId] ?? [];
+        const index = components.findIndex(
+          (component) => component.id === action.payload.component.id,
+        );
+        if (index >= 0) components[index] = action.payload.component;
+      })
+      .addCase(deletePageComponent.fulfilled, (state, action) => {
+        state.componentsByPage[action.payload.pageId] = (
+          state.componentsByPage[action.payload.pageId] ?? []
+        ).filter(
+          (component) => component.id !== action.payload.componentId,
+        );
+      })
+      .addCase(updatePageComponentLayout.fulfilled, (state, action) => {
+        state.componentsByPage[action.payload.pageId] =
+          action.payload.components;
+      })
+      .addMatcher(
+        (action) => draftMutationFulfilledTypes.has(action.type),
+        (state) => {
+          if (Number.isInteger(state.draft?.revision))
+            state.draft.revision += 1;
+        },
+      )
       .addMatcher(
         (action) => action.type.startsWith("builder/") && action.type.endsWith("/pending") && action.type !== bootstrapBuilder.pending.type,
         (state) => { state.mutationStatus = "loading"; state.error = null; },

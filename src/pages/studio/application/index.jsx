@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageState } from "@/components/ui/PageState";
 import { fetchApplication } from "@/store/slices/applicationsSlice";
-import { bootstrapBuilder, publishApplication } from "@/store/slices/builderSlice";
+import { bootstrapBuilder } from "@/store/slices/builderSlice";
 import { FilesSection, SettingsSection } from "./components/ResourceSections";
 import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
@@ -55,13 +55,7 @@ export function ApplicationStudioPage() {
   const application = applications.current;
   if (!application) return null;
 
-  async function quickPublish() {
-    const result = await dispatch(publishApplication({ applicationId }));
-    if (!result.type.endsWith("/rejected")) await Promise.all([dispatch(fetchApplication(applicationId)), dispatch(bootstrapBuilder(applicationId))]);
-    navigate(`/studio/applications/${applicationId}/publish`);
-  }
-
-  return <StudioChrome application={application} builder={builder} section={section} onPublish={quickPublish}>
+  return <StudioChrome application={application} builder={builder} section={section}>
     <StudioContent
       application={application}
       applicationId={applicationId}
@@ -69,6 +63,9 @@ export function ApplicationStudioPage() {
       dispatch={dispatch}
       onCreate={setDialog}
       onDelete={setDeleting}
+      onNavigateSection={(target) =>
+        navigate(`/studio/applications/${applicationId}/${target}`)
+      }
       onOpenPanelPages={(panelId) => navigate(`/studio/applications/${applicationId}/pages?panel=${panelId}`)}
       section={section}
     />
@@ -77,9 +74,9 @@ export function ApplicationStudioPage() {
   </StudioChrome>;
 }
 
-function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onOpenPanelPages }) {
-  if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} />;
-  if (section === "panels") return <PanelsSection application={application} applicationId={applicationId} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
+function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onNavigateSection, onOpenPanelPages }) {
+  if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} onNavigate={onNavigateSection} />;
+  if (section === "panels") return <PanelsSection application={application} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
   if (section === "design") return <DesignSection application={application} />;
   if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} />;
   if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={onCreate} />;

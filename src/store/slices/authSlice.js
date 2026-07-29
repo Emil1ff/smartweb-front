@@ -1,6 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { applicationAccessApi, authApi } from "@/services/api";
-import { refreshSession } from "@/services/http";
 import {
   clearSession,
   clearTwoFactorChallenge,
@@ -12,7 +11,7 @@ import {
 
 async function resolveUser(language, tokens) {
   const response = await authApi.me(language, tokens.accessToken);
-  return { tokens, user: response.data.user };
+  return { tokens: loadSession() ?? tokens, user: response.data.user };
 }
 
 export const initializeAuth = createAsyncThunk(
@@ -24,19 +23,13 @@ export const initializeAuth = createAsyncThunk(
     try {
       return await resolveUser(language, tokens);
     } catch (error) {
-      if (error.status !== 401 || !tokens.refreshToken) {
-        clearSession();
-        return rejectWithValue(error.message);
-      }
-      try {
-        const refreshedTokens = await refreshSession(language);
-        if (!refreshedTokens)
-          throw new Error("Sessiya yenilənə bilmədi.", { cause: error });
-        return await resolveUser(language, refreshedTokens);
-      } catch (refreshError) {
-        clearSession();
-        return rejectWithValue(refreshError.message);
-      }
+      const recoverable = !isDefinitiveSessionFailure(error);
+      if (!recoverable) clearSession();
+      return rejectWithValue({
+        message: error.message ?? "Sessiyanı yoxlamaq mümkün olmadı.",
+        recoverable,
+        ...(recoverable ? { tokens: loadSession() ?? tokens } : {}),
+      });
     }
   },
 );
@@ -178,6 +171,7 @@ const authSlice = createSlice({
     twoFactorChallenge: loadTwoFactorChallenge(),
     loading: false,
     isInitialized: false,
+    sessionRecoveryRequired: false,
     error: null,
   },
   reducers: {
@@ -190,13 +184,16 @@ const authSlice = createSlice({
     },
     replaceUser(state, action) {
       state.user = action.payload;
+      state.sessionRecoveryRequired = false;
     },
     replaceTokens(state, action) {
       state.tokens = action.payload;
+      state.sessionRecoveryRequired = false;
     },
     clearAuthenticatedSession(state) {
       state.user = null;
       state.tokens = null;
+      state.sessionRecoveryRequired = false;
       clearSession();
     },
   },
@@ -204,9 +201,10 @@ const authSlice = createSlice({
     builder
       .addCase(initializeAuth.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(initializeAuth.fulfilled, sessionFulfilled)
-      .addCase(initializeAuth.rejected, sessionRejected)
+      .addCase(initializeAuth.rejected, sessionInitializationRejected)
       .addCase(loginUser.pending, requestPending)
       .addCase(loginUser.fulfilled, (state, action) => {
         if (action.payload?.requiresTwoFactor) {
@@ -239,6 +237,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = null;
         state.isInitialized = true;
+        state.sessionRecoveryRequired = false;
       });
   },
 });
@@ -254,6 +253,7 @@ function sessionFulfilled(state, action) {
   state.tokens = action.payload?.tokens ?? null;
   state.twoFactorChallenge = null;
   state.error = null;
+  state.sessionRecoveryRequired = false;
 }
 function requestRejected(state, action) {
   state.loading = false;
@@ -264,7 +264,31 @@ function sessionRejected(state, action) {
   state.isInitialized = true;
   state.user = null;
   state.tokens = null;
+  state.sessionRecoveryRequired = false;
   state.error = action.payload ?? "Giriş tamamlanmadı.";
+}
+
+function sessionInitializationRejected(state, action) {
+  const payload = action.payload;
+  const recoverable = Boolean(payload?.recoverable);
+  state.loading = false;
+  state.isInitialized = true;
+  state.error =
+    payload?.message ??
+    (typeof payload === "string" ? payload : "Sessiyanı yoxlamaq mümkün olmadı.");
+  state.sessionRecoveryRequired = recoverable;
+
+  if (recoverable) {
+    state.tokens = payload?.tokens ?? state.tokens;
+    return;
+  }
+
+  state.user = null;
+  state.tokens = null;
+}
+
+function isDefinitiveSessionFailure(error) {
+  return error?.code === "AUTH_SESSION_EXPIRED" || error?.status === 401;
 }
 
 export const {
@@ -278,6 +302,8 @@ export const selectUser = (state) => state.auth.user;
 export const selectIsAuthenticated = (state) => Boolean(state.auth.user);
 export const selectAuthLoading = (state) => state.auth.loading;
 export const selectIsInitialized = (state) => state.auth.isInitialized;
+export const selectSessionRecoveryRequired = (state) =>
+  state.auth.sessionRecoveryRequired;
 export const selectAuthError = (state) => state.auth.error;
 export const selectTwoFactorChallenge = (state) =>
   state.auth.twoFactorChallenge;

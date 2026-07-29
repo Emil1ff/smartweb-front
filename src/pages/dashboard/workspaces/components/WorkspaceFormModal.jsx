@@ -227,11 +227,15 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
           </p>
         )}
 
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
-          <Button onClick={onClose} variant="secondary">
+        <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur sm:flex-row sm:justify-end">
+          <Button className="w-full sm:w-auto" onClick={onClose} variant="secondary">
             Ləğv et
           </Button>
-          <Button disabled={mutationStatus === "loading"} type="submit">
+          <Button
+            className="w-full sm:w-auto"
+            disabled={mutationStatus === "loading"}
+            type="submit"
+          >
             {mutationStatus === "loading"
               ? "Saxlanılır..."
               : workspace

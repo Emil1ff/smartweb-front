@@ -79,14 +79,15 @@ export function ApplicationsPage() {
       <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-bold uppercase tracking-[.18em] text-indigo-600">
-            Dashboard Studio
+            Sistem mərkəzi
           </p>
           <h1 className="mt-2 text-3xl font-black text-slate-950">
             {workspace?.name ?? "Workspace sistemi"}
           </h1>
           <p className="mt-2 max-w-3xl text-slate-500">
-            Bu workspace bir vahid sistemdir. Onun panelləri eyni məlumat
-            modelini, əlaqələri, auth sistemini, üzvləri və domeni paylaşır.
+            Bu iş sahəsindəki panellər eyni məlumat modelini, istifadəçiləri və
+            giriş qaydalarını paylaşır. Hər panel fərqli auditoriyaya ayrıca
+            səhifələr göstərə bilər.
           </p>
         </div>
         {canCreate && (

@@ -6,6 +6,7 @@ import {
   Home,
   LogOut,
   Menu,
+  PanelsTopLeft,
   Rocket,
   Settings,
   UserRound,
@@ -26,6 +27,7 @@ import {
 import {
   applicationAccessApi,
   applicationSystemApi,
+  applicationsApi,
   builderApi,
 } from "@/services/api";
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
@@ -92,12 +94,30 @@ function RuntimePage({
   const data = runtime.bootstrap;
   const application = data?.application;
   const currentRoute = runtime.route;
+  const activePanel =
+    data?.panels?.find((panel) => panel.id === currentRoute?.panel?.id) ??
+    data?.panels?.[0];
+  const notificationsPage = activePanel?.pages?.find(
+    (page) => page.slug === "notifications",
+  );
   const basePath =
     mode === "preview"
       ? `/${lang}/preview/${previewToken}`
       : mode === "hosted"
         ? ""
         : `/app/${applicationId}`;
+  const runtimePages = useMemo(
+    () =>
+      (data?.panels ?? []).flatMap((panel) =>
+        (panel.pages ?? []).map((page) => ({
+          ...page,
+          panelId: panel.id,
+          panelName: panel.name,
+          panelSlug: panel.slug,
+        })),
+      ),
+    [data?.panels],
+  );
 
   useEffect(() => {
     if (!currentRoute || panelSlug || pageSlug) return;
@@ -125,6 +145,13 @@ function RuntimePage({
   async function logout() {
     await dispatch(logoutUser());
     window.location.reload();
+  }
+
+  function openNotifications() {
+    if (!activePanel || !notificationsPage) return;
+    navigate(
+      `${basePath}/${activePanel.slug}/${notificationsPage.slug}`,
+    );
   }
 
   if (runtime.status === "loading" && !data)
@@ -171,6 +198,7 @@ function RuntimePage({
         <RuntimeSidebar
           basePath={basePath}
           current={currentRoute}
+          language={lang}
           mobileOpen={mobileOpen}
           onClose={() => setMobileOpen(false)}
           onLogout={mode === "preview" ? null : logout}
@@ -191,14 +219,20 @@ function RuntimePage({
                   {currentRoute?.panel.name ?? "Dashboard"}
                 </p>
                 <h1 className="text-lg font-black">
-                  {currentRoute?.page.name ?? application.name}
+                  {runtimePageName(currentRoute?.page, lang) ?? application.name}
                 </h1>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button className="relative grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600">
+              <button
+                aria-label="Bildirişlərə keç"
+                className="relative grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!notificationsPage}
+                onClick={openNotifications}
+                title="Bildirişlər"
+                type="button"
+              >
                 <Bell className="size-4" />
-                <span className="absolute right-2 top-2 size-2 rounded-full bg-rose-500" />
               </button>
               <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:flex">
                 <span className="grid size-7 place-items-center rounded-lg bg-[var(--runtime-primary)] text-xs font-black text-white">
@@ -215,7 +249,9 @@ function RuntimePage({
               access={data.access}
               accessMode={application.accessMode}
               applicationId={application.id}
+              basePath={basePath}
               mode={mode}
+              pages={runtimePages}
               payload={runtime.page}
             />
           </main>
@@ -262,18 +298,29 @@ function RuntimeSidebar({
   title,
   panels,
   current,
+  language,
   basePath,
   mobileOpen,
   onClose,
   onLogout,
 }) {
-  const links = useMemo(
+  const navigate = useNavigate();
+  const activePanel = useMemo(
     () =>
-      panels.flatMap((panel) =>
-        (panel.pages ?? []).map((page) => ({ panel, page })),
-      ),
-    [panels],
+      panels.find((panel) => panel.id === current?.panel?.id) ?? panels[0],
+    [current?.panel?.id, panels],
   );
+  const links = activePanel?.pages ?? [];
+
+  function switchPanel(panelId) {
+    const panel = panels.find((item) => item.id === panelId);
+    const firstPage =
+      panel?.pages?.find((page) => page.isHome) ?? panel?.pages?.[0];
+    if (!panel || !firstPage) return;
+    navigate(`${basePath}/${panel.slug}/${firstPage.slug}`);
+    onClose();
+  }
+
   return (
     <>
       <button
@@ -300,33 +347,57 @@ function RuntimeSidebar({
             <X className="size-5" />
           </button>
         </div>
-        <nav className="flex-1 space-y-6 overflow-y-auto p-4">
-          {panels.map((panel) => (
-            <section key={panel.id}>
+        <nav className="flex-1 overflow-y-auto p-4">
+          {panels.length > 1 && (
+            <label className="mb-5 block rounded-2xl border border-white/10 bg-white/5 p-3">
+              <span className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.16em] text-slate-400">
+                <PanelsTopLeft className="size-3.5 text-cyan-300" />
+                Panel dəyiş
+              </span>
+              <select
+                aria-label="İşlətmək istədiyiniz panel"
+                className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[var(--runtime-primary)]"
+                onChange={(event) => switchPanel(event.target.value)}
+                value={activePanel?.id ?? ""}
+              >
+                {panels.map((panel) => (
+                  <option key={panel.id} value={panel.id}>
+                    {panel.name}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-2 block text-[11px] leading-4 text-slate-400">
+                Yalnız sizə icazə verilən panellər burada görünür.
+              </span>
+            </label>
+          )}
+
+          {activePanel && (
+            <section>
               <p className="mb-2 px-3 text-[10px] font-black uppercase tracking-[.18em] text-slate-500">
-                {panel.name}
+                {activePanel.name}
               </p>
               <div className="space-y-1">
-                {links
-                  .filter((item) => item.panel.id === panel.id)
-                  .map(({ page }) => {
-                    const active = current?.page.id === page.id;
-                    return (
-                      <Link
-                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? "bg-[var(--runtime-primary)] text-white shadow-lg" : "text-slate-300 hover:bg-white/8 hover:text-white"}`}
-                        key={page.id}
-                        onClick={onClose}
-                        to={`${basePath}/${panel.slug}/${page.slug}`}
-                      >
-                        <PageIcon page={page} />
-                        <span className="truncate">{page.name}</span>
-                        {active && <ChevronRight className="ml-auto size-4" />}
-                      </Link>
-                    );
-                  })}
+                {links.map((page) => {
+                  const active = current?.page.id === page.id;
+                  return (
+                    <Link
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? "bg-[var(--runtime-primary)] text-white shadow-lg" : "text-slate-300 hover:bg-white/8 hover:text-white"}`}
+                      key={page.id}
+                      onClick={onClose}
+                      to={`${basePath}/${activePanel.slug}/${page.slug}`}
+                    >
+                      <PageIcon page={page} />
+                      <span className="truncate">
+                        {runtimePageName(page, language)}
+                      </span>
+                      {active && <ChevronRight className="ml-auto size-4" />}
+                    </Link>
+                  );
+                })}
               </div>
             </section>
-          ))}
+          )}
         </nav>
         <div className="border-t border-white/10 p-4">
           <button
@@ -352,7 +423,15 @@ function RuntimeSidebar({
   );
 }
 
-function RuntimeContent({ payload, mode, applicationId, access, accessMode }) {
+function RuntimeContent({
+  payload,
+  mode,
+  applicationId,
+  access,
+  accessMode,
+  basePath,
+  pages,
+}) {
   const page = payload?.page;
   if (!page)
     return <PageState type="empty" title="Bu paneldə görünən səhifə yoxdur" />;
@@ -380,6 +459,7 @@ function RuntimeContent({ payload, mode, applicationId, access, accessMode }) {
             access={access}
             accessMode={accessMode}
             applicationId={applicationId}
+            basePath={basePath}
             component={component}
             key={component.id}
             mode={mode}
@@ -387,6 +467,7 @@ function RuntimeContent({ payload, mode, applicationId, access, accessMode }) {
               (item) => item.id === component.binding?.modelId,
             )}
             models={payload.models ?? []}
+            pages={pages}
             relations={payload.relations ?? []}
           />
         ))}
@@ -846,11 +927,20 @@ function SettingsEditor({ applicationId, data, language, token, onChanged }) {
     }
   }
   return (
-    <form
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-      onSubmit={submit}
-    >
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <RegistrationSettingsCard
+        applicationId={applicationId}
+        data={data}
+        key={`${data.application?.version ?? 0}:${data.registration?.audienceRoleId ?? ""}`}
+        language={language}
+        onChanged={onChanged}
+        token={token}
+      />
+      <form
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        onSubmit={submit}
+      >
+        <div className="flex items-center justify-between">
         <div>
           <h3 className="font-black">Tətbiq tənzimləmələri</h3>
           <p className="mt-1 text-sm text-slate-500">
@@ -920,8 +1010,282 @@ function SettingsEditor({ applicationId, data, language, token, onChanged }) {
           <span className="text-sm font-bold text-emerald-600">Saxlanıldı</span>
         )}
       </div>
+      </form>
+    </div>
+  );
+}
+
+function RegistrationSettingsCard({
+  applicationId,
+  data,
+  language,
+  token,
+  onChanged,
+}) {
+  const application = data.application ?? {};
+  const registration = data.registration ?? {};
+  const multiPanelRbac =
+    application.panelMode === "MULTIPLE" &&
+    application.accessMode === "RBAC";
+  const eligibleRoles = useMemo(
+    () => registrationAudienceRoles(data.roles ?? [], data.panels ?? []),
+    [data.panels, data.roles],
+  );
+  const [registrationMode, setRegistrationMode] = useState(
+    registration.registrationMode ?? application.registrationMode ?? "CLOSED",
+  );
+  const [audienceRoleId, setAudienceRoleId] = useState(
+    registration.audienceRoleId ??
+      application.registrationRoleId ??
+      "",
+  );
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+  const requiresAudience =
+    registrationMode === "PUBLIC" && multiPanelRbac;
+  const selectedRole = eligibleRoles.find(
+    (item) => item.id === audienceRoleId,
+  );
+  const invalidExistingRole =
+    requiresAudience &&
+    Boolean(audienceRoleId) &&
+    !selectedRole;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (requiresAudience && !selectedRole) {
+      setError(
+        "İctimai qeydiyyat üçün yalnız bir aktiv panelə bağlı auditoriya rolunu seçin.",
+      );
+      return;
+    }
+    setStatus("saving");
+    setError("");
+    try {
+      await applicationAccessApi.updateRegistration(
+        language,
+        token,
+        applicationId,
+        {
+          registrationMode,
+          audienceRoleId: requiresAudience ? audienceRoleId : null,
+          version: application.version,
+        },
+      );
+      setStatus("saved");
+      onChanged();
+    } catch (requestError) {
+      setStatus("error");
+      setError(registrationErrorMessage(requestError));
+      if (requestError?.code === "APPLICATION_VERSION_CONFLICT") onChanged();
+    }
+  }
+
+  return (
+    <form
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      onSubmit={submit}
+    >
+      <div className="border-b border-slate-200 bg-gradient-to-r from-indigo-50 via-white to-cyan-50 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[.16em] text-indigo-600">
+              Giriş qaydası
+            </p>
+            <h3 className="mt-2 text-xl font-black">Qeydiyyat və auditoriya</h3>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
+              Sayta kimin qeydiyyatdan keçə biləcəyini və yeni hesabın hansı
+              panelə daxil olacağını burada idarə edin.
+            </p>
+          </div>
+          <span
+            className={`rounded-xl px-3 py-2 text-xs font-black ${
+              registrationMode === "PUBLIC"
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-slate-200 text-slate-600"
+            }`}
+          >
+            {registrationMode === "PUBLIC" ? "İCTİMAİ" : "BAĞLI"}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-5 p-6">
+        <fieldset>
+          <legend className="text-sm font-black text-slate-800">
+            Qeydiyyat rejimi
+          </legend>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <RegistrationModeOption
+              checked={registrationMode === "CLOSED"}
+              description="Yeni istifadəçilər yalnız dəvət linki ilə üzv ola bilər."
+              label="Yalnız dəvətlə"
+              onChange={() => {
+                setRegistrationMode("CLOSED");
+                setError("");
+              }}
+              value="CLOSED"
+            />
+            <RegistrationModeOption
+              checked={registrationMode === "PUBLIC"}
+              description="Qeydiyyat forması açıq olur və yeni hesab avtomatik üzvlük alır."
+              label="İctimai qeydiyyat"
+              onChange={() => {
+                setRegistrationMode("PUBLIC");
+                setError("");
+              }}
+              value="PUBLIC"
+            />
+          </div>
+        </fieldset>
+
+        {requiresAudience && (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5">
+            <label
+              className="block text-sm font-black text-slate-800"
+              htmlFor="registration-audience-role"
+            >
+              Yeni istifadəçinin auditoriya rolu
+            </label>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Bu rol qeydiyyatdan keçən şəxsə açıq şəkildə veriləcək və onun
+              daxil olacağı yeganə paneli müəyyən edəcək. Admin və ya standart
+              rol avtomatik seçilmir.
+            </p>
+            <select
+              className="mt-3 w-full rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              id="registration-audience-role"
+              onChange={(event) => {
+                setAudienceRoleId(event.target.value);
+                setError("");
+              }}
+              value={selectedRole?.id ?? ""}
+            >
+              <option value="">Auditoriya rolunu seçin</option>
+              {eligibleRoles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name} — {role.panel.name} paneli
+                </option>
+              ))}
+            </select>
+            {eligibleRoles.length === 0 && (
+              <p className="mt-3 rounded-xl bg-amber-100 p-3 text-sm font-bold leading-6 text-amber-800">
+                Uyğun rol yoxdur. “Rol və icazələr” bölməsində qeyri-owner
+                rolu yalnız bir aktiv panelə bağlayın, sonra layihəni
+                yayımlayın.
+              </p>
+            )}
+            {invalidExistingRole && (
+              <p className="mt-3 rounded-xl bg-rose-100 p-3 text-sm font-bold leading-6 text-rose-700">
+                Əvvəl seçilmiş rol artıq uyğun deyil. İctimai qeydiyyatı
+                saxlamazdan əvvəl yeni auditoriya rolu seçin.
+              </p>
+            )}
+          </div>
+        )}
+
+        {!multiPanelRbac && registrationMode === "PUBLIC" && (
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
+            Bu tək-panel sistemidir. Yeni istifadəçi standart tətbiq üzvlüyü
+            ilə birbaşa həmin panelə daxil olacaq.
+          </p>
+        )}
+
+        {error && (
+          <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold leading-6 text-rose-700">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
+          <Button
+            disabled={
+              status === "saving" ||
+              !application.version ||
+              (requiresAudience && !selectedRole)
+            }
+            type="submit"
+          >
+            {status === "saving"
+              ? "Qeydiyyat saxlanılır..."
+              : "Qeydiyyat qaydasını saxla"}
+          </Button>
+          {status === "saved" && (
+            <span className="text-sm font-bold text-emerald-600">
+              Qeydiyyat qaydası saxlanıldı.
+            </span>
+          )}
+          <span className="ml-auto text-xs font-bold text-slate-400">
+            Versiya {application.version ?? "—"}
+          </span>
+        </div>
+      </div>
     </form>
   );
+}
+
+function RegistrationModeOption({
+  checked,
+  description,
+  label,
+  onChange,
+  value,
+}) {
+  return (
+    <label
+      className={`cursor-pointer rounded-2xl border p-4 transition ${
+        checked
+          ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100"
+          : "border-slate-200 hover:border-slate-300"
+      }`}
+    >
+      <span className="flex items-start gap-3">
+        <input
+          checked={checked}
+          className="mt-1 accent-indigo-600"
+          name="registrationMode"
+          onChange={onChange}
+          type="radio"
+          value={value}
+        />
+        <span>
+          <span className="block text-sm font-black text-slate-900">
+            {label}
+          </span>
+          <span className="mt-1 block text-xs leading-5 text-slate-500">
+            {description}
+          </span>
+        </span>
+      </span>
+    </label>
+  );
+}
+
+function registrationAudienceRoles(roles, panels) {
+  const activePanels = panels.filter((panel) => panel.isActive !== false);
+  return roles.flatMap((role) => {
+    if (role.isOwner || role.isActive === false) return [];
+    const assignedPanels = activePanels.filter((panel) =>
+      (panel.audienceRoles ?? []).some(
+        (assignment) => assignment.roleId === role.id,
+      ),
+    );
+    return assignedPanels.length === 1
+      ? [{ ...role, panel: assignedPanels[0] }]
+      : [];
+  });
+}
+
+function registrationErrorMessage(error) {
+  if (error?.code === "APPLICATION_VERSION_CONFLICT")
+    return "Tətbiq başqa əməliyyatla dəyişdirilib. Səhifə yenilənir; yenidən cəhd edin.";
+  if (error?.code === "APPLICATION_REGISTRATION_AUDIENCE_ROLE_REQUIRED")
+    return "İctimai qeydiyyat üçün auditoriya rolu seçilməlidir.";
+  if (error?.code === "APPLICATION_REGISTRATION_AUDIENCE_ROLE_INVALID")
+    return "Seçilmiş rol yalnız bir aktiv və yayımlanmış panelə bağlı olmalıdır.";
+  if (error?.code === "APPLICATION_REGISTRATION_AUDIENCE_ROLE_NOT_PUBLISHED")
+    return "Seçilmiş rolun panel bağlantısı hələ yayımlanmayıb. Layihəni yayımlayın və yenidən cəhd edin.";
+  return error?.message ?? "Qeydiyyat qaydası saxlanmadı.";
 }
 
 function RuntimeTextInput({ label, onChange, ...props }) {
@@ -1588,9 +1952,36 @@ async function loadSystemPage(slug, language, token, applicationId) {
         "limit=100",
       )
     ).data;
-  if (slug === "settings")
-    return (await applicationSystemApi.settings(language, token, applicationId))
-      .data;
+  if (slug === "settings") {
+    const [settings, applicationResult] = await Promise.all([
+      applicationSystemApi.settings(language, token, applicationId),
+      applicationsApi.get(language, token, applicationId),
+    ]);
+    const application = applicationResult.data.application ?? {};
+    let roles = [];
+    let panels = [];
+    if (
+      application.panelMode === "MULTIPLE" &&
+      application.accessMode === "RBAC"
+    ) {
+      const [rolesResult, panelsResult] = await Promise.all([
+        applicationAccessApi.roles(language, token, applicationId),
+        builderApi.panels(language, token, applicationId),
+      ]);
+      roles = rolesResult.data.roles ?? [];
+      panels = panelsResult.data.panels ?? [];
+    }
+    return {
+      ...settings.data,
+      application,
+      registration: {
+        registrationMode: application.registrationMode,
+        audienceRoleId: application.registrationRoleId,
+      },
+      roles,
+      panels,
+    };
+  }
   if (slug === "users" || slug === "members") {
     const [members, invitations, roles] = await Promise.all([
       applicationAccessApi.members(language, token, applicationId),
@@ -1679,6 +2070,43 @@ function systemPageTracksEvent(slug, type = "") {
       type.startsWith("application.membership.")
     );
   return false;
+}
+
+const runtimeSystemPageNames = {
+  az: {
+    audit: "Audit jurnalı",
+    notifications: "Bildirişlər",
+    profile: "Profil",
+    roles: "Rol və icazələr",
+    settings: "Tənzimləmələr",
+    users: "İstifadəçilər",
+  },
+  en: {
+    audit: "Audit log",
+    notifications: "Notifications",
+    profile: "Profile",
+    roles: "Roles and permissions",
+    settings: "Settings",
+    users: "Users",
+  },
+  ru: {
+    audit: "Журнал аудита",
+    notifications: "Уведомления",
+    profile: "Профиль",
+    roles: "Роли и разрешения",
+    settings: "Настройки",
+    users: "Пользователи",
+  },
+};
+
+function runtimePageName(page, language) {
+  if (!page) return undefined;
+  if (!page.isSystem && page.type !== "SYSTEM") return page.name;
+  const names =
+    runtimeSystemPageNames[String(language ?? "az").toLowerCase()] ??
+    runtimeSystemPageNames.az;
+  const slug = page.slug === "members" ? "users" : page.slug === "access" ? "roles" : page.slug;
+  return names[slug] ?? page.name;
 }
 
 function PageIcon({ page }) {

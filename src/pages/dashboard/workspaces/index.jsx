@@ -1,8 +1,8 @@
 import {
   AlertCircle,
   ArchiveRestore,
+  ArrowRight,
   Boxes,
-  ExternalLink,
   LoaderCircle,
   Pencil,
   Plus,
@@ -93,8 +93,8 @@ export function WorkspacesPage({ adminMode = false }) {
           </h1>
           <p className="mt-2 text-slate-500">
             {adminMode
-              ? "SmartWeb daxilində yaradılmış workspace-ləri sistem səviyyəsində izləyin."
-              : "Hər iş sahəsində bir-biri ilə əlaqəli dashboard panellərini və landing səthini idarə edin."}
+              ? "SmartWeb daxilində yaradılmış iş sahələrini sistem səviyyəsində izləyin."
+              : "İş sahəsi bir layihənin sistemini, panellərini və açıq saytını birlikdə saxlayır."}
           </p>
         </div>
         {!adminMode && (
@@ -199,7 +199,7 @@ export function WorkspacesPage({ adminMode = false }) {
                     {workspace.name}
                   </h2>
                   <p className="mt-1 truncate text-sm text-slate-500">
-                    {workspace.slug}
+                    Sayt kodu: {workspace.slug}
                   </p>
                 </div>
               </div>
@@ -210,21 +210,29 @@ export function WorkspacesPage({ adminMode = false }) {
                 </WorkspaceBadge>
                 <WorkspaceBadge accent>
                   {workspace.panelMode === "MULTIPLE"
-                    ? "Çoxpanelli"
-                    : "Təkpanelli"}
+                    ? "Bir neçə panel"
+                    : "Tək panel"}
                 </WorkspaceBadge>
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+              <p className="mt-4 text-sm leading-6 text-slate-500">
+                {workspace.panelMode === "MULTIPLE"
+                  ? "Admin, müştəri və ya başqa auditoriyalar üçün ayrı panellər; məlumat və giriş sistemi ortaqdır."
+                  : "Bir idarəetmə paneli və həmin sistemə bağlı bir açıq sayt."}
+              </p>
+
+              <div className="mt-5 border-t border-slate-100 pt-4">
                 <span className="text-xs font-semibold text-emerald-700">
-                  {workspace.membershipRole}
+                  {workspace.membershipRole === "OWNER"
+                    ? "Bu iş sahəsinin sahibisiniz"
+                    : workspace.membershipRole}
                 </span>
                 {!adminMode && (
-                  <div className="flex gap-1">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {workspace.deletedAt ? (
                       <Button
                         aria-label="Bərpa et"
-                        className="px-3"
+                        className="w-full"
                         disabled={
                           mutationStatus === "loading" || isBootstrapping
                         }
@@ -232,33 +240,32 @@ export function WorkspacesPage({ adminMode = false }) {
                         variant="ghost"
                       >
                         <ArchiveRestore className="size-4" />
+                        İş sahəsini bərpa et
                       </Button>
                     ) : (
                       <>
                         <Button
-                          aria-label="Studioya keç"
-                          className="px-3 text-indigo-600"
+                          className="min-w-44 flex-1"
                           disabled={isBootstrapping}
                           onClick={() =>
                             navigate(
                               `/studio/workspaces/${workspace.id}/applications`,
                             )
                           }
-                          variant="ghost"
                         >
-                          <ExternalLink className="size-4" />
+                          Aç və davam et
+                          <ArrowRight className="size-4" />
                         </Button>
                         <Button
-                          aria-label="Redaktə et"
-                          className="px-3"
                           disabled={isBootstrapping}
                           onClick={() => setEditor(workspace)}
-                          variant="ghost"
+                          variant="secondary"
                         >
                           <Pencil className="size-4" />
+                          Redaktə et
                         </Button>
                         <Button
-                          aria-label="Sil"
+                          aria-label={`${workspace.name} iş sahəsini sil`}
                           className="px-3 text-red-600"
                           disabled={
                             mutationStatus === "loading" || isBootstrapping
@@ -267,6 +274,7 @@ export function WorkspacesPage({ adminMode = false }) {
                           variant="ghost"
                         >
                           <Trash2 className="size-4" />
+                          <span className="sr-only sm:not-sr-only">Sil</span>
                         </Button>
                       </>
                     )}

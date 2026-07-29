@@ -5,10 +5,7 @@ import {
   initializeAuth,
   replaceTokens,
 } from "@/store/slices/authSlice";
-import {
-  loadSession,
-  SESSION_KEY,
-} from "@/store/slices/utils/sessionStorage";
+import { loadSession, SESSION_KEY } from "@/store/slices/utils/sessionStorage";
 
 export function ReduxInitializer({ children }) {
   const dispatch = useAppDispatch();
@@ -24,7 +21,7 @@ export function ReduxInitializer({ children }) {
     const storageChanged = (event) => {
       if (event.key !== SESSION_KEY) return;
       const session = loadSession();
-      if (session) dispatch(replaceTokens(session));
+      if (session) dispatch(initializeAuth());
       else dispatch(clearAuthenticatedSession());
     };
     window.addEventListener("smartweb:session-refreshed", refreshed);

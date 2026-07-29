@@ -4,6 +4,7 @@ import {
   AreaRoute,
   AuthenticatedEntry,
   ProtectedRoute,
+  RouteErrorBoundary,
 } from "@/components/common";
 import { Admin, Auth, Studio } from "@/layouts";
 import { NotFound } from "@/pages/404";
@@ -17,6 +18,10 @@ const PublishedRuntimePage = lazy(() => import("@/pages/runtime"));
 const ApplicationAuthGate = lazy(() => import("@/pages/runtime/components/ApplicationAuthGate"));
 const HostedApplicationApp = lazy(() => import("@/pages/runtime/HostedApplicationApp"));
 
+function SafePage({ children }) {
+  return <RouteErrorBoundary>{children}</RouteErrorBoundary>;
+}
+
 function PageLoader() {
   return (
     <div className="grid min-h-screen place-items-center bg-slate-50">
@@ -29,7 +34,9 @@ export default function App() {
   if (isHostedApplicationHost())
     return (
       <Suspense fallback={<PageLoader />}>
-        <HostedApplicationApp />
+        <SafePage>
+          <HostedApplicationApp />
+        </SafePage>
       </Suspense>
     );
 
@@ -68,14 +75,31 @@ export default function App() {
           <Route
             element={
               <ProtectedRoute>
-                <AreaRoute area="studio"><ApplicationStudioPage /></AreaRoute>
+                <AreaRoute area="studio">
+                  <SafePage>
+                    <ApplicationStudioPage />
+                  </SafePage>
+                </AreaRoute>
               </ProtectedRoute>
             }
             path="/studio/applications/:applicationId/:section?"
           />
-          <Route element={<PreviewRuntimePage />} path="/:lang/preview/:previewToken/:panelSlug?/:pageSlug?" />
           <Route
-            element={<ApplicationAuthGate><PublishedRuntimePage /></ApplicationAuthGate>}
+            element={
+              <SafePage>
+                <PreviewRuntimePage />
+              </SafePage>
+            }
+            path="/:lang/preview/:previewToken/:panelSlug?/:pageSlug?"
+          />
+          <Route
+            element={
+              <SafePage>
+                <ApplicationAuthGate>
+                  <PublishedRuntimePage />
+                </ApplicationAuthGate>
+              </SafePage>
+            }
             path="/app/:applicationId/:panelSlug?/:pageSlug?"
           />
           <Route element={<Navigate replace to="/" />} path="/dashboard/*" />

@@ -1,12 +1,41 @@
-import { Database, FileText, FolderOpen, LayoutDashboard, PanelsTopLeft, Palette, Rocket, Settings } from "lucide-react";
+import {
+  Database,
+  FileText,
+  FolderOpen,
+  LayoutDashboard,
+  PanelsTopLeft,
+  Palette,
+  Rocket,
+  Settings,
+} from "lucide-react";
 
-export const studioNavigation = [
-  ["overview", "İcmal", LayoutDashboard],
-  ["panels", "Panellər", PanelsTopLeft],
-  ["design", "Dizayn", Palette],
-  ["schema", "Məlumat modeli", Database],
-  ["pages", "Səhifələr", FileText],
-  ["files", "Fayllar", FolderOpen],
-  ["publish", "Önizləmə və yayım", Rocket],
-  ["settings", "Layihə tənzimləmələri", Settings],
+export const studioNavigationGroups = [
+  {
+    label: "Başlanğıc",
+    items: [
+      ["overview", "Sistem icmalı", LayoutDashboard],
+      ["panels", "Panellər və giriş", PanelsTopLeft],
+    ],
+  },
+  {
+    label: "Məzmun",
+    items: [
+      ["schema", "Məlumat modeli", Database],
+      ["pages", "Səhifələr", FileText],
+      ["design", "Dizayn", Palette],
+      ["files", "Fayllar", FolderOpen],
+    ],
+  },
+  {
+    label: "Yayımlama",
+    items: [["publish", "Önizləmə və yayım", Rocket]],
+  },
+  {
+    label: "Sistem",
+    items: [["settings", "Layihə tənzimləmələri", Settings]],
+  },
 ];
+
+export const studioNavigation = studioNavigationGroups.flatMap(
+  (group) => group.items,
+);

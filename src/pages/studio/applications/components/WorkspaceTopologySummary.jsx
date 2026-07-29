@@ -5,17 +5,21 @@ export function WorkspaceTopologySummary({ workspace }) {
 
   return (
     <section className="mb-5 grid gap-3 sm:grid-cols-3">
-      <SummaryCard icon={Boxes} label="Workspace" value={workspace.name} />
+      <SummaryCard icon={Boxes} label="İş sahəsi" value={workspace.name} />
       <SummaryCard
         icon={LayoutDashboard}
         label="Panel quruluşu"
         value={
           workspace.panelMode === "MULTIPLE"
-            ? "Çoxpanelli"
-            : "Təkpanelli"
+            ? "Bir neçə panel"
+            : "Tək panel"
         }
       />
-      <SummaryCard icon={Link2} label="Resurs sərhədi" value="Ortaq sistem" />
+      <SummaryCard
+        icon={Link2}
+        label="Panellər necə işləyir?"
+        value="Məlumat və giriş ortaqdır"
+      />
     </section>
   );
 }

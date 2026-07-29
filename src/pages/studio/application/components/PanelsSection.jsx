@@ -13,14 +13,14 @@ import {
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "./DesignSection";
 
-export function PanelsSection({ application, applicationId, builder, onCreate, onOpenPages }) {
+export function PanelsSection({ application, builder, onCreate, onOpenPages }) {
   const isMultiple = application.panelMode === "MULTIPLE";
 
   return <div>
     <SectionHeading
-      eyebrow="Application topology"
-      title="Əlaqəli panellər"
-      text="Bütün panellər eyni sistemin hissəsidir: məlumat modeli, giriş sistemi, istifadəçilər, domen və yayım versiyası ortaqdır."
+      eyebrow="İstifadəçi təcrübələri"
+      title="Panellər və giriş"
+      text="Hər panel müəyyən auditoriya üçün hazırlanır. Panellərin məlumatları ortaqdır, amma istifadəçi yalnız roluna uyğun paneli görür."
       actions={isMultiple && <Button onClick={() => onCreate("panel")}><Plus className="size-4" /> Panel əlavə et</Button>}
     />
 
@@ -28,18 +28,18 @@ export function PanelsSection({ application, applicationId, builder, onCreate, o
       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-cyan-200">
-            <LockKeyhole className="size-3.5" /> Bir sistem, bir təhlükəsizlik sərhədi
+            <LockKeyhole className="size-3.5" /> Bir sistem, ayrı istifadəçi təcrübələri
           </span>
           <h3 className="mt-4 text-xl font-black">{application.name}</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">
-            Admin, Resident və digər panellər ayrıca tətbiq deyil. Eyni application ID daxilində işləyir və yalnız görünən səhifələr auditoriya rollarına görə dəyişir.
+            Məsələn, Admin paneli idarəçilər, Müştəri paneli isə son istifadəçilər üçündür. Hər iki panel eyni məlumat bazası və giriş sistemi ilə işləyir.
           </p>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-          <SharedResource icon={Database} label="Ortaq data" />
-          <SharedResource icon={KeyRound} label="Ortaq auth" />
-          <SharedResource icon={Users} label="Ortaq üzvlər" />
-          <SharedResource icon={Globe2} label="Ortaq domen" />
+          <SharedResource icon={Database} label="Eyni məlumatlar" />
+          <SharedResource icon={KeyRound} label="Eyni giriş" />
+          <SharedResource icon={Users} label="Eyni istifadəçilər" />
+          <SharedResource icon={Globe2} label="Eyni sayt ünvanı" />
         </div>
       </div>
     </section>
@@ -75,24 +75,24 @@ export function PanelsSection({ application, applicationId, builder, onCreate, o
           </div>
 
           <div className="grid gap-3 p-5 sm:grid-cols-2">
-            <PanelFact icon={FileText} label="Səhifələr" value={`${authoredPages.length} istifadəçi · ${pages.length - authoredPages.length} sistem`} />
-            <PanelFact icon={ShieldCheck} label="Giriş modeli" value={isMultiple ? "Rol auditoriyası" : "Tək panel girişi"} />
+            <PanelFact icon={FileText} label="Səhifələr" value={`${authoredPages.length} sizin səhifəniz · ${pages.length - authoredPages.length} hazır sistem səhifəsi`} />
+            <PanelFact icon={ShieldCheck} label="Kim daxil ola bilər?" value={isMultiple ? "Seçilmiş rollara sahib istifadəçilər" : "Sistem üzvləri"} />
           </div>
 
           <div className="border-t border-slate-100 p-5">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">Panel auditoriyası</p>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">Bu paneli kim görə bilər?</p>
             {isMultiple ? <div className="mt-3 flex flex-wrap gap-2">
               {roles.map((role) => <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700" key={role.id}>
                 <ShieldCheck className="size-3.5" /> {role.name}
               </span>)}
-              {!roles.length && <span className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">Auditoriya rolu təyin edilməyib</span>}
+              {!roles.length && <span className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">Hələ giriş rolu seçilməyib</span>}
             </div> : <p className="mt-2 text-sm leading-6 text-slate-500">Bu panel üçün ayrıca auditoriya seçimi tələb olunmur.</p>}
-            {isMultiple && roles.length > 0 && <p className="mt-3 text-xs leading-5 text-slate-400">Bu rollardan ən az birinə sahib istifadəçi paneli görə bilər.</p>}
+            {isMultiple && roles.length > 0 && <p className="mt-3 text-xs leading-5 text-slate-400">Bu rollardan ən azı biri verilmiş istifadəçi girişdən sonra bu paneli görəcək.</p>}
           </div>
 
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-4">
-            <span className="text-xs font-semibold text-slate-400">{applicationId.slice(0, 8)} · ortaq tətbiq</span>
-            <Button variant="secondary" onClick={() => onOpenPages(panel.id)}>Səhifələri idarə et <ArrowRight className="size-4" /></Button>
+            <span className="text-xs font-semibold text-slate-400">Eyni sistemdə işləyir</span>
+            <Button variant="secondary" onClick={() => onOpenPages(panel.id)}>Bu panelin səhifələrini qur <ArrowRight className="size-4" /></Button>
           </div>
         </article>;
       })}
