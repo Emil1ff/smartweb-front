@@ -1,4 +1,4 @@
-import { Database, GitBranch, KeyRound, List, Plus, Table2, Trash2 } from "lucide-react";
+import { Code2, Database, GitBranch, KeyRound, List, Plus, Table2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
@@ -15,7 +15,7 @@ const relationStyles = {
   MANY_TO_MANY: { color: "#d97706", label: "Çox-çox", cardinality: "N : N" },
 };
 
-export function SchemaDesigner({ builder, onCreateModel, onCreateField, onCreateRelation, onDelete }) {
+export function SchemaDesigner({ builder, onCreateModel, onCreateField, onCreateRelation, onDelete, onExportSql }) {
   const [view, setView] = useState("diagram");
 
   return (
@@ -29,6 +29,9 @@ export function SchemaDesigner({ builder, onCreateModel, onCreateField, onCreate
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button disabled={!builder.models.length} variant="secondary" onClick={() => onExportSql()}>
+            <Code2 className="size-4" /> SQL ixracı
+          </Button>
           <Button onClick={onCreateModel}><Plus className="size-4" /> Cədvəl</Button>
         </div>
       </header>
@@ -50,14 +53,14 @@ export function SchemaDesigner({ builder, onCreateModel, onCreateField, onCreate
               Hər iki cədvəl arasında yalnız bir aktiv əlaqə yaradıla bilər.
             </p>
           </div>
-          {view === "diagram" ? <SchemaDiagram models={builder.models} relations={builder.relations} onCreateField={onCreateField} onCreateRelation={onCreateRelation} onDelete={onDelete} /> : <TableList models={builder.models} relations={builder.relations} onCreateField={onCreateField} onCreateRelation={onCreateRelation} onDelete={onDelete} />}
+          {view === "diagram" ? <SchemaDiagram models={builder.models} relations={builder.relations} onCreateField={onCreateField} onCreateRelation={onCreateRelation} onDelete={onDelete} onExportSql={onExportSql} /> : <TableList models={builder.models} relations={builder.relations} onCreateField={onCreateField} onCreateRelation={onCreateRelation} onDelete={onDelete} />}
         </>
       )}
     </>
   );
 }
 
-function SchemaDiagram({ models, relations, onCreateField, onCreateRelation, onDelete }) {
+function SchemaDiagram({ models, relations, onCreateField, onCreateRelation, onDelete, onExportSql }) {
   const [selectedId, setSelectedId] = useState(relations[0]?.id ?? null);
   const layout = useMemo(() => createLayout(models), [models]);
   const activeId = relations.some((relation) => relation.id === selectedId) ? selectedId : relations[0]?.id ?? null;
@@ -136,12 +139,12 @@ function SchemaDiagram({ models, relations, onCreateField, onCreateRelation, onD
         </div>
       </div>
 
-      {selected ? <RelationDetails relation={selected} onDelete={onDelete} /> : <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">Əlaqə yaratdıqdan sonra istiqamət və açarlar burada görünəcək.</div>}
+      {selected ? <RelationDetails relation={selected} onDelete={onDelete} onExportSql={onExportSql} /> : <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">Əlaqə yaratdıqdan sonra istiqamət və açarlar burada görünəcək.</div>}
     </section>
   );
 }
 
-function RelationDetails({ relation, onDelete }) {
+function RelationDetails({ relation, onDelete, onExportSql }) {
   const style = relationStyles[relation.type] ?? relationStyles.ONE_TO_MANY;
   return (
     <div className="grid gap-4 border-t border-slate-200 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
@@ -149,7 +152,7 @@ function RelationDetails({ relation, onDelete }) {
         <div className="flex flex-wrap items-center gap-2"><span className="size-2.5 rounded-full" style={{ backgroundColor: style.color }} /><h3 className="text-sm font-black text-slate-900">{relation.name}</h3><span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500">{style.cardinality}</span></div>
         <p className="mt-1 text-xs text-slate-500"><b className="text-slate-700">{relation.sourceModel?.name ?? "Mənbə"}</b> · <code className="font-bold text-indigo-600">{relation.sourceKey}</code> → <b className="text-slate-700">{relation.targetModel?.name ?? "Hədəf"}</b> · <code className="font-bold text-cyan-700">{relation.targetKey}</code></p>
       </div>
-      <div className="flex flex-wrap gap-2 text-[11px] font-bold text-slate-500"><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">{style.label}</span><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">Silinmə: {relation.onDelete}</span>{relation.required && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-700">Məcburi</span>}<button className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-700" onClick={() => onDelete({ kind: "relation", relationId: relation.id, version: relation.version, name: relation.name })}><Trash2 className="size-3" /> Əlaqəni kəs</button></div>
+      <div className="flex flex-wrap gap-2 text-[11px] font-bold text-slate-500"><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">{style.label}</span><span className="rounded-lg bg-slate-100 px-2.5 py-1.5">Silinmə: {relation.onDelete}</span>{relation.required && <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-700">Məcburi</span>}<button className="flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-indigo-700" onClick={() => onExportSql(relation.id)}><Code2 className="size-3" /> SQL kodu</button><button className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-700" onClick={() => onDelete({ kind: "relation", relationId: relation.id, version: relation.version, name: relation.name })}><Trash2 className="size-3" /> Əlaqəni kəs</button></div>
     </div>
   );
 }

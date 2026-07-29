@@ -18,6 +18,7 @@ export const schemaApi = {
   updateRelation: (language, token, applicationId, relationId, body) => http(`${base(language, applicationId)}/relations/${relationId}`, { method: "PATCH", token, body }),
   removeRelation: (language, token, applicationId, relationId, body) => http(`${base(language, applicationId)}/relations/${relationId}`, { method: "DELETE", token, body }),
   relationDeletionImpact: (language, token, applicationId, relationId) => http(`${base(language, applicationId)}/relations/${relationId}/deletion-impact`, { method: "POST", token }),
+  exportSql: (language, token, applicationId, body) => http(`${base(language, applicationId)}/schema/sql-export`, { method: "POST", token, body }),
 };
 
 export const recordsApi = {

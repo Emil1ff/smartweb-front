@@ -9,6 +9,7 @@ import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
 import { OverviewSection, PagesSection, PanelsSection, PublishSection } from "./components/StudioSections";
 import { SchemaDesigner } from "./components/SchemaDesigner";
+import { SchemaSqlDialog } from "./components/SchemaSqlDialog";
 import { StudioChrome } from "./components/StudioChrome";
 import { SchemaDeletionDialog } from "./components/SchemaDeletionDialog";
 import { studioNavigation } from "./studioNavigation";
@@ -22,6 +23,8 @@ export function ApplicationStudioPage() {
   const builder = useSelector((state) => state.builder);
   const [dialog, setDialog] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [sqlExportRelationId, setSqlExportRelationId] = useState(undefined);
+  const [sqlExportOpen, setSqlExportOpen] = useState(false);
 
   useEffect(() => { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); }, [applicationId, dispatch, language]);
   useEffect(() => {
@@ -63,6 +66,10 @@ export function ApplicationStudioPage() {
       dispatch={dispatch}
       onCreate={setDialog}
       onDelete={setDeleting}
+      onExportSql={(relationId) => {
+        setSqlExportRelationId(relationId);
+        setSqlExportOpen(true);
+      }}
       onNavigateSection={(target) =>
         navigate(`/studio/applications/${applicationId}/${target}`)
       }
@@ -71,14 +78,15 @@ export function ApplicationStudioPage() {
     />
     {dialog && <CreateResourceDialog applicationId={applicationId} builder={builder} dialog={dialog} dispatch={dispatch} onClose={() => setDialog(null)} />}
     {deleting && <SchemaDeletionDialog applicationId={applicationId} dispatch={dispatch} resource={deleting} onClose={() => setDeleting(null)} />}
+    {sqlExportOpen && <SchemaSqlDialog applicationId={applicationId} initialRelationId={sqlExportRelationId} models={builder.models} relations={builder.relations} onClose={() => { setSqlExportOpen(false); setSqlExportRelationId(undefined); }} />}
   </StudioChrome>;
 }
 
-function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onNavigateSection, onOpenPanelPages }) {
+function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onExportSql, onNavigateSection, onOpenPanelPages }) {
   if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} onNavigate={onNavigateSection} />;
   if (section === "panels") return <PanelsSection application={application} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
   if (section === "design") return <DesignSection application={application} />;
-  if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} />;
+  if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} onExportSql={onExportSql} />;
   if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={onCreate} />;
   if (section === "files") return <FilesSection applicationId={applicationId} />;
   if (section === "publish") return <PublishSection applicationId={applicationId} builder={builder} dispatch={dispatch} onPreview={() => window.dispatchEvent(new Event("smartweb:open-preview"))} />;
