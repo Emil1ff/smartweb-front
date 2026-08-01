@@ -12,7 +12,9 @@ export function LandingComponentModal({
   onClose,
   onSave,
   pages,
+  sections,
   saving,
+  structureMode,
 }) {
   const definition = componentDefinition(component.type);
   const [config, setConfig] = useState(() =>
@@ -48,11 +50,28 @@ export function LandingComponentModal({
       title={`${definition.label} bölməsini redaktə et`}
     >
       <form className="space-y-5 p-6" onSubmit={submit}>
+        <div className="grid gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 sm:grid-cols-2">
+          <Field
+            label="Bölmənin adı"
+            maxLength={120}
+            onChange={(value) => set("sectionName", value)}
+            required
+            value={config.sectionName ?? definition.label}
+          />
+          <Field
+            disabled
+            help="Header keçidlərində istifadə olunan sabit ünvan."
+            label="Bölmə açarı"
+            value={config.sectionKey ?? component.key}
+          />
+        </div>
         <ComponentFields
           config={config}
           pages={pages}
+          sections={sections}
           set={set}
           setAction={setAction}
+          structureMode={structureMode}
           type={component.type}
         />
         {error && <ErrorMessage message={error} />}
@@ -69,7 +88,16 @@ export function LandingComponentModal({
   );
 }
 
-function ComponentFields({ type, config, pages, set, setAction }) {
+function ComponentFields({
+  type,
+  config,
+  pages,
+  sections,
+  set,
+  setAction,
+  structureMode,
+}) {
+  const navigationProps = { pages, sections, structureMode };
   if (type === "NAVBAR")
     return (
       <>
@@ -97,13 +125,13 @@ function ComponentFields({ type, config, pages, set, setAction }) {
           items={config.items}
           label="Naviqasiya linkləri"
           onChange={(items) => set("items", items)}
-          pages={pages}
+          {...navigationProps}
         />
         <ActionField
           action={config.action}
           label="Əsas düymə"
           onChange={(value) => setAction("action", value)}
-          pages={pages}
+          {...navigationProps}
         />
       </>
     );
@@ -124,13 +152,13 @@ function ComponentFields({ type, config, pages, set, setAction }) {
             action={config.primaryAction}
             label="Əsas düymə"
             onChange={(value) => setAction("primaryAction", value)}
-            pages={pages}
+            {...navigationProps}
           />
           <ActionField
             action={config.secondaryAction}
             label="İkinci düymə"
             onChange={(value) => setAction("secondaryAction", value)}
-            pages={pages}
+            {...navigationProps}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -200,7 +228,7 @@ function ComponentFields({ type, config, pages, set, setAction }) {
           action={config.action}
           label="Şəkilə klik keçidi"
           onChange={(value) => setAction("action", value)}
-          pages={pages}
+          {...navigationProps}
         />
       </>
     );
@@ -221,13 +249,13 @@ function ComponentFields({ type, config, pages, set, setAction }) {
             action={config.primaryAction}
             label="Əsas düymə"
             onChange={(value) => setAction("primaryAction", value)}
-            pages={pages}
+            {...navigationProps}
           />
           <ActionField
             action={config.secondaryAction}
             label="İkinci düymə"
             onChange={(value) => setAction("secondaryAction", value)}
-            pages={pages}
+            {...navigationProps}
           />
         </div>
       </>
@@ -361,7 +389,7 @@ function ComponentFields({ type, config, pages, set, setAction }) {
           items={config.links}
           label="Footer linkləri"
           onChange={(items) => set("links", items)}
-          pages={pages}
+          {...navigationProps}
         />
       </>
     );
@@ -420,8 +448,15 @@ function ColumnsField({ config, set }) {
   );
 }
 
-function ActionField({ action, label, onChange, pages }) {
-  const enabled = Boolean(action?.targetPageId);
+function ActionField({
+  action,
+  label,
+  onChange,
+  pages,
+  sections = [],
+  structureMode,
+}) {
+  const enabled = Boolean(action);
   return (
     <fieldset className="rounded-2xl border border-slate-200 p-4">
       <legend className="px-2 text-sm font-black text-slate-800">
@@ -433,11 +468,7 @@ function ActionField({ action, label, onChange, pages }) {
           onChange={(event) =>
             onChange(
               event.target.checked
-                ? {
-                    type: "NAVIGATE",
-                    label: "",
-                    targetPageId: pages[0]?.id ?? "",
-                  }
+                ? defaultLandingAction(structureMode, pages, sections)
                 : undefined,
             )
           }
@@ -453,13 +484,12 @@ function ActionField({ action, label, onChange, pages }) {
             onChange={(value) => onChange({ ...action, label: value })}
             value={action.label ?? ""}
           />
-          <PageSelect
-            label="Keçəcəyi səhifə"
-            onChange={(targetPageId) =>
-              onChange({ ...action, type: "NAVIGATE", targetPageId })
-            }
+          <ActionTargetFields
+            action={action}
+            onChange={onChange}
             pages={pages}
-            value={action.targetPageId}
+            sections={sections}
+            structureMode={structureMode}
           />
         </div>
       )}
@@ -467,27 +497,30 @@ function ActionField({ action, label, onChange, pages }) {
   );
 }
 
-function ActionList({ items = [], label, onChange, pages }) {
+function ActionList({
+  items = [],
+  label,
+  onChange,
+  pages,
+  sections = [],
+  structureMode,
+}) {
   const rows = Array.isArray(items) ? items : [];
   return (
     <Repeater
-      addDisabled={rows.length >= 20 || pages.length === 0}
+      addDisabled={rows.length >= 20}
       addLabel="Keçid əlavə et"
       label={label}
       onAdd={() =>
         onChange([
           ...rows,
-          {
-            type: "NAVIGATE",
-            label: "",
-            targetPageId: pages[0]?.id ?? "",
-          },
+          defaultLandingAction(structureMode, pages, sections),
         ])
       }
     >
       {rows.map((item, index) => (
         <RepeaterRow
-          key={`${item.targetPageId}-${index}`}
+          key={`${item.type}-${item.targetPageId ?? item.targetSectionKey ?? index}`}
           onRemove={() =>
             onChange(rows.filter((_, itemIndex) => itemIndex !== index))
           }
@@ -501,24 +534,111 @@ function ActionList({ items = [], label, onChange, pages }) {
               }
               value={item.label ?? ""}
             />
-            <PageSelect
-              label="Səhifə"
-              onChange={(targetPageId) =>
-                updateItem(
-                  rows,
-                  index,
-                  { ...item, type: "NAVIGATE", targetPageId },
-                  onChange,
-                )
-              }
+            <ActionTargetFields
+              action={item}
+              onChange={(value) => updateItem(rows, index, value, onChange)}
               pages={pages}
-              value={item.targetPageId}
+              sections={sections}
+              structureMode={structureMode}
             />
           </div>
         </RepeaterRow>
       ))}
     </Repeater>
   );
+}
+
+function ActionTargetFields({
+  action,
+  onChange,
+  pages,
+  sections,
+  structureMode,
+}) {
+  const options = [
+    ...(structureMode === "SINGLE_PAGE"
+      ? [["SCROLL_SECTION", "Səhifədə bölməyə keç"]]
+      : [["NAVIGATE", "Başqa səhifəyə keç"]]),
+    ["AUTH_LOGIN", "Giriş səhifəsini aç"],
+    ["AUTH_REGISTER", "Qeydiyyat səhifəsini aç"],
+    ["OPEN_URL", "Xarici link aç"],
+  ];
+  return (
+    <div className="grid gap-3">
+      <Select
+        label="Keçid növü"
+        onChange={(type) =>
+          onChange(actionForType(type, action.label, pages, sections))
+        }
+        options={options}
+        value={action.type}
+      />
+      {action.type === "NAVIGATE" && (
+        <PageSelect
+          label="Səhifə"
+          onChange={(targetPageId) => onChange({ ...action, targetPageId })}
+          pages={pages}
+          value={action.targetPageId}
+        />
+      )}
+      {action.type === "SCROLL_SECTION" && (
+        <Select
+          label="Bölmə"
+          onChange={(targetSectionKey) =>
+            onChange({ ...action, targetSectionKey })
+          }
+          options={sections.map((section) => [
+            section.config?.sectionKey ?? section.key,
+            section.config?.sectionName ?? componentDefinition(section.type).label,
+          ])}
+          value={action.targetSectionKey ?? ""}
+        />
+      )}
+      {action.type === "OPEN_URL" && (
+        <>
+          <Field
+            label="URL"
+            onChange={(url) => onChange({ ...action, url })}
+            placeholder="https://example.com"
+            required
+            type="url"
+            value={action.url ?? ""}
+          />
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <input
+              checked={Boolean(action.newTab)}
+              onChange={(event) =>
+                onChange({ ...action, newTab: event.target.checked })
+              }
+              type="checkbox"
+            />
+            Yeni tabda aç
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
+
+function defaultLandingAction(structureMode, pages, sections) {
+  const preferred =
+    structureMode === "SINGLE_PAGE" && sections.length
+      ? "SCROLL_SECTION"
+      : "NAVIGATE";
+  return actionForType(preferred, "", pages, sections);
+}
+
+function actionForType(type, label, pages, sections) {
+  if (type === "SCROLL_SECTION")
+    return {
+      type,
+      label,
+      targetSectionKey: sections[0]?.config?.sectionKey ?? sections[0]?.key ?? "",
+    };
+  if (type === "NAVIGATE")
+    return { type, label, targetPageId: pages[0]?.id ?? "" };
+  if (type === "OPEN_URL") return { type, label, url: "https://" };
+  return { type, label };
 }
 
 function CardList({

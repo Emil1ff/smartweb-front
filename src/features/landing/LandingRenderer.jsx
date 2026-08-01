@@ -9,6 +9,7 @@ import {
 import { useState } from "react";
 import {
   landingPageHref,
+  landingSectionId,
   safeLandingImage,
 } from "@/features/landing/landingComponents";
 
@@ -20,6 +21,7 @@ export function LandingRenderer({
   page,
   pageHref = (slug) => `/${slug}`,
   pages = [],
+  onSubmit,
 }) {
   const theme = landing?.settings?.theme ?? {};
   const visible = components
@@ -32,19 +34,26 @@ export function LandingRenderer({
       style={{
         "--landing-primary": theme.primaryColor ?? "#4f46e5",
         "--landing-accent": theme.accentColor ?? "#06b6d4",
+        scrollBehavior: "smooth",
       }}
     >
       {visible.length ? (
         visible.map((component) => (
-          <LandingComponent
-            application={application}
-            component={component}
+          <div
+            id={landingSectionId(component)}
             key={component.id ?? component.key}
-            landing={landing}
-            page={page}
-            pageHref={pageHref}
-            pages={pages}
-          />
+            style={{ scrollMarginTop: "6rem" }}
+          >
+            <LandingComponent
+              application={application}
+              component={component}
+              landing={landing}
+              page={page}
+              pageHref={pageHref}
+              pages={pages}
+              onSubmit={onSubmit}
+            />
+          </div>
         ))
       ) : (
         <LandingEmpty page={page} />
@@ -59,6 +68,7 @@ export function LandingComponent({
   landing,
   pageHref = (slug) => `/${slug}`,
   pages = [],
+  onSubmit,
 }) {
   const config = component.config ?? {};
   const navigation = { pageHref, pages };
@@ -84,7 +94,13 @@ export function LandingComponent({
   if (component.type === "TESTIMONIALS")
     return <LandingTestimonials config={config} />;
   if (component.type === "CONTACT_FORM")
-    return <LandingContactForm config={config} />;
+    return (
+      <LandingContactForm
+        componentKey={component.key}
+        config={config}
+        onSubmit={onSubmit}
+      />
+    );
   if (component.type === "FOOTER")
     return (
       <LandingFooter
@@ -450,7 +466,29 @@ function LandingTestimonials({ config }) {
   );
 }
 
-function LandingContactForm({ config }) {
+function LandingContactForm({ componentKey, config, onSubmit }) {
+  const [values, setValues] = useState({});
+  const [website, setWebsite] = useState("");
+  const [status, setStatus] = useState({ type: "idle", message: "" });
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!onSubmit || status.type === "loading") return;
+    setStatus({ type: "loading", message: "Mesaj göndərilir..." });
+    try {
+      await onSubmit({ componentKey, values, website });
+      setValues({});
+      setStatus({
+        type: "success",
+        message: config.successMessage || "Mesajınız qəbul edildi.",
+      });
+    } catch (error) {
+      setStatus({
+        type: "error",
+        message: error.message || "Mesaj göndərilə bilmədi.",
+      });
+    }
+  }
   return (
     <section className="px-5 py-16 sm:px-7 lg:py-24">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]">
@@ -472,11 +510,26 @@ function LandingContactForm({ config }) {
         <form
           aria-describedby="landing-contact-status"
           className="rounded-3xl border border-slate-200 bg-slate-50 p-6"
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={submit}
         >
+          <input
+            autoComplete="off"
+            className="hidden"
+            onChange={(event) => setWebsite(event.target.value)}
+            tabIndex={-1}
+            value={website}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             {array(config.fields).map((field) => (
-              <ContactField field={field} key={field.key} />
+              <ContactField
+                disabled={!onSubmit || status.type === "loading"}
+                field={field}
+                key={field.key}
+                onChange={(value) =>
+                  setValues((current) => ({ ...current, [field.key]: value }))
+                }
+                value={values[field.key] ?? (field.type === "CHECKBOX" ? false : "")}
+              />
             ))}
           </div>
           {config.privacyText && (
@@ -485,18 +538,27 @@ function LandingContactForm({ config }) {
             </p>
           )}
           <button
-            className="mt-5 inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl bg-slate-300 px-5 text-sm font-black text-white"
-            disabled
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--landing-primary)] px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!onSubmit || status.type === "loading"}
             type="submit"
           >
             <Mail className="size-4" />
             {config.submitLabel || "Göndər"}
           </button>
           <p
-            className="mt-3 text-xs font-semibold text-amber-700"
+            className={`mt-3 text-xs font-semibold ${
+              status.type === "error"
+                ? "text-rose-700"
+                : status.type === "success"
+                  ? "text-emerald-700"
+                  : "text-slate-500"
+            }`}
             id="landing-contact-status"
           >
-            Mesaj göndərmə inteqrasiyası hələ aktiv deyil.
+            {status.message ||
+              (onSubmit
+                ? "Məcburi sahələri doldurub mesajı göndərin."
+                : "Studio görünüşündə forma göndərilmir; önizləmədə test edin.")}
           </p>
         </form>
       </div>
@@ -544,11 +606,18 @@ function LandingFooter({
   );
 }
 
-function ContactField({ field }) {
+function ContactField({ disabled, field, onChange, value }) {
   if (field.type === "CHECKBOX")
     return (
       <label className="flex items-start gap-3 text-sm font-bold text-slate-700 sm:col-span-2">
-        <input className="mt-1" disabled type="checkbox" />
+        <input
+          checked={Boolean(value)}
+          className="mt-1"
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          required={field.required}
+          type="checkbox"
+        />
         {field.label}
       </label>
     );
@@ -558,8 +627,11 @@ function ContactField({ field }) {
         {field.label}
         <textarea
           className="mt-2 min-h-32 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"
-          disabled
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
           placeholder={field.placeholder}
+          required={field.required}
+          value={value}
         />
       </label>
     );
@@ -569,7 +641,10 @@ function ContactField({ field }) {
         {field.label}
         <select
           className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"
-          disabled
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          required={field.required}
+          value={value}
         >
           {array(field.options).map((option) => (
             <option key={option}>{option}</option>
@@ -582,8 +657,10 @@ function ContactField({ field }) {
       {field.label}
       <input
         className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"
-        disabled
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={field.placeholder}
+        required={field.required}
         type={
           field.type === "EMAIL"
             ? "email"
@@ -591,6 +668,7 @@ function ContactField({ field }) {
               ? "tel"
               : "text"
         }
+        value={value}
       />
     </label>
   );
@@ -627,7 +705,12 @@ function LandingAction({
     navigation.pageHref,
   );
   return (
-    <a className={className} href={href}>
+    <a
+      className={className}
+      href={href}
+      rel={action?.type === "OPEN_URL" && action?.newTab ? "noreferrer" : undefined}
+      target={action?.type === "OPEN_URL" && action?.newTab ? "_blank" : undefined}
+    >
       {children ?? (
         <>
           {action?.label || "Keçid"}

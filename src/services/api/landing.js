@@ -23,6 +23,18 @@ export const landingApi = {
       token,
       body,
     }),
+  submissions: (language, token, applicationId, status = "") =>
+    http(
+      `${base(language, applicationId)}/landing/submissions${
+        status ? `?status=${encodeURIComponent(status)}` : ""
+      }`,
+      { token },
+    ),
+  updateSubmission: (language, token, applicationId, submissionId, body) =>
+    http(
+      `${base(language, applicationId)}/landing/submissions/${submissionId}`,
+      { method: "PATCH", token, body },
+    ),
   pages: (language, token, applicationId, signal) =>
     http(`${base(language, applicationId)}/landing/pages`, { token, signal }),
   createPage: (language, token, applicationId, body) =>
@@ -97,6 +109,11 @@ export const landingApi = {
     http(
       `${base(language, applicationId)}/runtime/landing/pages/${encodeURIComponent(pageSlug)}`,
       { token },
+    ),
+  submit: (language, token, applicationId, pageSlug, body) =>
+    http(
+      `${base(language, applicationId)}/runtime/landing/pages/${encodeURIComponent(pageSlug)}/submissions`,
+      { method: "POST", token, body },
     ),
   hostedBootstrap: (language, token) =>
     http(`/${language}/runtime/landing/bootstrap`, { token }),

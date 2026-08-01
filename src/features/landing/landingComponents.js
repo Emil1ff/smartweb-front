@@ -95,6 +95,32 @@ export function landingAction(targetPageId, label) {
   };
 }
 
+export function landingSectionAction(targetSectionKey, label) {
+  if (!targetSectionKey) return undefined;
+  return {
+    type: "SCROLL_SECTION",
+    ...(label ? { label } : {}),
+    targetSectionKey,
+  };
+}
+
+export function landingAuthAction(mode, label) {
+  return {
+    type: mode === "REGISTER" ? "AUTH_REGISTER" : "AUTH_LOGIN",
+    ...(label ? { label } : {}),
+  };
+}
+
+export function landingExternalAction(url, label, newTab = false) {
+  if (!url) return undefined;
+  return {
+    type: "OPEN_URL",
+    ...(label ? { label } : {}),
+    url,
+    newTab,
+  };
+}
+
 export function defaultLandingConfig(
   type,
   applicationName = "SmartWeb",
@@ -250,6 +276,7 @@ export function newLandingComponentInput(
   components,
   applicationName,
   pages,
+  sectionName,
 ) {
   const height = minimumHeight(type);
   const componentList = Array.isArray(components) ? components : [];
@@ -265,8 +292,12 @@ export function newLandingComponentInput(
         );
       }, 0),
     );
+  const sectionKey = uniqueSectionKey(
+    sectionName || componentDefinition(type).label,
+    componentList,
+  );
   return {
-    key: `${type.toLowerCase()}_${Date.now().toString(36)}`,
+    key: `${sectionKey}_${Date.now().toString(36)}`,
     type,
     componentVersion: 1,
     grid: {
@@ -274,9 +305,11 @@ export function newLandingComponentInput(
       tablet: placement(nextY("tablet"), height),
       mobile: placement(nextY("mobile"), height),
     },
-    config: compactLandingConfig(
-      defaultLandingConfig(type, applicationName, pages),
-    ),
+    config: compactLandingConfig({
+      ...defaultLandingConfig(type, applicationName, pages),
+      sectionName: sectionName || componentDefinition(type).label,
+      sectionKey,
+    }),
     binding: {},
   };
 }
@@ -364,6 +397,13 @@ function normalizedPlacement(value = {}, order) {
 }
 
 export function landingPageHref(action, pages, pageHref) {
+  if (action?.type === "SCROLL_SECTION")
+    return action.targetSectionKey
+      ? `#${encodeURIComponent(action.targetSectionKey)}`
+      : "#";
+  if (action?.type === "AUTH_LOGIN") return "/auth/sign-in";
+  if (action?.type === "AUTH_REGISTER") return "/auth/register";
+  if (action?.type === "OPEN_URL") return safeLandingImage(action.url) || "#";
   if (action?.type !== "NAVIGATE") return "#";
   const page = (Array.isArray(pages) ? pages : []).find(
     (item) => item.id === action.targetPageId,
@@ -374,6 +414,34 @@ export function landingPageHref(action, pages, pageHref) {
       ? action.targetPageSlug.trim()
       : "");
   return targetPageSlug ? pageHref(targetPageSlug) : "#";
+}
+
+export function landingSectionId(component) {
+  const configured = String(component?.config?.sectionKey ?? "").trim();
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(configured)) return configured;
+  return slugifySection(component?.key ?? component?.type ?? "section");
+}
+
+function uniqueSectionKey(value, components) {
+  const base = slugifySection(value) || "section";
+  const used = new Set(
+    components.map((component) => landingSectionId(component)),
+  );
+  if (!used.has(base)) return base;
+  let suffix = 2;
+  while (used.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
+
+function slugifySection(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 72);
 }
 
 export function safeLandingImage(value) {

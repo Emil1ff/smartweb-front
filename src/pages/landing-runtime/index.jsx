@@ -151,6 +151,18 @@ function LandingRuntime({
     null;
   const pageHref = createPageHref(mode, runtime, pages);
 
+  async function submitLandingForm(input) {
+    if (!applicationId || !runtime.page?.slug)
+      throw new Error("Landing forması hazır deyil.");
+    return landingApi.submit(
+      runtime.language ?? language,
+      accessToken,
+      applicationId,
+      runtime.page.slug,
+      input,
+    );
+  }
+
   async function publish() {
     if (!applicationId) return;
     setPublishState({ status: "loading", message: "" });
@@ -225,6 +237,7 @@ function LandingRuntime({
         page={page}
         pageHref={pageHref}
         pages={pages}
+        onSubmit={submitLandingForm}
       />
       {runtime.landing?.settings?.cookieBanner && cookieVisible && (
         <CookieNotice onClose={() => setCookieVisible(false)} />

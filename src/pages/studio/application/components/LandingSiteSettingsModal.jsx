@@ -13,6 +13,7 @@ export function LandingSiteSettingsModal({
     description: landing.description ?? "",
     visibility: landing.visibility ?? "PUBLIC",
     enabled: landing.enabled ?? false,
+    structureMode: landing.structureMode ?? "SINGLE_PAGE",
     seo: {
       title: landing.seo?.title ?? "",
       description: landing.seo?.description ?? "",
@@ -56,6 +57,7 @@ export function LandingSiteSettingsModal({
       description: optional(form.description),
       visibility: form.visibility,
       enabled: form.enabled,
+      structureMode: form.structureMode,
       seo: {
         title: optional(form.seo.title),
         description: optional(form.seo.description),
@@ -97,6 +99,15 @@ export function LandingSiteSettingsModal({
                 ["PRIVATE", "Yalnız sistem üzvləri"],
               ]}
               value={form.visibility}
+            />
+            <Select
+              label="Sayt quruluşu"
+              onChange={(value) => set("structureMode", value)}
+              options={[
+                ["SINGLE_PAGE", "Tək səhifə — bölmələrə sürüşmə"],
+                ["MULTI_PAGE", "Çox səhifə — ayrıca URL-lər"],
+              ]}
+              value={form.structureMode}
             />
           </div>
           <Textarea

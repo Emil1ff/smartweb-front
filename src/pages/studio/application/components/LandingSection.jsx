@@ -4,6 +4,7 @@ import {
   Check,
   FilePlus2,
   Globe2,
+  Inbox,
   Laptop,
   MoreHorizontal,
   Pencil,
@@ -16,6 +17,7 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { PageState } from "@/components/ui/PageState";
 import {
   componentDefinition,
@@ -24,7 +26,7 @@ import {
   newLandingComponentInput,
 } from "@/features/landing/landingComponents";
 import { LandingComponent } from "@/features/landing/LandingRenderer";
-import { publishingApi } from "@/services/api";
+import { landingApi, publishingApi } from "@/services/api";
 import {
   bootstrapLanding,
   createLandingComponent,
@@ -51,6 +53,12 @@ export function LandingSection({ application, applicationId }) {
   const [device, setDevice] = useState("desktop");
   const [previewing, setPreviewing] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [submissionState, setSubmissionState] = useState({
+    status: "idle",
+    items: [],
+    unread: 0,
+    error: "",
+  });
 
   useEffect(() => {
     dispatch(bootstrapLanding(applicationId));
@@ -106,6 +114,57 @@ export function LandingSection({ application, applicationId }) {
     }
   }
 
+  async function openSubmissions() {
+    setDialog({ type: "submissions" });
+    setSubmissionState((current) => ({ ...current, status: "loading", error: "" }));
+    try {
+      const response = await landingApi.submissions(
+        language,
+        token,
+        applicationId,
+      );
+      setSubmissionState({
+        status: "ready",
+        items: response.data.submissions ?? [],
+        unread: response.data.unread ?? 0,
+        error: "",
+      });
+    } catch (error) {
+      setSubmissionState({
+        status: "failed",
+        items: [],
+        unread: 0,
+        error: error.message,
+      });
+    }
+  }
+
+  async function changeSubmissionStatus(submission, status) {
+    try {
+      const response = await landingApi.updateSubmission(
+        language,
+        token,
+        applicationId,
+        submission.id,
+        { status, version: submission.version },
+      );
+      const updated = response.data.submission;
+      setSubmissionState((current) => ({
+        ...current,
+        unread: Math.max(
+          0,
+          current.unread - (submission.status === "NEW" ? 1 : 0) +
+            (updated.status === "NEW" ? 1 : 0),
+        ),
+        items: current.items.map((item) =>
+          item.id === updated.id ? updated : item,
+        ),
+      }));
+    } catch (error) {
+      setSubmissionState((current) => ({ ...current, error: error.message }));
+    }
+  }
+
   if (
     landing.loadedApplicationId !== applicationId ||
     landing.status === "loading"
@@ -134,7 +193,7 @@ export function LandingSection({ application, applicationId }) {
       />
     );
 
-  async function addComponent(type) {
+  async function addComponent(type, sectionName) {
     if (!selectedPage) {
       setLocalError("Əvvəl landing səhifəsi yaradın.");
       return;
@@ -144,6 +203,7 @@ export function LandingSection({ application, applicationId }) {
       components,
       application.name,
       landing.pages,
+      sectionName,
     );
     const result = await mutation(
       createLandingComponent({
@@ -212,9 +272,11 @@ export function LandingSection({ application, applicationId }) {
         enabled={landing.site.enabled}
         onCreatePage={() => setDialog({ type: "page" })}
         onPreview={openPreview}
+        onSubmissions={openSubmissions}
         onSettings={() => setDialog({ type: "settings" })}
         previewing={previewing}
         title={landing.site.title}
+        structureMode={landing.site.structureMode}
       />
 
       {(localError || landing.error?.message) && (
@@ -234,6 +296,7 @@ export function LandingSection({ application, applicationId }) {
           onSelect={(pageId) => dispatch(selectLandingPage(pageId))}
           pages={landing.pages}
           selectedPageId={selectedPage?.id}
+          structureMode={landing.site.structureMode}
         />
 
         <section className="min-w-0">
@@ -259,7 +322,7 @@ export function LandingSection({ application, applicationId }) {
 
         <LandingPalette
           disabled={!selectedPage || saving}
-          onAdd={addComponent}
+          onAdd={(type) => setDialog({ type: "add-section", componentType: type })}
         />
       </div>
 
@@ -306,7 +369,24 @@ export function LandingSection({ application, applicationId }) {
             )
           }
           pages={landing.pages}
+          sections={components}
           saving={saving}
+          structureMode={landing.site.structureMode}
+        />
+      )}
+      {dialog?.type === "add-section" && (
+        <LandingAddSectionModal
+          componentType={dialog.componentType}
+          onClose={() => setDialog(null)}
+          onCreate={addComponent}
+          saving={saving}
+        />
+      )}
+      {dialog?.type === "submissions" && (
+        <LandingSubmissionsModal
+          onChangeStatus={changeSubmissionStatus}
+          onClose={() => setDialog(null)}
+          state={submissionState}
         />
       )}
     </div>
@@ -339,6 +419,7 @@ function LandingOnboarding({
   );
   const [title, setTitle] = useState(application.name ?? "");
   const [description, setDescription] = useState("");
+  const [structureMode, setStructureMode] = useState("SINGLE_PAGE");
 
   async function submit(event) {
     event.preventDefault();
@@ -348,6 +429,7 @@ function LandingOnboarding({
       templateKey,
       visibility: "PUBLIC",
       enabled: true,
+      structureMode,
     });
   }
 
@@ -387,6 +469,34 @@ function LandingOnboarding({
             value={description}
           />
         </div>
+        <fieldset className="mt-7">
+          <legend className="font-black">Sayt quruluşu</legend>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {[
+              ["SINGLE_PAGE", "Tək səhifə", "Header keçidləri eyni səhifədəki bölmələrə sürüşür."],
+              ["MULTI_PAGE", "Çox səhifə", "Header keçidləri ayrıca URL-li səhifələri açır."],
+            ].map(([value, label, help]) => (
+              <label
+                className={`cursor-pointer rounded-2xl border p-5 ${
+                  structureMode === value
+                    ? "border-indigo-500 bg-indigo-50 ring-4 ring-indigo-100"
+                    : "border-slate-200"
+                }`}
+                key={value}
+              >
+                <input
+                  checked={structureMode === value}
+                  className="sr-only"
+                  name="structureMode"
+                  onChange={() => setStructureMode(value)}
+                  type="radio"
+                />
+                <span className="block font-black">{label}</span>
+                <span className="mt-2 block text-sm leading-6 text-slate-500">{help}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset className="mt-7">
           <legend className="font-black">Başlanğıc şablonunu seçin</legend>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -455,7 +565,9 @@ function LandingHeader({
   onCreatePage,
   onPreview,
   onSettings,
+  onSubmissions,
   previewing,
+  structureMode,
   title,
 }) {
   return (
@@ -483,6 +595,10 @@ function LandingHeader({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button onClick={onSubmissions} variant="secondary">
+          <Inbox className="size-4" />
+          Mesajlar
+        </Button>
         <Button onClick={onSettings} variant="secondary">
           <Settings2 className="size-4" />
           Sayt ayarları
@@ -491,10 +607,10 @@ function LandingHeader({
           <Globe2 className="size-4" />
           {previewing ? "Hazırlanır..." : "Önizlə"}
         </Button>
-        <Button onClick={onCreatePage}>
+        {structureMode === "MULTI_PAGE" && <Button onClick={onCreatePage}>
           <FilePlus2 className="size-4" />
           Yeni səhifə
-        </Button>
+        </Button>}
       </div>
     </section>
   );
@@ -507,6 +623,7 @@ function LandingPagesRail({
   onSelect,
   pages,
   selectedPageId,
+  structureMode,
 }) {
   return (
     <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -515,14 +632,14 @@ function LandingPagesRail({
           <p className="font-black">Səhifələr</p>
           <p className="mt-1 text-xs text-slate-400">{pages.length} səhifə</p>
         </div>
-        <button
+        {structureMode === "MULTI_PAGE" && <button
           aria-label="Yeni səhifə"
           className="grid size-9 place-items-center rounded-xl bg-indigo-50 text-indigo-700"
           onClick={onCreate}
           type="button"
         >
           <Plus className="size-4" />
-        </button>
+        </button>}
       </div>
       <div className="mt-4 space-y-2">
         {pages.map((page) => (
@@ -736,6 +853,126 @@ function LandingPalette({ disabled, onAdd }) {
         ))}
       </div>
     </aside>
+  );
+}
+
+function LandingAddSectionModal({
+  componentType,
+  onClose,
+  onCreate,
+  saving,
+}) {
+  const definition = componentDefinition(componentType);
+  const [name, setName] = useState(definition.label);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    await onCreate(componentType, name.trim());
+  }
+
+  return (
+    <Modal
+      description="Bölməyə aydın ad verin. Bu ad naviqasiya hədəfində və Studio-da görünəcək."
+      onClose={onClose}
+      title="Yeni bölmə"
+    >
+      <form className="space-y-5 p-6" onSubmit={submit}>
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+          <p className="text-sm font-black text-indigo-950">{definition.label}</p>
+          <p className="mt-1 text-xs leading-5 text-indigo-700">
+            {definition.description}
+          </p>
+        </div>
+        <Field
+          autoFocus
+          label="Bölmənin adı"
+          maxLength={120}
+          onChange={setName}
+          required
+          value={name}
+        />
+        <footer className="flex justify-end gap-3 border-t border-slate-200 pt-5">
+          <Button onClick={onClose} variant="secondary">Ləğv et</Button>
+          <Button disabled={saving || !name.trim()} type="submit">
+            {saving ? "Əlavə olunur..." : "Bölməni əlavə et"}
+          </Button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+function LandingSubmissionsModal({ onChangeStatus, onClose, state }) {
+  return (
+    <Modal
+      description={`${state.unread} yeni mesaj · Formlardan gələn real müraciətlər`}
+      onClose={onClose}
+      size="wide"
+      title="Landing mesajları"
+    >
+      <div className="max-h-[70vh] space-y-3 overflow-y-auto p-6">
+        {state.error && (
+          <p className="rounded-xl bg-rose-50 p-4 text-sm font-bold text-rose-700">
+            {state.error}
+          </p>
+        )}
+        {state.status === "loading" && (
+          <PageState title="Mesajlar yüklənir" type="loading" />
+        )}
+        {state.status === "ready" && !state.items.length && (
+          <PageState
+            description="Canlı landing formasından mesaj gələndə burada görünəcək."
+            title="Hələ mesaj yoxdur"
+            type="empty"
+          />
+        )}
+        {state.items.map((submission) => (
+          <article
+            className={`rounded-2xl border p-4 ${
+              submission.status === "NEW"
+                ? "border-indigo-200 bg-indigo-50/50"
+                : "border-slate-200 bg-white"
+            }`}
+            key={submission.id}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-indigo-600">
+                  {submission.status}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {new Date(submission.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <select
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+                onChange={(event) =>
+                  onChangeStatus(submission, event.target.value)
+                }
+                value={submission.status}
+              >
+                <option value="NEW">Yeni</option>
+                <option value="READ">Oxunub</option>
+                <option value="ARCHIVED">Arxiv</option>
+              </select>
+            </div>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              {Object.entries(submission.values ?? {}).map(([key, value]) => (
+                <div className="rounded-xl bg-white p-3" key={key}>
+                  <dt className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                    {key}
+                  </dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">
+                    {String(value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
