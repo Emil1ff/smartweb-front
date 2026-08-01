@@ -202,6 +202,7 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
         <InstallCapabilityModal
           capability={selected}
           panels={builder.panels.filter((panel) => panel.isActive)}
+          models={builder.models ?? []}
           roles={roles.filter(
             (role) => role.isActive && !role.isOwner && !role.deletedAt,
           )}
@@ -325,6 +326,7 @@ function CapabilityCard({
 function InstallCapabilityModal({
   capability,
   panels,
+  models,
   roles,
   requiresRbac,
   busy,
@@ -335,7 +337,10 @@ function InstallCapabilityModal({
   const [roleIds, setRoleIds] = useState([]);
   const [defaultFormat, setDefaultFormat] = useState("CSV");
   const [maxRows, setMaxRows] = useState(100);
+  const [modelKeys, setModelKeys] = useState([]);
+  const [resultLimit, setResultLimit] = useState(10);
   const reportsExport = capability.key === "analytics.reports-export";
+  const applicationSearch = capability.key === "search.application-search";
   const panelRequired = capability.panelBinding === "REQUIRED";
   const roleRequired = requiresRbac && capability.roleBinding === "REQUIRED";
   const valid =
@@ -344,7 +349,12 @@ function InstallCapabilityModal({
     (!reportsExport ||
       (Number.isInteger(Number(maxRows)) &&
         Number(maxRows) >= 1 &&
-        Number(maxRows) <= 100));
+        Number(maxRows) <= 100)) &&
+    (!applicationSearch ||
+      (modelKeys.length > 0 &&
+        Number.isInteger(Number(resultLimit)) &&
+        Number(resultLimit) >= 1 &&
+        Number(resultLimit) <= 25));
   const toggle = (values, setter, id) =>
     setter(
       values.includes(id)
@@ -369,6 +379,14 @@ function InstallCapabilityModal({
                   config: {
                     defaultFormat,
                     maxRows: Number(maxRows),
+                  },
+                }
+              : {}),
+            ...(applicationSearch
+              ? {
+                  config: {
+                    modelKeys,
+                    resultLimit: Number(resultLimit),
                   },
                 }
               : {}),
@@ -436,6 +454,61 @@ function InstallCapabilityModal({
                 />
               </label>
             </div>
+          </fieldset>
+        )}
+        {applicationSearch && (
+          <fieldset>
+            <legend className="font-black text-slate-900">
+              Axtarış əhatəsi
+            </legend>
+            <p className="mt-1 text-xs text-slate-500">
+              Yalnız axtarış üçün işarələnmiş sahələri olan cədvəlləri seçin.
+              Nəticələr istifadəçinin baxış icazələrinə görə süzüləcək.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {models.map((model) => {
+                const searchable = model.fields?.some(
+                  (field) => field.searchable && !field.isDeprecated,
+                );
+                return (
+                  <label
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-sm font-bold ${searchable ? "cursor-pointer border-slate-200" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400"}`}
+                    key={model.id}
+                  >
+                    <input
+                      checked={modelKeys.includes(model.key)}
+                      disabled={!searchable}
+                      onChange={() => toggle(modelKeys, setModelKeys, model.key)}
+                      type="checkbox"
+                    />
+                    <span>
+                      {model.name}
+                      {!searchable && (
+                        <small className="mt-1 block font-medium">
+                          Axtarılan sahə yoxdur
+                        </small>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+              {!models.length && (
+                <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">
+                  Əvvəlcə məlumat modelində ən az bir cədvəl yaradın.
+                </p>
+              )}
+            </div>
+            <label className="mt-4 block text-sm font-bold text-slate-700">
+              Hər cədvəl üzrə maksimum nəticə
+              <input
+                className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 sm:max-w-xs"
+                max="25"
+                min="1"
+                onChange={(event) => setResultLimit(event.target.value)}
+                type="number"
+                value={resultLimit}
+              />
+            </label>
           </fieldset>
         )}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-5">
