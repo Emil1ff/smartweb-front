@@ -364,9 +364,16 @@ function normalizedPlacement(value = {}, order) {
 }
 
 export function landingPageHref(action, pages, pageHref) {
-  if (action?.type !== "NAVIGATE" || !action.targetPageId) return "#";
-  const page = pages.find((item) => item.id === action.targetPageId);
-  return page ? pageHref(page.slug) : "#";
+  if (action?.type !== "NAVIGATE") return "#";
+  const page = (Array.isArray(pages) ? pages : []).find(
+    (item) => item.id === action.targetPageId,
+  );
+  const targetPageSlug =
+    page?.slug ??
+    (typeof action.targetPageSlug === "string"
+      ? action.targetPageSlug.trim()
+      : "");
+  return targetPageSlug ? pageHref(targetPageSlug) : "#";
 }
 
 export function safeLandingImage(value) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Auth } from "@/layouts";
 import { NotFound } from "@/pages/404";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
@@ -15,6 +15,7 @@ export default function HostedApplicationApp() {
   const [context, setContext] = useState({
     status: "loading",
     application: null,
+    landing: null,
     error: "",
   });
 
@@ -27,6 +28,7 @@ export default function HostedApplicationApp() {
           setContext({
             status: "ready",
             application: response.data.application,
+            landing: response.data.landing ?? null,
             error: "",
           });
       })
@@ -35,6 +37,7 @@ export default function HostedApplicationApp() {
           setContext({
             status: "failed",
             application: null,
+            landing: null,
             error: error.message,
           });
       });
@@ -57,11 +60,25 @@ export default function HostedApplicationApp() {
     );
 
   const application = context.application;
+  const landing = context.landing;
+  const landingRoute = !landing?.enabled ? (
+    <Navigate replace to="/portal" />
+  ) : landing.visibility === "PRIVATE" ? (
+    <ApplicationAuthGate
+      application={application}
+      applicationId={application.id}
+    >
+      <LandingHostedRuntimePage />
+    </ApplicationAuthGate>
+  ) : (
+    <LandingHostedRuntimePage />
+  );
+
   return (
     <Routes>
       <Route element={<Auth />} path="/auth/*" />
       <Route element={<PrivacyPolicyPage />} path="/privacy-policy" />
-      <Route element={<LandingHostedRuntimePage />} path="/:pageSlug?" />
+      <Route element={landingRoute} path="/:pageSlug?" />
       <Route
         element={
           <ApplicationAuthGate

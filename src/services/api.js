@@ -71,6 +71,8 @@ export const authApi = {
 };
 
 export const platformApi = {
+  dashboard: (language, token, signal) =>
+    http(`/${language}/platform/dashboard`, { token, signal }),
   audit: (language, token, limit = 100) =>
     http(`/${language}/audit?limit=${limit}`, { token }),
 };
@@ -106,3 +108,4 @@ export { filesApi, recordsApi, schemaApi } from "./api/data";
 export { applicationAccessApi } from "./api/access";
 export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";
+export { capabilitiesApi } from "./api/capabilities";

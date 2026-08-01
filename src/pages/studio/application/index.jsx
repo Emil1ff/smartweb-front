@@ -8,11 +8,17 @@ import { FilesSection, SettingsSection } from "./components/ResourceSections";
 import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
 import { LandingSection } from "./components/LandingSection";
-import { OverviewSection, PagesSection, PanelsSection, PublishSection } from "./components/StudioSections";
+import {
+  OverviewSection,
+  PagesSection,
+  PanelsSection,
+  PublishSection,
+} from "./components/StudioSections";
 import { SchemaDesigner } from "./components/SchemaDesigner";
 import { SchemaSqlDialog } from "./components/SchemaSqlDialog";
 import { StudioChrome } from "./components/StudioChrome";
 import { SchemaDeletionDialog } from "./components/SchemaDeletionDialog";
+import { CapabilitiesSection } from "./components/CapabilitiesSection";
 import { studioNavigation } from "./studioNavigation";
 
 export function ApplicationStudioPage() {
@@ -27,30 +33,53 @@ export function ApplicationStudioPage() {
   const [sqlExportRelationId, setSqlExportRelationId] = useState(undefined);
   const [sqlExportOpen, setSqlExportOpen] = useState(false);
 
-  useEffect(() => { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); }, [applicationId, dispatch, language]);
   useEffect(() => {
-    if (!studioNavigation.some(([key]) => key === section)) navigate(`/studio/applications/${applicationId}/overview`, { replace: true });
+    dispatch(fetchApplication(applicationId));
+    dispatch(bootstrapBuilder(applicationId));
+  }, [applicationId, dispatch, language]);
+  useEffect(() => {
+    if (!studioNavigation.some(([key]) => key === section))
+      navigate(`/studio/applications/${applicationId}/overview`, {
+        replace: true,
+      });
   }, [applicationId, navigate, section]);
   useEffect(() => {
     let timer;
     const refresh = (event) => {
       const payload = event.detail;
-      if (payload?.applicationId !== applicationId && payload?.aggregateId !== applicationId) return;
+      if (
+        payload?.applicationId !== applicationId &&
+        payload?.aggregateId !== applicationId
+      )
+        return;
       clearTimeout(timer);
       timer = setTimeout(() => dispatch(bootstrapBuilder(applicationId)), 250);
     };
     window.addEventListener("smartweb:domain-event", refresh);
-    return () => { clearTimeout(timer); window.removeEventListener("smartweb:domain-event", refresh); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("smartweb:domain-event", refresh);
+    };
   }, [applicationId, dispatch]);
 
-  const applicationScoped =
-    applications.currentApplicationId === applicationId;
+  const applicationScoped = applications.currentApplicationId === applicationId;
   const builderScoped = builder.applicationId === applicationId;
   if (
     (applicationScoped && applications.status === "failed") ||
     (builderScoped && builder.status === "failed")
   )
-    return <PageState type="error" title="Studio açıla bilmədi" description={applications.error?.message ?? builder.error?.message} onAction={() => { dispatch(fetchApplication(applicationId)); dispatch(bootstrapBuilder(applicationId)); }} actionLabel="Yenidən yoxla" />;
+    return (
+      <PageState
+        type="error"
+        title="Studio açıla bilmədi"
+        description={applications.error?.message ?? builder.error?.message}
+        onAction={() => {
+          dispatch(fetchApplication(applicationId));
+          dispatch(bootstrapBuilder(applicationId));
+        }}
+        actionLabel="Yenidən yoxla"
+      />
+    );
   if (
     applications.current?.id !== applicationId ||
     builder.loadedApplicationId !== applicationId
@@ -59,46 +88,140 @@ export function ApplicationStudioPage() {
   const application = applications.current;
   if (!application) return null;
 
-  return <StudioChrome application={application} builder={builder} section={section}>
-    <StudioContent
-      application={application}
-      applicationId={applicationId}
-      builder={builder}
-      dispatch={dispatch}
-      onCreate={setDialog}
-      onDelete={setDeleting}
-      onExportSql={(relationId) => {
-        setSqlExportRelationId(relationId);
-        setSqlExportOpen(true);
-      }}
-      onNavigateSection={(target) =>
-        navigate(`/studio/applications/${applicationId}/${target}`)
-      }
-      onOpenPanelPages={(panelId) => navigate(`/studio/applications/${applicationId}/pages?panel=${panelId}`)}
-      section={section}
-    />
-    {dialog && <CreateResourceDialog applicationId={applicationId} builder={builder} dialog={dialog} dispatch={dispatch} onClose={() => setDialog(null)} />}
-    {deleting && <SchemaDeletionDialog applicationId={applicationId} dispatch={dispatch} resource={deleting} onClose={() => setDeleting(null)} />}
-    {sqlExportOpen && <SchemaSqlDialog applicationId={applicationId} initialRelationId={sqlExportRelationId} models={builder.models} relations={builder.relations} onClose={() => { setSqlExportOpen(false); setSqlExportRelationId(undefined); }} />}
-  </StudioChrome>;
+  return (
+    <StudioChrome application={application} builder={builder} section={section}>
+      <StudioContent
+        application={application}
+        applicationId={applicationId}
+        builder={builder}
+        dispatch={dispatch}
+        onCreate={setDialog}
+        onDelete={setDeleting}
+        onExportSql={(relationId) => {
+          setSqlExportRelationId(relationId);
+          setSqlExportOpen(true);
+        }}
+        onNavigateSection={(target) =>
+          navigate(`/studio/applications/${applicationId}/${target}`)
+        }
+        onOpenPanelPages={(panelId) =>
+          navigate(
+            `/studio/applications/${applicationId}/pages?panel=${panelId}`,
+          )
+        }
+        section={section}
+      />
+      {dialog && (
+        <CreateResourceDialog
+          applicationId={applicationId}
+          builder={builder}
+          dialog={dialog}
+          dispatch={dispatch}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {deleting && (
+        <SchemaDeletionDialog
+          applicationId={applicationId}
+          dispatch={dispatch}
+          resource={deleting}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {sqlExportOpen && (
+        <SchemaSqlDialog
+          applicationId={applicationId}
+          initialRelationId={sqlExportRelationId}
+          models={builder.models}
+          relations={builder.relations}
+          onClose={() => {
+            setSqlExportOpen(false);
+            setSqlExportRelationId(undefined);
+          }}
+        />
+      )}
+    </StudioChrome>
+  );
 }
 
-function StudioContent({ section, application, applicationId, builder, dispatch, onCreate, onDelete, onExportSql, onNavigateSection, onOpenPanelPages }) {
-  if (section === "overview") return <OverviewSection application={application} builder={builder} onCreate={onCreate} onNavigate={onNavigateSection} />;
-  if (section === "panels") return <PanelsSection application={application} builder={builder} onCreate={onCreate} onOpenPages={onOpenPanelPages} />;
+function StudioContent({
+  section,
+  application,
+  applicationId,
+  builder,
+  dispatch,
+  onCreate,
+  onDelete,
+  onExportSql,
+  onNavigateSection,
+  onOpenPanelPages,
+}) {
+  if (section === "overview")
+    return (
+      <OverviewSection
+        application={application}
+        builder={builder}
+        onCreate={onCreate}
+        onNavigate={onNavigateSection}
+      />
+    );
+  if (section === "panels")
+    return (
+      <PanelsSection
+        application={application}
+        builder={builder}
+        onCreate={onCreate}
+        onOpenPages={onOpenPanelPages}
+      />
+    );
   if (section === "design") return <DesignSection application={application} />;
   if (section === "landing")
     return (
-      <LandingSection
-        application={application}
-        applicationId={applicationId}
+      <LandingSection application={application} applicationId={applicationId} />
+    );
+  if (section === "schema")
+    return (
+      <SchemaDesigner
+        builder={builder}
+        onCreateModel={() => onCreate("model")}
+        onCreateField={(modelId) => onCreate({ type: "field", modelId })}
+        onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })}
+        onDelete={onDelete}
+        onExportSql={onExportSql}
       />
     );
-  if (section === "schema") return <SchemaDesigner builder={builder} onCreateModel={() => onCreate("model")} onCreateField={(modelId) => onCreate({ type: "field", modelId })} onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })} onDelete={onDelete} onExportSql={onExportSql} />;
-  if (section === "pages") return <PagesSection applicationId={applicationId} builder={builder} dispatch={dispatch} onCreate={onCreate} />;
-  if (section === "files") return <FilesSection applicationId={applicationId} />;
-  if (section === "publish") return <PublishSection applicationId={applicationId} builder={builder} dispatch={dispatch} onPreview={() => window.dispatchEvent(new Event("smartweb:open-preview"))} />;
-  if (section === "settings") return <SettingsSection application={application} />;
+  if (section === "pages")
+    return (
+      <PagesSection
+        applicationId={applicationId}
+        builder={builder}
+        dispatch={dispatch}
+        onCreate={onCreate}
+      />
+    );
+  if (section === "files")
+    return <FilesSection applicationId={applicationId} />;
+  if (section === "capabilities")
+    return (
+      <CapabilitiesSection
+        application={application}
+        applicationId={applicationId}
+        builder={builder}
+      />
+    );
+  if (section === "publish")
+    return (
+      <PublishSection
+        applicationId={applicationId}
+        builder={builder}
+        dispatch={dispatch}
+        onPreview={() =>
+          window.dispatchEvent(new Event("smartweb:open-preview"))
+        }
+      />
+    );
+  if (section === "settings")
+    return <SettingsSection application={application} />;
   return null;
 }
 

@@ -12,6 +12,8 @@ import applicationsReducer from "./slices/applicationsSlice";
 import builderReducer from "./slices/builderSlice";
 import applicationResourcesReducer from "./slices/applicationResourcesSlice";
 import landingReducer from "./slices/landingSlice";
+import capabilitiesReducer from "./slices/capabilitiesSlice";
+import platformDashboardReducer from "./slices/platformDashboardSlice";
 
 export const store = configureStore({
   reducer: {
@@ -27,6 +29,8 @@ export const store = configureStore({
     builder: builderReducer,
     applicationResources: applicationResourcesReducer,
     landing: landingReducer,
+    capabilities: capabilitiesReducer,
+    platformDashboard: platformDashboardReducer,
   },
 });
 

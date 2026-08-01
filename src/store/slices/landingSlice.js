@@ -165,8 +165,12 @@ export const createLandingPage = createAsyncThunk(
         applicationId,
         input,
       );
+      const page = entity(response, "page");
       dispatch(landingDraftChanged());
-      return entity(response, "page");
+      return {
+        snapshot: await studioSnapshot(language, token, applicationId),
+        preferredSelectedPageId: page?.id ?? null,
+      };
     } catch (error) {
       return rejection(error, rejectWithValue);
     }
@@ -180,8 +184,9 @@ export const updateLandingPage = createAsyncThunk(
     { dispatch, getState, rejectWithValue },
   ) => {
     try {
+      const selectedPageId = getState().landing.selectedPageId;
       const { language, token } = context(getState);
-      const response = await landingApi.updatePage(
+      await landingApi.updatePage(
         language,
         token,
         applicationId,
@@ -189,7 +194,10 @@ export const updateLandingPage = createAsyncThunk(
         input,
       );
       dispatch(landingDraftChanged());
-      return entity(response, "page");
+      return {
+        snapshot: await studioSnapshot(language, token, applicationId),
+        preferredSelectedPageId: selectedPageId,
+      };
     } catch (error) {
       return rejection(error, rejectWithValue);
     }
@@ -328,7 +336,6 @@ export const loadLandingPreview = createAsyncThunk(
       const bootstrap = await landingApi.previewBootstrap(
         language,
         previewToken,
-        language,
       );
       return await runtimePayload({
         mode: "preview",
@@ -337,6 +344,7 @@ export const loadLandingPreview = createAsyncThunk(
         loadPage: (slug) =>
           landingApi.previewPage(language, previewToken, slug),
         previewToken,
+        language,
       });
     } catch (error) {
       return rejection(error, rejectWithValue);
@@ -353,7 +361,6 @@ export const loadPublishedLanding = createAsyncThunk(
         language,
         token,
         applicationId,
-        language,
       );
       return await runtimePayload({
         mode: "published",
@@ -367,6 +374,7 @@ export const loadPublishedLanding = createAsyncThunk(
             slug,
           ),
         applicationId,
+        language,
       });
     } catch (error) {
       return rejection(error, rejectWithValue);
@@ -508,24 +516,8 @@ const landingSlice = createSlice({
       .addCase(updateLandingSite.fulfilled, (state, action) => {
         state.site = action.payload;
       })
-      .addCase(createLandingPage.fulfilled, (state, action) => {
-        if (action.payload.isHome) {
-          for (const page of state.pages) page.isHome = false;
-        }
-        state.pages.push(action.payload);
-        state.componentsByPage[action.payload.id] = [];
-        state.selectedPageId = action.payload.id;
-      })
-      .addCase(updateLandingPage.fulfilled, (state, action) => {
-        if (action.payload.isHome) {
-          for (const page of state.pages)
-            if (page.id !== action.payload.id) page.isHome = false;
-        }
-        const index = state.pages.findIndex(
-          (page) => page.id === action.payload.id,
-        );
-        if (index >= 0) state.pages[index] = action.payload;
-      })
+      .addCase(createLandingPage.fulfilled, applyPageSnapshot)
+      .addCase(updateLandingPage.fulfilled, applyPageSnapshot)
       .addCase(deleteLandingPage.fulfilled, (state, action) => {
         state.pages = state.pages.filter(
           (page) => page.id !== action.payload,
@@ -628,6 +620,21 @@ function applySnapshot(state, action) {
       action.payload.pages.find((page) => page.isHome)?.id ??
       action.payload.pages[0]?.id ??
       null,
+  });
+}
+
+function applyPageSnapshot(state, action) {
+  const { snapshot, preferredSelectedPageId } = action.payload;
+  const selectedPageId = snapshot.pages.some(
+    (page) => page.id === preferredSelectedPageId,
+  )
+    ? preferredSelectedPageId
+    : (snapshot.pages.find((page) => page.isHome)?.id ??
+      snapshot.pages[0]?.id ??
+      null);
+  Object.assign(state, snapshot, {
+    loadedApplicationId: snapshot.applicationId,
+    selectedPageId,
   });
 }
 

@@ -468,17 +468,18 @@ function LandingHeader({
           <span
             className={`rounded-lg px-2 py-1 text-[10px] font-black ${
               enabled
-                ? "bg-emerald-400/15 text-emerald-300"
+                ? "bg-cyan-400/15 text-cyan-200"
                 : "bg-amber-400/15 text-amber-300"
             }`}
           >
-            {enabled ? "AKTİV" : "DEAKTİV"}
+            {enabled ? "YAYIMA HAZIR" : "DEAKTİV"}
           </span>
         </div>
         <h2 className="mt-3 text-3xl font-black">{title}</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
           Public səhifələri və bölmələri qurun. Dəyişikliklər yalnız
-          yayımladıqdan sonra canlı sayta keçir.
+          yayımladıqdan sonra canlı sayta keçir. “Yayıma hazır” nişanı draft
+          konfiqurasiyasını göstərir, canlı sayt statusunu deyil.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

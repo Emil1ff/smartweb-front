@@ -1,12 +1,12 @@
 import { ArrowLeft, Eye, Rocket, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { LandingRenderer } from "@/features/landing/LandingRenderer";
 import { safeLandingImage } from "@/features/landing/landingComponents";
-import { applicationAccessApi, landingApi } from "@/services/api";
+import { landingApi } from "@/services/api";
 import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
 import {
   loadHostedLanding,
@@ -60,25 +60,17 @@ export function LandingPublishedAccessGate() {
       .then(() => {
         if (active) setResolution({ key: requestKey, status: "open" });
       })
-      .catch(async (error) => {
+      .catch((error) => {
         if (!active) return;
         if ([401, 403].includes(error.status) || (error.status === 404 && token)) {
           setResolution({ key: requestKey, status: "membership" });
           return;
         }
-        if (error.status === 404) {
-          try {
-            await applicationAccessApi.registrationInfo(
-              language,
-              applicationId,
-            );
-            if (active)
-              setResolution({ key: requestKey, status: "membership" });
-            return;
-          } catch {
-            // A truly missing/disabled anonymous landing stays a real 404.
-          }
-        }
+        if (error.status === 404)
+          return setResolution({
+            key: requestKey,
+            status: "membership",
+          });
         if (active) setResolution({ key: requestKey, status: "open" });
       });
     return () => {
@@ -99,18 +91,11 @@ export function LandingPublishedAccessGate() {
 
 export function LandingHostedRuntimePage() {
   const { pageSlug } = useParams();
-  return (
-    <LandingRuntime
-      fallbackToPortal
-      mode="hosted"
-      pageSlug={pageSlug}
-    />
-  );
+  return <LandingRuntime mode="hosted" pageSlug={pageSlug} />;
 }
 
 function LandingRuntime({
   applicationId: explicitApplicationId,
-  fallbackToPortal = false,
   mode,
   pageSlug,
   previewToken,
@@ -193,11 +178,6 @@ function LandingRuntime({
   if (runtime.status === "loading" || runtime.mode !== mode)
     return <RuntimeState title="Landing səhifəsi hazırlanır" type="loading" />;
   if (runtime.status === "failed") {
-    if (
-      fallbackToPortal &&
-      [401, 403, 404].includes(runtime.error?.status)
-    )
-      return <Navigate replace to="/portal" />;
     return (
       <RuntimeState
         description={runtime.error?.message}

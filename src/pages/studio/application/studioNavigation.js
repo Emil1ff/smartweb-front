@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   PanelsTopLeft,
   Palette,
+  Puzzle,
   Rocket,
   Settings,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export const studioNavigationGroups = [
       ["design", "Dizayn", Palette],
       ["landing", "Landing sayt", Globe2],
       ["files", "Fayllar", FolderOpen],
+      ["capabilities", "Funksiya Mərkəzi", Puzzle],
     ],
   },
   {
