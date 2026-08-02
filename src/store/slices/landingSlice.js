@@ -20,7 +20,11 @@ function rejection(error, rejectWithValue) {
 }
 
 function entity(response, key) {
-  return response?.data?.[key] ?? response?.data ?? null;
+  const data = response?.data;
+  if (data && Object.prototype.hasOwnProperty.call(data, key)) {
+    return data[key];
+  }
+  return data ?? null;
 }
 
 async function studioSnapshot(language, token, applicationId, signal) {
