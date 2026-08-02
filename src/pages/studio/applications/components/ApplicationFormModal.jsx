@@ -45,7 +45,6 @@ export function ApplicationFormModal({
 
   useEffect(() => {
     const controller = new AbortController();
-    setCatalog((current) => ({ ...current, status: "loading", error: "" }));
     applicationsApi
       .catalog(language, token, controller.signal)
       .then((response) => {
