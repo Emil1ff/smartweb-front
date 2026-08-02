@@ -7,6 +7,7 @@ import {
   Globe2,
   Inbox,
   Laptop,
+  LayoutTemplate,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -29,6 +30,7 @@ import {
 import { LandingComponent } from "@/features/landing/LandingRenderer";
 import { landingApi, publishingApi } from "@/services/api";
 import {
+  applyLandingTemplate,
   bootstrapLanding,
   createLandingComponent,
   createLandingPage,
@@ -295,6 +297,17 @@ export function LandingSection({ application, applicationId }) {
     );
   }
 
+  async function applyTemplate(input) {
+    return mutation(
+      applyLandingTemplate({
+        applicationId,
+        templateKey: input.templateKey,
+        mode: input.mode,
+        version: landing.site.version,
+      }),
+    );
+  }
+
   return (
     <div className="space-y-5">
       <LandingHeader
@@ -304,6 +317,7 @@ export function LandingSection({ application, applicationId }) {
         onPreview={openPreview}
         onSubmissions={openSubmissions}
         onSettings={() => setDialog({ type: "settings" })}
+        onTemplates={() => setDialog({ type: "templates" })}
         previewing={previewing}
         title={landing.site.title}
         structureMode={landing.site.structureMode}
@@ -403,6 +417,15 @@ export function LandingSection({ application, applicationId }) {
           sections={components}
           saving={saving}
           structureMode={landing.site.structureMode}
+        />
+      )}
+      {dialog?.type === "templates" && (
+        <LandingTemplatesModal
+          activeTemplateKey={landing.site.templateKey}
+          onApply={applyTemplate}
+          onClose={() => setDialog(null)}
+          saving={saving}
+          templates={landing.templates}
         />
       )}
       {dialog?.type === "add-section" && (
@@ -597,6 +620,114 @@ function LandingOnboarding({
   );
 }
 
+function LandingTemplatesModal({
+  activeTemplateKey,
+  onApply,
+  onClose,
+  saving,
+  templates,
+}) {
+  const available = Array.isArray(templates) ? templates : [];
+  const [templateKey, setTemplateKey] = useState(
+    available.find((item) => item.key !== "blank")?.key ?? "saas",
+  );
+  const [mode, setMode] = useState("REPLACE");
+  const selected = available.find((item) => item.key === templateKey);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (
+      mode === "REPLACE" &&
+      !window.confirm(
+        "Ana səhifədəki mövcud bölmələr arxivlənəcək və seçilən şablonla əvəz olunacaq. Davam edilsin?",
+      )
+    )
+      return;
+    await onApply({ templateKey, mode });
+  }
+
+  return (
+    <Modal
+      description="Hazır strukturu bütöv tətbiq edin; yaranan bölmələr ayrıca redaktə, sıralama və silmə üçün açıq qalacaq."
+      onClose={onClose}
+      title="Hazır landing şablonları"
+    >
+      <form className="space-y-5" onSubmit={submit}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {available.map((template) => (
+            <label
+              className={`cursor-pointer rounded-2xl border p-4 transition ${
+                templateKey === template.key
+                  ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100"
+                  : "border-slate-200 hover:border-slate-300"
+              }`}
+              key={template.key}
+            >
+              <input
+                checked={templateKey === template.key}
+                className="sr-only"
+                name="landingTemplate"
+                onChange={() => setTemplateKey(template.key)}
+                type="radio"
+              />
+              <span className="block font-black">{template.name}</span>
+              <span className="mt-2 block text-xs leading-5 text-slate-500">
+                {template.description}
+              </span>
+              <span className="mt-3 block text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                {template.sectionCount ?? template.componentTypes?.length ?? 0} bölmə
+                {activeTemplateKey === template.key ? " · Hazırda seçilib" : ""}
+              </span>
+            </label>
+          ))}
+        </div>
+        {templateKey !== "blank" && (
+          <fieldset>
+            <legend className="text-sm font-black">Tətbiq üsulu</legend>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {[
+                ["REPLACE", "Əvəz et", "Mövcud bölmələri arxivlə və təmiz şablon qur."],
+                ["APPEND", "Sonuna əlavə et", "Mövcud bölmələri saxla, şablonu onların sonuna əlavə et."],
+              ].map(([value, label, help]) => (
+                <label className="rounded-xl border border-slate-200 p-3" key={value}>
+                  <span className="flex items-start gap-2">
+                    <input
+                      checked={mode === value}
+                      className="mt-1"
+                      name="templateMode"
+                      onChange={() => setMode(value)}
+                      type="radio"
+                    />
+                    <span>
+                      <span className="block text-sm font-black">{label}</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-500">{help}</span>
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {selected?.key === "texnoland" && (
+          <p className="rounded-xl bg-cyan-50 p-4 text-xs leading-5 text-cyan-900">
+            TexnoLand navbar, hero, haqqımızda, vizual, statistika, xidmətlər,
+            imkanlar, portfolio, rəylər, komanda, tərəfdaşlar, əlaqə və footer
+            bölmələrini birlikdə yaradır. Şəkillər media kitabxanasından seçilir.
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose} type="button" variant="secondary">
+            Ləğv et
+          </Button>
+          <Button disabled={saving || !templateKey} type="submit">
+            {saving ? "Tətbiq edilir..." : "Şablonu tətbiq et"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function LandingHeader({
   enabled,
   onAnalytics,
@@ -604,6 +735,7 @@ function LandingHeader({
   onPreview,
   onSettings,
   onSubmissions,
+  onTemplates,
   previewing,
   structureMode,
   title,
@@ -633,6 +765,10 @@ function LandingHeader({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button onClick={onTemplates} variant="secondary">
+          <LayoutTemplate className="size-4" />
+          Hazır şablonlar
+        </Button>
         <Button onClick={onAnalytics} variant="secondary">
           <BarChart3 className="size-4" />
           Analitika

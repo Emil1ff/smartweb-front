@@ -155,6 +155,26 @@ export const updateLandingSite = createAsyncThunk(
   },
 );
 
+export const applyLandingTemplate = createAsyncThunk(
+  "landing/applyTemplate",
+  async (
+    { applicationId, templateKey, mode, version },
+    { dispatch, getState, rejectWithValue },
+  ) => {
+    try {
+      const { language, token } = context(getState);
+      await landingApi.applyTemplate(language, token, applicationId, templateKey, {
+        mode,
+        version,
+      });
+      dispatch(landingDraftChanged());
+      return await studioSnapshot(language, token, applicationId);
+    } catch (error) {
+      return rejection(error, rejectWithValue);
+    }
+  },
+);
+
 export const createLandingPage = createAsyncThunk(
   "landing/createPage",
   async (
@@ -468,6 +488,7 @@ const initialState = {
 const studioMutations = new Set([
   createLandingSite.pending.type,
   updateLandingSite.pending.type,
+  applyLandingTemplate.pending.type,
   createLandingPage.pending.type,
   updateLandingPage.pending.type,
   deleteLandingPage.pending.type,
@@ -520,6 +541,7 @@ const landingSlice = createSlice({
       .addCase(updateLandingSite.fulfilled, (state, action) => {
         state.site = action.payload;
       })
+      .addCase(applyLandingTemplate.fulfilled, applySnapshot)
       .addCase(createLandingPage.fulfilled, applyPageSnapshot)
       .addCase(updateLandingPage.fulfilled, applyPageSnapshot)
       .addCase(deleteLandingPage.fulfilled, (state, action) => {

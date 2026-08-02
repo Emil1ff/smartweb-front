@@ -9,6 +9,11 @@ export const landingApi = {
       token,
       signal,
     }),
+  applyTemplate: (language, token, applicationId, templateKey, body) =>
+    http(
+      `${base(language, applicationId)}/landing/templates/${encodeURIComponent(templateKey)}/apply`,
+      { method: "POST", token, body },
+    ),
   get: (language, token, applicationId, signal) =>
     http(`${base(language, applicationId)}/landing`, { token, signal }),
   create: (language, token, applicationId, body) =>

@@ -31,13 +31,20 @@ export function LandingRenderer({
   const visible = components
     .filter((component) => !component.grid?.[device]?.hidden)
     .sort(componentOrder);
+  const isTexnoLand = visible.some(
+    (component) => component.config?.variant === "TEXNOLAND",
+  );
 
   return (
     <div
-      className="min-h-full overflow-hidden bg-white text-slate-950"
+      className={`min-h-full overflow-hidden bg-white text-slate-950 ${
+        isTexnoLand ? "font-sans selection:bg-orange-200" : ""
+      }`}
       style={{
-        "--landing-primary": theme.primaryColor ?? "#4f46e5",
-        "--landing-accent": theme.accentColor ?? "#06b6d4",
+        "--landing-primary":
+          theme.primaryColor ?? (isTexnoLand ? "#f97316" : "#4f46e5"),
+        "--landing-accent":
+          theme.accentColor ?? (isTexnoLand ? "#ef4444" : "#06b6d4"),
         scrollBehavior: "smooth",
       }}
     >
