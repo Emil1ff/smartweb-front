@@ -31,6 +31,7 @@ import {
   builderApi,
 } from "@/services/api";
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
+import { RuntimeAppointments } from "@/pages/runtime/components/RuntimeAppointments";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
 
 export function PreviewRuntimePage() {
@@ -253,7 +254,9 @@ function RuntimePage({
               accessMode={application.accessMode}
               applicationId={application.id}
               basePath={basePath}
+              capabilities={data.capabilities ?? []}
               mode={mode}
+              panelId={activePanel?.id}
               pages={runtimePages}
               payload={runtime.page}
             />
@@ -433,19 +436,39 @@ function RuntimeContent({
   access,
   accessMode,
   basePath,
+  capabilities,
+  panelId,
   pages,
 }) {
   const page = payload?.page;
+  const appointmentCapability = page?.isHome
+    ? capabilities.find(
+        (capability) =>
+          capability.key === "scheduling.appointments" &&
+          capability.panelIds?.includes(panelId),
+      )
+    : null;
   if (!page)
     return <PageState type="empty" title="Bu paneldə görünən səhifə yoxdur" />;
   if (page.type === "SYSTEM")
     return (
-      <SystemPage
-        access={access}
-        applicationId={applicationId}
-        mode={mode}
-        page={page}
-      />
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-12">
+          <SystemPage
+            access={access}
+            applicationId={applicationId}
+            mode={mode}
+            page={page}
+          />
+        </div>
+        {appointmentCapability && (
+          <RuntimeAppointments
+            applicationId={applicationId}
+            capability={appointmentCapability}
+            panelId={panelId}
+          />
+        )}
+      </div>
     );
   return (
     <div>
@@ -474,7 +497,14 @@ function RuntimeContent({
             relations={payload.relations ?? []}
           />
         ))}
-        {!page.components?.length && (
+        {appointmentCapability && (
+          <RuntimeAppointments
+            applicationId={applicationId}
+            capability={appointmentCapability}
+            panelId={panelId}
+          />
+        )}
+        {!page.components?.length && !appointmentCapability && (
           <div className="col-span-12">
             <PageState
               type="empty"

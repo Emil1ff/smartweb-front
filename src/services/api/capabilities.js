@@ -3,6 +3,17 @@ import { http } from "@/services/http";
 const base = (language, applicationId) =>
   `/${language}/applications/${applicationId}/capabilities`;
 
+const appointmentBase = (language, applicationId) =>
+  `/${language}/applications/${applicationId}/runtime/capabilities/scheduling.appointments`;
+
+const withQuery = (path, query = {}) => {
+  const params = new URLSearchParams(
+    Object.entries(query).filter(([, value]) => value !== undefined && value !== ""),
+  );
+  const value = params.toString();
+  return value ? `${path}?${value}` : path;
+};
+
 export const capabilitiesApi = {
   catalog: (language, token, signal) =>
     http(`/${language}/capabilities/catalog`, { token, signal }),
@@ -44,5 +55,67 @@ export const capabilitiesApi = {
     http(
       `/${language}/applications/${applicationId}/runtime/capabilities/analytics.reports-export/export`,
       { method: "POST", token, body },
+    ),
+  appointmentProviders: (language, token, applicationId, panelId, signal) =>
+    http(
+      withQuery(`${appointmentBase(language, applicationId)}/providers`, {
+        panelId,
+      }),
+      { token, signal },
+    ),
+  appointmentList: (language, token, applicationId, query, signal) =>
+    http(
+      withQuery(`${appointmentBase(language, applicationId)}/appointments`, query),
+      { token, signal },
+    ),
+  appointmentCreateAvailability: (
+    language,
+    token,
+    applicationId,
+    panelId,
+    body,
+  ) =>
+    http(
+      withQuery(`${appointmentBase(language, applicationId)}/availability`, {
+        panelId,
+      }),
+      { method: "POST", token, body },
+    ),
+  appointmentUpdateAvailability: (
+    language,
+    token,
+    applicationId,
+    availabilityId,
+    panelId,
+    body,
+  ) =>
+    http(
+      withQuery(
+        `${appointmentBase(language, applicationId)}/availability/${availabilityId}`,
+        { panelId },
+      ),
+      { method: "PATCH", token, body },
+    ),
+  appointmentBook: (language, token, applicationId, panelId, body) =>
+    http(
+      withQuery(`${appointmentBase(language, applicationId)}/appointments`, {
+        panelId,
+      }),
+      { method: "POST", token, body },
+    ),
+  appointmentTransition: (
+    language,
+    token,
+    applicationId,
+    appointmentId,
+    panelId,
+    body,
+  ) =>
+    http(
+      withQuery(
+        `${appointmentBase(language, applicationId)}/appointments/${appointmentId}/status`,
+        { panelId },
+      ),
+      { method: "PATCH", token, body },
     ),
 };
