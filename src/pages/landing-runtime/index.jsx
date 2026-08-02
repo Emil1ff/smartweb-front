@@ -1,5 +1,5 @@
 import { ArrowLeft, Eye, Rocket, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -111,6 +111,7 @@ function LandingRuntime({
     message: "",
   });
   const [cookieVisible, setCookieVisible] = useState(true);
+  const trackedViewRef = useRef("");
 
   useEffect(() => {
     if (mode === "preview")
@@ -151,6 +152,50 @@ function LandingRuntime({
     null;
   const pageHref = createPageHref(mode, runtime, pages);
   const authHref = createAuthHref(mode, applicationId);
+
+  useEffect(() => {
+    if (
+      mode === "preview" ||
+      runtime.status !== "succeeded" ||
+      !applicationId ||
+      !runtime.page?.slug
+    )
+      return;
+    const key = `${applicationId}:${runtime.publishedVersion ?? "live"}:${runtime.page.slug}`;
+    if (trackedViewRef.current === key) return;
+    trackedViewRef.current = key;
+    landingApi
+      .track(
+        runtime.language ?? language,
+        accessToken,
+        applicationId,
+        runtime.page.slug,
+        { eventType: "PAGE_VIEW" },
+      )
+      .catch(() => undefined);
+  }, [
+    accessToken,
+    applicationId,
+    language,
+    mode,
+    runtime.language,
+    runtime.page?.slug,
+    runtime.publishedVersion,
+    runtime.status,
+  ]);
+
+  function trackAction(event) {
+    if (mode === "preview" || !applicationId || !runtime.page?.slug) return;
+    landingApi
+      .track(
+        runtime.language ?? language,
+        accessToken,
+        applicationId,
+        runtime.page.slug,
+        event,
+      )
+      .catch(() => undefined);
+  }
 
   async function submitLandingForm(input) {
     if (!applicationId || !runtime.page?.slug)
@@ -239,6 +284,7 @@ function LandingRuntime({
         pageHref={pageHref}
         pages={pages}
         onSubmit={submitLandingForm}
+        onAction={trackAction}
         authHref={authHref}
         language={runtime.language ?? language}
       />

@@ -30,6 +30,13 @@ export const landingApi = {
       }`,
       { token },
     ),
+  analytics: (language, token, applicationId, query = "") =>
+    http(
+      `${base(language, applicationId)}/landing/analytics${
+        query ? `?${query}` : ""
+      }`,
+      { token },
+    ),
   updateSubmission: (language, token, applicationId, submissionId, body) =>
     http(
       `${base(language, applicationId)}/landing/submissions/${submissionId}`,
@@ -113,6 +120,11 @@ export const landingApi = {
   submit: (language, token, applicationId, pageSlug, body) =>
     http(
       `${base(language, applicationId)}/runtime/landing/pages/${encodeURIComponent(pageSlug)}/submissions`,
+      { method: "POST", token, body },
+    ),
+  track: (language, token, applicationId, pageSlug, body) =>
+    http(
+      `${base(language, applicationId)}/runtime/landing/pages/${encodeURIComponent(pageSlug)}/events`,
       { method: "POST", token, body },
     ),
   hostedBootstrap: (language, token) =>

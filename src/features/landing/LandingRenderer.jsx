@@ -23,6 +23,7 @@ export function LandingRenderer({
   pageHref = (slug) => `/${slug}`,
   pages = [],
   onSubmit,
+  onAction,
   authHref,
   language = "az",
 }) {
@@ -55,6 +56,7 @@ export function LandingRenderer({
               pageHref={pageHref}
               pages={pages}
               onSubmit={onSubmit}
+              onAction={onAction}
               authHref={authHref}
               language={language}
             />
@@ -74,11 +76,18 @@ export function LandingComponent({
   pageHref = (slug) => `/${slug}`,
   pages = [],
   onSubmit,
+  onAction,
   authHref,
   language = "az",
 }) {
   const config = component.config ?? {};
-  const navigation = { authHref, pageHref, pages };
+  const navigation = {
+    authHref,
+    pageHref,
+    pages,
+    componentKey: component.key,
+    onAction,
+  };
   const media = { applicationId: application?.id, language };
   if (component.type === "NAVBAR")
     return (
@@ -718,6 +727,14 @@ function LandingAction({
     <a
       className={className}
       href={href}
+      onClick={() => {
+        if (action?.type)
+          navigation.onAction?.({
+            eventType: "CTA_CLICK",
+            componentKey: navigation.componentKey,
+            actionType: action.type,
+          });
+      }}
       rel={action?.type === "OPEN_URL" && action?.newTab ? "noreferrer" : undefined}
       target={action?.type === "OPEN_URL" && action?.newTab ? "_blank" : undefined}
     >

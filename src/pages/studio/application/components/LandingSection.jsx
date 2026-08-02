@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Check,
   FilePlus2,
   Globe2,
@@ -57,6 +58,11 @@ export function LandingSection({ application, applicationId }) {
     status: "idle",
     items: [],
     unread: 0,
+    error: "",
+  });
+  const [analyticsState, setAnalyticsState] = useState({
+    status: "idle",
+    data: null,
     error: "",
   });
 
@@ -134,6 +140,29 @@ export function LandingSection({ application, applicationId }) {
         status: "failed",
         items: [],
         unread: 0,
+        error: error.message,
+      });
+    }
+  }
+
+  async function openAnalytics() {
+    setDialog({ type: "analytics" });
+    setAnalyticsState({ status: "loading", data: null, error: "" });
+    try {
+      const response = await landingApi.analytics(
+        language,
+        token,
+        applicationId,
+      );
+      setAnalyticsState({
+        status: "ready",
+        data: response.data,
+        error: "",
+      });
+    } catch (error) {
+      setAnalyticsState({
+        status: "failed",
+        data: null,
         error: error.message,
       });
     }
@@ -271,6 +300,7 @@ export function LandingSection({ application, applicationId }) {
       <LandingHeader
         enabled={landing.site.enabled}
         onCreatePage={() => setDialog({ type: "page" })}
+        onAnalytics={openAnalytics}
         onPreview={openPreview}
         onSubmissions={openSubmissions}
         onSettings={() => setDialog({ type: "settings" })}
@@ -388,6 +418,12 @@ export function LandingSection({ application, applicationId }) {
           onChangeStatus={changeSubmissionStatus}
           onClose={() => setDialog(null)}
           state={submissionState}
+        />
+      )}
+      {dialog?.type === "analytics" && (
+        <LandingAnalyticsModal
+          onClose={() => setDialog(null)}
+          state={analyticsState}
         />
       )}
     </div>
@@ -563,6 +599,7 @@ function LandingOnboarding({
 
 function LandingHeader({
   enabled,
+  onAnalytics,
   onCreatePage,
   onPreview,
   onSettings,
@@ -596,6 +633,10 @@ function LandingHeader({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button onClick={onAnalytics} variant="secondary">
+          <BarChart3 className="size-4" />
+          Analitika
+        </Button>
         <Button onClick={onSubmissions} variant="secondary">
           <Inbox className="size-4" />
           Mesajlar
@@ -974,6 +1015,148 @@ function LandingSubmissionsModal({ onChangeStatus, onClose, state }) {
         ))}
       </div>
     </Modal>
+  );
+}
+
+function LandingAnalyticsModal({ onClose, state }) {
+  const data = state.data;
+  const totals = data?.totals ?? {
+    pageViews: 0,
+    ctaClicks: 0,
+    formSubmissions: 0,
+  };
+  const maxDaily = Math.max(
+    1,
+    ...(data?.byDay ?? []).map(
+      (item) => item.pageViews + item.ctaClicks + item.formSubmissions,
+    ),
+  );
+  return (
+    <Modal
+      description={
+        data?.range
+          ? `${data.range.from} - ${data.range.to} | \u015e\u0259xsi m\u0259lumat saxlan\u0131lm\u0131r`
+          : "Canl\u0131 landing istifad\u0259sinin m\u0259xfilik y\u00f6n\u00fcml\u00fc hesabat\u0131"
+      }
+      onClose={onClose}
+      size="wide"
+      title={"Landing analitikas\u0131"}
+    >
+      <div className="max-h-[74vh] space-y-6 overflow-y-auto p-6">
+        {state.status === "loading" && (
+          <PageState title={"Analitika y\u00fckl\u0259nir"} type="loading" />
+        )}
+        {state.error && (
+          <p className="rounded-xl bg-rose-50 p-4 text-sm font-bold text-rose-700">
+            {state.error}
+          </p>
+        )}
+        {state.status === "ready" && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <AnalyticsTotal
+                label={"S\u0259hif\u0259 bax\u0131\u015f\u0131"}
+                value={totals.pageViews}
+              />
+              <AnalyticsTotal label={"CTA ke\u00e7idi"} value={totals.ctaClicks} />
+              <AnalyticsTotal
+                label={"Form m\u00fcraci\u0259ti"}
+                value={totals.formSubmissions}
+              />
+            </div>
+            <section className="rounded-2xl border border-slate-200 p-5">
+              <h3 className="font-black text-slate-950">
+                {"G\u00fcnl\u00fck aktivlik"}
+              </h3>
+              {!data.byDay?.length ? (
+                <p className="mt-4 text-sm text-slate-500">
+                  {"Se\u00e7ilmi\u015f d\u00f6vrd\u0259 h\u0259l\u0259 hadis\u0259 qeydi yoxdur."}
+                </p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {data.byDay.map((item) => {
+                    const total =
+                      item.pageViews + item.ctaClicks + item.formSubmissions;
+                    return (
+                      <div
+                        className="grid grid-cols-[90px_minmax(0,1fr)_48px] items-center gap-3 text-xs"
+                        key={item.date}
+                      >
+                        <span className="font-bold text-slate-500">
+                          {item.date.slice(5)}
+                        </span>
+                        <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-400"
+                            style={{ width: `${Math.max(3, (total / maxDaily) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="text-right font-black text-slate-900">
+                          {total}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <AnalyticsList
+                empty={"S\u0259hif\u0259 aktivliyi yoxdur."}
+                items={(data.byPage ?? []).map((item) => ({
+                  key: item.pageKey,
+                  label: item.pageKey,
+                  value: `${item.pageViews} bax\u0131\u015f | ${item.formSubmissions} forma`,
+                }))}
+                title={"S\u0259hif\u0259l\u0259r"}
+              />
+              <AnalyticsList
+                empty={"CTA ke\u00e7idi yoxdur."}
+                items={(data.topActions ?? []).map((item) => ({
+                  key: `${item.componentKey}:${item.actionType}`,
+                  label: item.componentKey,
+                  value: `${item.actionType} | ${item.clicks}`,
+                }))}
+                title={"\u018fn \u00e7ox istifad\u0259 edil\u0259n ke\u00e7idl\u0259r"}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function AnalyticsTotal({ label, value }) {
+  return (
+    <article className="rounded-2xl bg-slate-950 p-5 text-white">
+      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        {label}
+      </p>
+      <p className="mt-3 text-3xl font-black">{value}</p>
+    </article>
+  );
+}
+
+function AnalyticsList({ empty, items, title }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 p-5">
+      <h3 className="font-black text-slate-950">{title}</h3>
+      <div className="mt-4 space-y-2">
+        {!items.length && <p className="text-sm text-slate-500">{empty}</p>}
+        {items.map((item) => (
+          <div
+            className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3"
+            key={item.key}
+          >
+            <span className="truncate text-sm font-bold text-slate-800">
+              {item.label}
+            </span>
+            <span className="shrink-0 text-xs text-slate-500">{item.value}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
