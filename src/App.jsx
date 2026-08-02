@@ -1,5 +1,11 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from "react-router-dom";
 import {
   AreaRoute,
   AuthenticatedEntry,
@@ -37,6 +43,19 @@ function PageLoader() {
     <div className="grid min-h-screen place-items-center bg-slate-50">
       <div className="size-9 animate-spin rounded-full border-2 border-slate-200 border-b-blue-600" />
     </div>
+  );
+}
+
+function ApplicationEntry() {
+  const { applicationId } = useParams();
+  const location = useLocation();
+  const authRequested = new URLSearchParams(location.search).has("auth");
+  if (!authRequested)
+    return <Navigate replace to={`/app/${applicationId}/site`} />;
+  return (
+    <ApplicationAuthGate applicationId={applicationId}>
+      <PublishedRuntimePage />
+    </ApplicationAuthGate>
   );
 }
 
@@ -121,12 +140,20 @@ export default function App() {
           <Route
             element={
               <SafePage>
+                <ApplicationEntry />
+              </SafePage>
+            }
+            path="/app/:applicationId"
+          />
+          <Route
+            element={
+              <SafePage>
                 <ApplicationAuthGate>
                   <PublishedRuntimePage />
                 </ApplicationAuthGate>
               </SafePage>
             }
-            path="/app/:applicationId/:panelSlug?/:pageSlug?"
+            path="/app/:applicationId/:panelSlug/:pageSlug?"
           />
           <Route element={<Navigate replace to="/" />} path="/dashboard/*" />
           <Route element={<Auth />} path="/auth/*" />

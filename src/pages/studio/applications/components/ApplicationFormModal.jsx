@@ -135,6 +135,7 @@ export function ApplicationFormModal({
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {catalog.templates.map((template) => {
                 const selected = form.templateKey === template.key;
+                const copy = dashboardTemplateCopy(template);
                 return (
                   <label
                     className={`cursor-pointer rounded-2xl border p-4 transition ${
@@ -151,13 +152,14 @@ export function ApplicationFormModal({
                       onChange={() => set("templateKey", template.key)}
                       type="radio"
                     />
+                    <DashboardTemplatePreview template={template} />
                     <span className="flex items-start justify-between gap-3">
                       <span>
                         <span className="block font-black text-slate-900">
-                          {template.name}
+                          {copy.name}
                         </span>
                         <span className="mt-1 block text-xs leading-5 text-slate-500">
-                          {template.description || "Hazır dashboard strukturu"}
+                          {copy.description}
                         </span>
                       </span>
                       {selected && (
@@ -236,6 +238,68 @@ export function ApplicationFormModal({
       </form>
     </Modal>
   );
+}
+
+function DashboardTemplatePreview({ template }) {
+  const definition = template.definition ?? {};
+  const panels = Array.isArray(definition.panels) ? definition.panels.length : 1;
+  const pages = Array.isArray(definition.pages) ? definition.pages.length : 1;
+  const blank = template.key === "blank";
+  return (
+    <span
+      aria-hidden="true"
+      className="mb-4 grid aspect-[16/8] grid-cols-[26%_1fr] overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+    >
+      <span className="bg-slate-950 p-2">
+        <span className="block size-5 rounded-md bg-indigo-500" />
+        <span className="mt-3 space-y-1.5">
+          {[1, 2, 3].map((item) => (
+            <span className="block h-1.5 rounded bg-white/15" key={item} />
+          ))}
+        </span>
+      </span>
+      {blank ? (
+        <span className="grid place-items-center bg-white text-[10px] font-black uppercase tracking-wider text-slate-300">
+          Boş dashboard
+        </span>
+      ) : (
+        <span className="p-2.5">
+          <span className="flex justify-between">
+            <span className="h-2 w-16 rounded bg-slate-300" />
+            <span className="size-4 rounded-full bg-indigo-500" />
+          </span>
+          <span className="mt-2 grid grid-cols-3 gap-1.5">
+            {[1, 2, 3].map((item) => (
+              <span className="h-7 rounded bg-white shadow-sm" key={item} />
+            ))}
+          </span>
+          <span className="mt-2 block h-8 rounded bg-white shadow-sm" />
+        </span>
+      )}
+      <span className="sr-only">
+        {panels} panel, {pages} səhifə
+      </span>
+    </span>
+  );
+}
+
+function dashboardTemplateCopy(template) {
+  if (template.key === "blank")
+    return {
+      name: "Boş dashboard",
+      description:
+        "Paneli, səhifələri və məlumat görünüşlərini tamamilə özünüz qurun.",
+    };
+  if (template.key === "operations-dashboard")
+    return {
+      name: "Əməliyyat idarəetməsi",
+      description:
+        "Göstəricilər, gündəlik əməliyyatlar və idarəetmə səhifələri ilə hazır başlanğıc.",
+    };
+  return {
+    name: template.name,
+    description: template.description || "Hazır dashboard strukturu.",
+  };
 }
 
 function Field({ label, onChange, ...props }) {

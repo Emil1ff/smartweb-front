@@ -96,6 +96,10 @@ export function SystemCard({
 }
 
 function SystemHeader({ application, legacy, onOpen, primary }) {
+  const published =
+    (application.publishedVersion ?? 0) > 0 ||
+    application.status === "PUBLISHED";
+
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
@@ -115,10 +119,24 @@ function SystemHeader({ application, legacy, onOpen, primary }) {
           </p>
         </div>
       </div>
-      <Button onClick={onOpen}>
-        Qurmağa davam et
-        <ExternalLink className="size-4" />
-      </Button>
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        {published && (
+          <Button
+            className="w-full sm:w-auto"
+            onClick={() =>
+              window.open(`/app/${application.id}/site`, "_blank")
+            }
+            variant="secondary"
+          >
+            <Globe2 className="size-4" />
+            Tanıtım saytını aç
+          </Button>
+        )}
+        <Button className="w-full sm:w-auto" onClick={onOpen}>
+          Studio-da davam et
+          <ExternalLink className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,9 +1,12 @@
 import {
   ArrowRight,
+  Building2,
   CheckCircle2,
+  ImageIcon,
   Mail,
   Menu,
   Quote,
+  UserRound,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -34,17 +37,26 @@ export function LandingRenderer({
   const isTexnoLand = visible.some(
     (component) => component.config?.variant === "TEXNOLAND",
   );
+  const fontClass =
+    theme.fontFamily === "CLASSIC"
+      ? "font-serif"
+      : theme.fontFamily === "ROUNDED"
+        ? "font-sans tracking-wide"
+        : "font-sans";
 
   return (
     <div
-      className={`min-h-full overflow-hidden bg-white text-slate-950 ${
-        isTexnoLand ? "font-sans selection:bg-orange-200" : ""
+      className={`min-h-full overflow-hidden text-slate-950 ${fontClass} ${
+        isTexnoLand ? "selection:bg-orange-200" : ""
       }`}
       style={{
         "--landing-primary":
           theme.primaryColor ?? (isTexnoLand ? "#f97316" : "#4f46e5"),
         "--landing-accent":
           theme.accentColor ?? (isTexnoLand ? "#ef4444" : "#06b6d4"),
+        "--landing-bg": theme.backgroundColor ?? "#f8fafc",
+        "--landing-surface": theme.surfaceColor ?? "#ffffff",
+        backgroundColor: "var(--landing-bg)",
         scrollBehavior: "smooth",
       }}
     >
@@ -143,7 +155,7 @@ function LandingNavbar({ application, config, fixed, navigation, media }) {
   const logo = mediaSource(config.logoAssetId, config.logoUrl, media);
   return (
     <header
-      className={`z-30 border-b border-slate-200 bg-white/95 px-5 backdrop-blur-xl sm:px-7 ${
+      className={`relative z-30 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xl sm:px-7 ${
         fixed ? "sticky top-0" : ""
       }`}
     >
@@ -297,8 +309,7 @@ function LandingText({ config }) {
 
 function LandingImage({ config, navigation, media }) {
   const source = mediaSource(config.assetId, config.src, media);
-  if (!source) return null;
-  const image = (
+  const image = source ? (
     <img
       alt={config.alt || ""}
       className={`max-h-[720px] w-full rounded-3xl ${
@@ -310,9 +321,25 @@ function LandingImage({ config, navigation, media }) {
       }`}
       src={source}
     />
+  ) : (
+    <div className="grid min-h-64 w-full place-items-center rounded-3xl border border-dashed border-slate-300 bg-[linear-gradient(135deg,var(--landing-surface),var(--landing-bg))] px-6 py-14 text-center sm:min-h-80 lg:min-h-[28rem]">
+      <div>
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[var(--landing-primary)]/10 text-[var(--landing-primary)]">
+          <ImageIcon className="size-7" />
+        </span>
+        <p className="mt-4 font-black text-slate-800">
+          {config.sectionKey === "portfolio"
+            ? "Portfolio vizualı"
+            : "Brend vizualı"}
+        </p>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+          {config.caption || "Media kitabxanasından uyğun şəkli seçin."}
+        </p>
+      </div>
+    </div>
   );
   return (
-    <figure className="bg-slate-50 px-5 py-12 sm:px-7">
+    <figure className="bg-[var(--landing-bg)] px-4 py-10 sm:px-7 sm:py-12">
       <div className="mx-auto max-w-7xl">
         {config.action ? (
           <LandingAction action={config.action} navigation={navigation}>
@@ -376,8 +403,12 @@ function LandingCta({ config, navigation }) {
 }
 
 function LandingFeatures({ config }) {
+  const section = config.sectionKey;
+  const isStats = section === "statistics";
+  const isTeam = section === "team";
+  const isPartners = section === "partners";
   return (
-    <section className="bg-slate-50 px-5 py-16 sm:px-7 lg:py-24">
+    <section className="bg-[var(--landing-bg)] px-4 py-14 sm:px-7 sm:py-16 lg:py-24">
       <div className="mx-auto max-w-7xl">
         <SectionTitle config={config} />
         {config.description && (
@@ -386,21 +417,47 @@ function LandingFeatures({ config }) {
           </p>
         )}
         <div
-          className={`mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 ${columnsClass(
+          className={`mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 ${columnsClass(
             config.columns,
           )}`}
         >
           {array(config.items).map((item, index) => (
             <article
-              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              className={`min-w-0 rounded-2xl border border-slate-200 bg-[var(--landing-surface)] p-5 shadow-sm transition sm:p-6 ${
+                isStats
+                  ? "text-center hover:-translate-y-1 hover:shadow-lg"
+                  : isPartners
+                    ? "flex min-h-32 items-center justify-center text-center"
+                    : "hover:border-[var(--landing-primary)]/40 hover:shadow-lg"
+              }`}
               key={`${item.title}-${index}`}
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-[var(--landing-primary)]">
-                <CheckCircle2 className="size-5" />
-              </span>
-              <h3 className="mt-5 text-lg font-black">{item.title}</h3>
+              {!isStats && (
+                <span
+                  className={`grid place-items-center bg-[var(--landing-primary)]/10 text-[var(--landing-primary)] ${
+                    isTeam
+                      ? "size-16 rounded-full"
+                      : isPartners
+                        ? "mx-auto size-11 rounded-xl"
+                        : "size-10 rounded-xl"
+                  }`}
+                >
+                  {isTeam ? (
+                    <UserRound className="size-7" />
+                  ) : isPartners ? (
+                    <Building2 className="size-5" />
+                  ) : (
+                    <CheckCircle2 className="size-5" />
+                  )}
+                </span>
+              )}
+              <h3
+                className={`${isStats ? "text-3xl sm:text-4xl" : "mt-5 text-lg"} font-black`}
+              >
+                {item.title}
+              </h3>
               {item.description && (
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 break-words text-sm leading-6 text-slate-500">
                   {item.description}
                 </p>
               )}

@@ -650,11 +650,14 @@ function LandingTemplatesModal({
     <Modal
       description="Hazır strukturu bütöv tətbiq edin; yaranan bölmələr ayrıca redaktə, sıralama və silmə üçün açıq qalacaq."
       onClose={onClose}
+      size="wide"
       title="Hazır landing şablonları"
     >
       <form className="space-y-5" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {available.map((template) => (
+          {available.map((template) => {
+            const copy = landingTemplateCopy(template);
+            return (
             <label
               className={`cursor-pointer rounded-2xl border p-4 transition ${
                 templateKey === template.key
@@ -670,16 +673,21 @@ function LandingTemplatesModal({
                 onChange={() => setTemplateKey(template.key)}
                 type="radio"
               />
-              <span className="block font-black">{template.name}</span>
+              <LandingTemplatePreview templateKey={template.key} />
+              <span className="block font-black">{copy.name}</span>
               <span className="mt-2 block text-xs leading-5 text-slate-500">
-                {template.description}
+                {copy.description}
+              </span>
+              <span className="mt-3 inline-flex rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600">
+                {copy.useCase}
               </span>
               <span className="mt-3 block text-[10px] font-black uppercase tracking-wider text-indigo-600">
                 {template.sectionCount ?? template.componentTypes?.length ?? 0} bölmə
                 {activeTemplateKey === template.key ? " · Hazırda seçilib" : ""}
               </span>
             </label>
-          ))}
+            );
+          })}
         </div>
         {templateKey !== "blank" && (
           <fieldset>
@@ -725,6 +733,77 @@ function LandingTemplatesModal({
         </div>
       </form>
     </Modal>
+  );
+}
+
+function LandingTemplatePreview({ templateKey }) {
+  if (templateKey === "blank")
+    return (
+      <span className="mb-4 grid aspect-[16/9] place-items-center rounded-xl border border-dashed border-slate-300 bg-white text-xs font-bold text-slate-400">
+        Boş canvas
+      </span>
+    );
+  const texno = templateKey === "texnoland";
+  return (
+    <span
+      aria-hidden="true"
+      className={`mb-4 block aspect-[16/9] overflow-hidden rounded-xl border ${
+        texno ? "border-orange-200 bg-orange-50" : "border-indigo-200 bg-indigo-50"
+      }`}
+    >
+      <span className={`flex h-[18%] items-center justify-between px-2 ${texno ? "bg-slate-950" : "bg-white"}`}>
+        <span className={`h-2 w-12 rounded ${texno ? "bg-orange-500" : "bg-indigo-500"}`} />
+        <span className="flex gap-1">
+          {[1, 2, 3].map((item) => (
+            <span className={`h-1 w-5 rounded ${texno ? "bg-white/40" : "bg-slate-300"}`} key={item} />
+          ))}
+        </span>
+      </span>
+      <span className={`grid h-[48%] grid-cols-[1.15fr_.85fr] gap-2 p-3 ${texno ? "bg-slate-900" : "bg-gradient-to-br from-indigo-600 to-cyan-500"}`}>
+        <span className="space-y-2 pt-1">
+          <span className={`block h-2 w-14 rounded ${texno ? "bg-orange-500" : "bg-white/50"}`} />
+          <span className="block h-3 w-full rounded bg-white" />
+          <span className="block h-3 w-4/5 rounded bg-white" />
+          <span className="block h-2 w-2/3 rounded bg-white/35" />
+        </span>
+        <span className={`rounded-lg ${texno ? "bg-orange-500/30" : "bg-white/20"}`} />
+      </span>
+      <span className="grid h-[34%] grid-cols-3 gap-2 bg-white p-2">
+        {[1, 2, 3].map((item) => (
+          <span className="rounded-md border border-slate-200 bg-slate-50" key={item} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function landingTemplateCopy(template) {
+  const copies = {
+    blank: {
+      name: "Boş səhifə",
+      description:
+        "Bütün bölmələri özünüz seçin və təqdimat saytını sıfırdan qurun.",
+      useCase: "Tam fərdi quruluş",
+    },
+    saas: {
+      name: "Məhsul təqdimatı",
+      description:
+        "Hero, üstünlüklər, sosial sübut, suallar və əlaqə formu ilə satış yönümlü başlanğıc.",
+      useCase: "SaaS və rəqəmsal məhsul",
+    },
+    texnoland: {
+      name: "Biznes təqdimatı",
+      description:
+        "Haqqımızda, xidmətlər, göstəricilər, portfolio, komanda, tərəfdaşlar və əlaqə daxil tam korporativ sayt.",
+      useCase: "Şirkət və xidmət biznesi",
+    },
+  };
+  return (
+    copies[template.key] ?? {
+      name: template.name,
+      description: template.description || "Hazır landing səhifə quruluşu.",
+      useCase: "Hazır şablon",
+    }
   );
 }
 

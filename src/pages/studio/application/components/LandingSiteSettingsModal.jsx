@@ -28,6 +28,14 @@ export function LandingSiteSettingsModal({
       cookieBanner: landing.settings?.cookieBanner ?? false,
       navigationBehavior:
         landing.settings?.navigationBehavior ?? "STATIC",
+      theme: {
+        primaryColor: landing.settings?.theme?.primaryColor ?? "#4f46e5",
+        accentColor: landing.settings?.theme?.accentColor ?? "#06b6d4",
+        backgroundColor:
+          landing.settings?.theme?.backgroundColor ?? "#f8fafc",
+        surfaceColor: landing.settings?.theme?.surfaceColor ?? "#ffffff",
+        fontFamily: landing.settings?.theme?.fontFamily ?? "MODERN",
+      },
     },
   }));
   const [error, setError] = useState("");
@@ -159,6 +167,115 @@ export function LandingSiteSettingsModal({
 
         <section className="border-t border-slate-200 pt-6">
           <SectionTitle
+            description="Hazır palitra seçin və ya brend rənglərini ayrıca dəyişin. Dəyişiklik preview və canlı landing-də eyni görünür."
+            title="Rənglər və şrift"
+          />
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {COLOR_PRESETS.map((preset) => {
+              const active =
+                form.settings.theme.primaryColor === preset.primary &&
+                form.settings.theme.accentColor === preset.accent;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={`rounded-2xl border p-3 text-left transition ${
+                    active
+                      ? "border-indigo-500 ring-2 ring-indigo-100"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                  key={preset.name}
+                  onClick={() =>
+                    setNested("settings", "theme", {
+                      ...form.settings.theme,
+                      primaryColor: preset.primary,
+                      accentColor: preset.accent,
+                      backgroundColor: preset.background,
+                      surfaceColor: preset.surface,
+                    })
+                  }
+                  type="button"
+                >
+                  <span className="flex gap-1.5">
+                    {[preset.primary, preset.accent, preset.background].map(
+                      (color) => (
+                        <span
+                          className="size-7 rounded-full border border-black/10"
+                          key={color}
+                          style={{ backgroundColor: color }}
+                        />
+                      ),
+                    )}
+                  </span>
+                  <span className="mt-3 block text-sm font-black">
+                    {preset.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ColorField
+              label="Əsas rəng"
+              onChange={(value) =>
+                setNested("settings", "theme", {
+                  ...form.settings.theme,
+                  primaryColor: value,
+                })
+              }
+              value={form.settings.theme.primaryColor}
+            />
+            <ColorField
+              label="Vurğu rəngi"
+              onChange={(value) =>
+                setNested("settings", "theme", {
+                  ...form.settings.theme,
+                  accentColor: value,
+                })
+              }
+              value={form.settings.theme.accentColor}
+            />
+            <ColorField
+              label="Fon rəngi"
+              onChange={(value) =>
+                setNested("settings", "theme", {
+                  ...form.settings.theme,
+                  backgroundColor: value,
+                })
+              }
+              value={form.settings.theme.backgroundColor}
+            />
+            <ColorField
+              label="Kart rəngi"
+              onChange={(value) =>
+                setNested("settings", "theme", {
+                  ...form.settings.theme,
+                  surfaceColor: value,
+                })
+              }
+              value={form.settings.theme.surfaceColor}
+            />
+          </div>
+          <div className="mt-4 max-w-sm">
+            <Select
+              label="Şrift xarakteri"
+              onChange={(value) =>
+                setNested("settings", "theme", {
+                  ...form.settings.theme,
+                  fontFamily: value,
+                })
+              }
+              options={[
+                ["MODERN", "Modern və neytral"],
+                ["CLASSIC", "Klassik və ciddi"],
+                ["ROUNDED", "Yumşaq və dostcanlı"],
+              ]}
+              value={form.settings.theme.fontFamily}
+            />
+          </div>
+        </section>
+
+        <section className="border-t border-slate-200 pt-6">
+          <SectionTitle
             description="Axtarış sistemi və sosial paylaşım məlumatları."
             title="SEO"
           />
@@ -228,6 +345,49 @@ export function LandingSiteSettingsModal({
         </footer>
       </form>
     </Modal>
+  );
+}
+
+const COLOR_PRESETS = [
+  {
+    name: "Texno enerji",
+    primary: "#f97316",
+    accent: "#ef4444",
+    background: "#fff7ed",
+    surface: "#ffffff",
+  },
+  {
+    name: "Smart indigo",
+    primary: "#4f46e5",
+    accent: "#06b6d4",
+    background: "#f8fafc",
+    surface: "#ffffff",
+  },
+  {
+    name: "Emerald biznes",
+    primary: "#059669",
+    accent: "#14b8a6",
+    background: "#f0fdf4",
+    surface: "#ffffff",
+  },
+];
+
+function ColorField({ label, onChange, value }) {
+  return (
+    <label className="block text-sm font-bold text-slate-700">
+      {label}
+      <span className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
+        <input
+          className="size-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+          onChange={(event) => onChange(event.target.value)}
+          type="color"
+          value={value}
+        />
+        <span className="text-xs font-semibold uppercase text-slate-500">
+          {value}
+        </span>
+      </span>
+    </label>
   );
 }
 

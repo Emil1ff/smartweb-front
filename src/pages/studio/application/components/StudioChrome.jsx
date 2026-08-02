@@ -4,7 +4,7 @@ import {
   CheckCircle2,
   Database,
   Eye,
-  LayoutDashboard,
+  Globe2,
   LoaderCircle,
   Rocket,
 } from "lucide-react";
@@ -41,7 +41,7 @@ export function StudioChrome({ application, builder, section, children }) {
         application.id,
         { ttlSeconds: 300 },
       );
-      const path = response.data.previewToken.runtimePath;
+      const path = `${response.data.previewToken.runtimePath.replace(/\/$/, "")}/site`;
       if (tab) tab.location.href = path;
       else window.location.href = path;
     } catch (error) {
@@ -173,11 +173,11 @@ export function StudioChrome({ application, builder, section, children }) {
               {published && (
                 <Button
                   onClick={() =>
-                    window.open(`/app/${application.id}`, "_blank")
+                    window.open(`/app/${application.id}/site`, "_blank")
                   }
                   variant="secondary"
                 >
-                  <LayoutDashboard className="size-4" />
+                  <Globe2 className="size-4" />
                   Canlı saytı aç
                 </Button>
               )}
