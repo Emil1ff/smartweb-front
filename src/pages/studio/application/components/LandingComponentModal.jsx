@@ -1,13 +1,17 @@
-import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import {
   compactLandingConfig,
   componentDefinition,
+  landingAssetUrl,
 } from "@/features/landing/landingComponents";
+import { filesApi } from "@/services/api";
 
 export function LandingComponentModal({
+  applicationId,
   component,
   onClose,
   onSave,
@@ -21,8 +25,71 @@ export function LandingComponentModal({
     structuredClone(component.config ?? {}),
   );
   const [error, setError] = useState("");
+  const language = useSelector((state) => state.ui.language);
+  const token = useSelector((state) => state.auth.tokens?.accessToken);
+  const [assets, setAssets] = useState([]);
+  const [mediaState, setMediaState] = useState({
+    loading: true,
+    uploading: false,
+  });
+
+  useEffect(() => {
+    let active = true;
+    filesApi
+      .list(language, token, applicationId)
+      .then((response) => {
+        if (active)
+          setAssets(
+            (response.data.assets ?? []).filter(
+              (asset) =>
+                asset.access === "APPLICATION_PUBLIC" &&
+                asset.mimeType?.startsWith("image/"),
+            ),
+          );
+      })
+      .catch((cause) => active && setError(cause.message))
+      .finally(() =>
+        active &&
+        setMediaState((state) => ({ ...state, loading: false })),
+      );
+    return () => {
+      active = false;
+    };
+  }, [applicationId, language, token]);
+
+  async function uploadImage(file) {
+    if (!file) return null;
+    setError("");
+    setMediaState((state) => ({ ...state, uploading: true }));
+    try {
+      const response = await filesApi.upload(
+        language,
+        token,
+        applicationId,
+        file,
+        { access: "APPLICATION_PUBLIC" },
+      );
+      const asset = response.data.asset;
+      setAssets((current) => [
+        asset,
+        ...current.filter(({ id }) => id !== asset.id),
+      ]);
+      return asset.id;
+    } catch (cause) {
+      setError(cause.message);
+      return null;
+    } finally {
+      setMediaState((state) => ({ ...state, uploading: false }));
+    }
+  }
   const set = (key, value) =>
     setConfig((current) => ({ ...current, [key]: value }));
+  const setMedia = (key, legacyKey, value) =>
+    setConfig((current) => {
+      const next = { ...current, [key]: value };
+      delete next[legacyKey];
+      return next;
+    });
   const setAction = (key, value) =>
     setConfig((current) => {
       const next = { ...current };
@@ -67,9 +134,11 @@ export function LandingComponentModal({
         </div>
         <ComponentFields
           config={config}
+          media={{ applicationId, assets, language, mediaState, uploadImage }}
           pages={pages}
           sections={sections}
           set={set}
+          setMedia={setMedia}
           setAction={setAction}
           structureMode={structureMode}
           type={component.type}
@@ -91,9 +160,11 @@ export function LandingComponentModal({
 function ComponentFields({
   type,
   config,
+  media,
   pages,
   sections,
   set,
+  setMedia,
   setAction,
   structureMode,
 }) {
@@ -111,8 +182,10 @@ function ComponentFields({
           <Field
             help="https:// və ya saytdaxili / ünvan."
             label="Loqo URL-i"
-            onChange={(value) => set("logoUrl", value)}
-            value={config.logoUrl ?? ""}
+            mediaLabel="Loqo faylı"
+            onChange={(value) => setMedia("logoAssetId", "logoUrl", value)}
+            value={config.logoAssetId ?? ""}
+            {...media}
           />
         </div>
         <Field
@@ -165,8 +238,10 @@ function ComponentFields({
           <Field
             help="https:// və ya saytdaxili / ünvan."
             label="Şəkil URL-i"
-            onChange={(value) => set("imageUrl", value)}
-            value={config.imageUrl ?? ""}
+            mediaLabel="Hero şəkli"
+            onChange={(value) => setMedia("imageAssetId", "imageUrl", value)}
+            value={config.imageAssetId ?? ""}
+            {...media}
           />
           <Field
             label="Şəkil üçün alt mətn"
@@ -199,8 +274,10 @@ function ComponentFields({
         <Field
           help="https:// və ya saytdaxili / ünvan."
           label="Şəkil URL-i"
-          onChange={(value) => set("src", value)}
-          value={config.src ?? ""}
+          mediaLabel="Şəkil faylı"
+          onChange={(value) => setMedia("assetId", "src", value)}
+          value={config.assetId ?? ""}
+          {...media}
         />
         <Field
           label="Alt mətn"
@@ -318,6 +395,7 @@ function ComponentFields({
         <ColumnsField config={config} set={set} />
         <TestimonialList
           items={config.items}
+          media={media}
           onChange={(items) => set("items", items)}
         />
       </>
@@ -722,7 +800,7 @@ function CardList({
   );
 }
 
-function TestimonialList({ items = [], onChange }) {
+function TestimonialList({ items = [], onChange, media }) {
   const rows = Array.isArray(items) ? items : [];
   return (
     <Repeater
@@ -732,7 +810,7 @@ function TestimonialList({ items = [], onChange }) {
       onAdd={() =>
         onChange([
           ...rows,
-          { quote: "", name: "", role: "", avatarUrl: "" },
+          { quote: "", name: "", role: "", avatarAssetId: "" },
         ])
       }
     >
@@ -774,10 +852,12 @@ function TestimonialList({ items = [], onChange }) {
           </div>
           <Field
             label="Avatar URL-i"
+            mediaLabel="Avatar faylı"
             onChange={(value) =>
-              updateItem(rows, index, { ...item, avatarUrl: value }, onChange)
+              updateItem(rows, index, withoutLegacyAvatar(item, value), onChange)
             }
-            value={item.avatarUrl ?? ""}
+            value={item.avatarAssetId ?? ""}
+            {...media}
           />
         </RepeaterRow>
       ))}
@@ -963,7 +1043,15 @@ function RepeaterRow({ children, disableRemove = false, onRemove }) {
   );
 }
 
-function Field({ help, label, onChange, ...props }) {
+function Field({ help, label, mediaLabel, onChange, ...props }) {
+  if (mediaLabel)
+    return (
+      <MediaAssetField
+        label={mediaLabel}
+        onChange={onChange}
+        {...props}
+      />
+    );
   return (
     <label className="block text-sm font-bold text-slate-700">
       {label}
@@ -978,6 +1066,86 @@ function Field({ help, label, onChange, ...props }) {
         </span>
       )}
     </label>
+  );
+}
+
+function MediaAssetField({
+  applicationId,
+  assets = [],
+  label,
+  language,
+  mediaState,
+  onChange,
+  uploadImage,
+  value,
+}) {
+  const selected = assets.find((asset) => asset.id === value);
+
+  async function upload(event) {
+    const file = event.target.files?.[0];
+    const assetId = await uploadImage(file);
+    if (assetId) onChange(assetId);
+    event.target.value = "";
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold text-slate-700">{label}</p>
+          <p className="mt-1 text-xs text-slate-400">
+            Fayl tətbiqin media kitabxanasında saxlanılır.
+          </p>
+        </div>
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-50 px-3 text-xs font-black text-indigo-700">
+          <ImagePlus className="size-4" />
+          {mediaState?.uploading ? "Yüklənir..." : "Yeni şəkil"}
+          <input
+            accept="image/*"
+            className="hidden"
+            disabled={mediaState?.uploading}
+            onChange={upload}
+            type="file"
+          />
+        </label>
+      </div>
+      {selected && (
+        <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+          <img
+            alt=""
+            className="size-14 rounded-lg object-cover"
+            src={landingAssetUrl(applicationId, selected.id, language)}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold">{selected.originalName}</p>
+            <p className="text-xs text-slate-400">Seçilmiş fayl</p>
+          </div>
+          <button
+            aria-label="Şəkli çıxart"
+            className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-white"
+            onClick={() => onChange("")}
+            type="button"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+      <select
+        className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm"
+        disabled={mediaState?.loading}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        <option value="">
+          {mediaState?.loading ? "Kitabxana yüklənir..." : "Şəkil seçilməyib"}
+        </option>
+        {assets.map((asset) => (
+          <option key={asset.id} value={asset.id}>
+            {asset.originalName}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
@@ -1024,6 +1192,12 @@ function ErrorMessage({ message }) {
 
 function updateItem(items, index, value, onChange) {
   onChange(items.map((item, itemIndex) => (itemIndex === index ? value : item)));
+}
+
+function withoutLegacyAvatar(item, avatarAssetId) {
+  const next = { ...item, avatarAssetId };
+  delete next.avatarUrl;
+  return next;
 }
 
 function uniqueOptions(value) {

@@ -9,6 +9,7 @@ import {
 import { useState } from "react";
 import {
   landingPageHref,
+  landingAssetUrl,
   landingSectionId,
   safeLandingImage,
 } from "@/features/landing/landingComponents";
@@ -22,6 +23,8 @@ export function LandingRenderer({
   pageHref = (slug) => `/${slug}`,
   pages = [],
   onSubmit,
+  authHref,
+  language = "az",
 }) {
   const theme = landing?.settings?.theme ?? {};
   const visible = components
@@ -52,6 +55,8 @@ export function LandingRenderer({
               pageHref={pageHref}
               pages={pages}
               onSubmit={onSubmit}
+              authHref={authHref}
+              language={language}
             />
           </div>
         ))
@@ -69,9 +74,12 @@ export function LandingComponent({
   pageHref = (slug) => `/${slug}`,
   pages = [],
   onSubmit,
+  authHref,
+  language = "az",
 }) {
   const config = component.config ?? {};
-  const navigation = { pageHref, pages };
+  const navigation = { authHref, pageHref, pages };
+  const media = { applicationId: application?.id, language };
   if (component.type === "NAVBAR")
     return (
       <LandingNavbar
@@ -79,20 +87,21 @@ export function LandingComponent({
         config={config}
         fixed={landing?.settings?.navigationBehavior === "FIXED"}
         navigation={navigation}
+        media={media}
       />
     );
   if (component.type === "HERO")
-    return <LandingHero config={config} navigation={navigation} />;
+    return <LandingHero config={config} navigation={navigation} media={media} />;
   if (component.type === "TEXT") return <LandingText config={config} />;
   if (component.type === "IMAGE")
-    return <LandingImage config={config} navigation={navigation} />;
+    return <LandingImage config={config} navigation={navigation} media={media} />;
   if (component.type === "CTA")
     return <LandingCta config={config} navigation={navigation} />;
   if (component.type === "FEATURES")
     return <LandingFeatures config={config} />;
   if (component.type === "FAQ") return <LandingFaq config={config} />;
   if (component.type === "TESTIMONIALS")
-    return <LandingTestimonials config={config} />;
+    return <LandingTestimonials config={config} media={media} />;
   if (component.type === "CONTACT_FORM")
     return (
       <LandingContactForm
@@ -113,9 +122,9 @@ export function LandingComponent({
   return null;
 }
 
-function LandingNavbar({ application, config, fixed, navigation }) {
+function LandingNavbar({ application, config, fixed, navigation, media }) {
   const [open, setOpen] = useState(false);
-  const logo = safeLandingImage(config.logoUrl);
+  const logo = mediaSource(config.logoAssetId, config.logoUrl, media);
   return (
     <header
       className={`z-30 border-b border-slate-200 bg-white/95 px-5 backdrop-blur-xl sm:px-7 ${
@@ -173,8 +182,8 @@ function LandingNavbar({ application, config, fixed, navigation }) {
   );
 }
 
-function LandingHero({ config, navigation }) {
-  const image = safeLandingImage(config.imageUrl);
+function LandingHero({ config, navigation, media }) {
+  const image = mediaSource(config.imageAssetId, config.imageUrl, media);
   const centered = config.alignment === "CENTER";
   const right = config.alignment === "RIGHT";
   return (
@@ -270,8 +279,8 @@ function LandingText({ config }) {
   );
 }
 
-function LandingImage({ config, navigation }) {
-  const source = safeLandingImage(config.src);
+function LandingImage({ config, navigation, media }) {
+  const source = mediaSource(config.assetId, config.src, media);
   if (!source) return null;
   const image = (
     <img
@@ -417,7 +426,7 @@ function LandingFaq({ config }) {
   );
 }
 
-function LandingTestimonials({ config }) {
+function LandingTestimonials({ config, media }) {
   return (
     <section className="bg-slate-950 px-5 py-16 text-white sm:px-7 lg:py-24">
       <div className="mx-auto max-w-7xl">
@@ -440,11 +449,11 @@ function LandingTestimonials({ config }) {
               <Quote className="size-6 text-cyan-300" />
               <p className="mt-5 leading-7 text-slate-200">{item.quote}</p>
               <footer className="mt-6 flex items-center gap-3">
-                {safeLandingImage(item.avatarUrl) ? (
+                {mediaSource(item.avatarAssetId, item.avatarUrl, media) ? (
                   <img
                     alt=""
                     className="size-10 rounded-full object-cover"
-                    src={safeLandingImage(item.avatarUrl)}
+                    src={mediaSource(item.avatarAssetId, item.avatarUrl, media)}
                   />
                 ) : (
                   <span className="grid size-10 place-items-center rounded-full bg-indigo-500 font-black">
@@ -703,6 +712,7 @@ function LandingAction({
     action,
     navigation.pages,
     navigation.pageHref,
+    navigation.authHref,
   );
   return (
     <a
@@ -718,6 +728,13 @@ function LandingAction({
         </>
       )}
     </a>
+  );
+}
+
+function mediaSource(assetId, legacyUrl, media) {
+  return (
+    landingAssetUrl(media?.applicationId, assetId, media?.language) ||
+    safeLandingImage(legacyUrl)
   );
 }
 

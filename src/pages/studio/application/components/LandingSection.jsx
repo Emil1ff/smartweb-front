@@ -356,6 +356,7 @@ export function LandingSection({ application, applicationId }) {
       )}
       {dialog?.type === "component" && (
         <LandingComponentModal
+          applicationId={applicationId}
           component={dialog.component}
           onClose={() => setDialog(null)}
           onSave={(input) =>

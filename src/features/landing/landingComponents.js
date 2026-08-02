@@ -11,6 +11,7 @@ import {
   Navigation,
   Rows3,
 } from "lucide-react";
+import { env } from "@/configs";
 
 export const LANDING_COMPONENTS = [
   {
@@ -159,7 +160,7 @@ export function defaultLandingConfig(
       alignment: "LEFT",
     },
     IMAGE: {
-      src: "",
+      assetId: "",
       alt: "Landing səhifəsi vizualı",
       caption: "",
       fit: "COVER",
@@ -396,13 +397,15 @@ function normalizedPlacement(value = {}, order) {
   };
 }
 
-export function landingPageHref(action, pages, pageHref) {
+export function landingPageHref(action, pages, pageHref, authHref) {
   if (action?.type === "SCROLL_SECTION")
     return action.targetSectionKey
       ? `#${encodeURIComponent(action.targetSectionKey)}`
       : "#";
-  if (action?.type === "AUTH_LOGIN") return "/auth/sign-in";
-  if (action?.type === "AUTH_REGISTER") return "/auth/register";
+  if (action?.type === "AUTH_LOGIN")
+    return authHref?.("login") ?? "#";
+  if (action?.type === "AUTH_REGISTER")
+    return authHref?.("register") ?? "#";
   if (action?.type === "OPEN_URL") return safeLandingImage(action.url) || "#";
   if (action?.type !== "NAVIGATE") return "#";
   const page = (Array.isArray(pages) ? pages : []).find(
@@ -414,6 +417,13 @@ export function landingPageHref(action, pages, pageHref) {
       ? action.targetPageSlug.trim()
       : "");
   return targetPageSlug ? pageHref(targetPageSlug) : "#";
+}
+
+export function landingAssetUrl(applicationId, assetId, language = "az") {
+  if (!applicationId || !assetId) return "";
+  return `${env.apiUrl}/${language}/applications/${encodeURIComponent(
+    applicationId,
+  )}/assets/${encodeURIComponent(assetId)}/public-content`;
 }
 
 export function landingSectionId(component) {

@@ -150,6 +150,7 @@ function LandingRuntime({
     runtime.application?.id ??
     null;
   const pageHref = createPageHref(mode, runtime, pages);
+  const authHref = createAuthHref(mode, applicationId);
 
   async function submitLandingForm(input) {
     if (!applicationId || !runtime.page?.slug)
@@ -238,12 +239,22 @@ function LandingRuntime({
         pageHref={pageHref}
         pages={pages}
         onSubmit={submitLandingForm}
+        authHref={authHref}
+        language={runtime.language ?? language}
       />
       {runtime.landing?.settings?.cookieBanner && cookieVisible && (
         <CookieNotice onClose={() => setCookieVisible(false)} />
       )}
     </div>
   );
+}
+
+function createAuthHref(mode, applicationId) {
+  return (authMode) => {
+    if (!applicationId || mode === "preview") return "#";
+    const base = mode === "hosted" ? "/portal" : `/app/${applicationId}`;
+    return `${base}?auth=${authMode === "register" ? "register" : "login"}`;
+  };
 }
 
 function PreviewBanner({

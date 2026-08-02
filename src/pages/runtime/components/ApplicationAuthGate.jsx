@@ -164,6 +164,11 @@ export function ApplicationAuthGate({
         applicationId={applicationId}
         registrationPublic={registrationPublic}
         returnLocation={location}
+        initialMode={
+          new URLSearchParams(location.search).get("auth") === "register"
+            ? "register"
+            : "login"
+        }
       />
     );
   if (status === "verification")
@@ -188,11 +193,12 @@ function ApplicationAuth({
   applicationId,
   registrationPublic,
   returnLocation,
+  initialMode = "login",
 }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(initialMode);
   const [login, setLogin] = useState({ identifier: "", password: "" });
   const [register, setRegister] = useState(emptyRegistration);
   const [state, setState] = useState({
