@@ -13,7 +13,8 @@ export const applicationsApi = {
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
   remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
   domains: (language, token, applicationId) => http(`${base(language, applicationId)}/domains`, { token }),
-  catalog: (language, token) => http(`/${language}/application-catalog`, { token }),
+  catalog: (language, token, signal) =>
+    http(`/${language}/application-catalog`, { token, signal }),
 };
 
 export const builderApi = {

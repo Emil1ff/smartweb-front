@@ -1,8 +1,9 @@
-import { LayoutDashboard, PanelsTopLeft } from "lucide-react";
-import { useState } from "react";
+import { Check, LayoutDashboard, PanelsTopLeft, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { applicationsApi } from "@/services/api";
 import { createApplication } from "@/store/slices/applicationsSlice";
 
 function initialForm(workspace) {
@@ -30,9 +31,50 @@ export function ApplicationFormModal({
     (state) => state.applications.mutationStatus === "loading",
   );
   const error = useSelector((state) => state.applications.error);
+  const language = useSelector((state) => state.ui.language);
+  const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [form, setForm] = useState(() => initialForm(workspace));
+  const [catalog, setCatalog] = useState({
+    status: "loading",
+    templates: [],
+    themes: [],
+    error: "",
+  });
   const set = (name, value) =>
     setForm((current) => ({ ...current, [name]: value }));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCatalog((current) => ({ ...current, status: "loading", error: "" }));
+    applicationsApi
+      .catalog(language, token, controller.signal)
+      .then((response) => {
+        const templates = response.data.templates ?? [];
+        const themes = response.data.themes ?? [];
+        setCatalog({ status: "ready", templates, themes, error: "" });
+        setForm((current) => ({
+          ...current,
+          templateKey:
+            templates.some((item) => item.key === current.templateKey)
+              ? current.templateKey
+              : templates[0]?.key ?? "blank",
+          themeKey:
+            themes.some((item) => item.key === current.themeKey)
+              ? current.themeKey
+              : themes[0]?.key ?? "smart-light",
+        }));
+      })
+      .catch((catalogError) => {
+        if (catalogError.name === "AbortError") return;
+        setCatalog({
+          status: "failed",
+          templates: [],
+          themes: [],
+          error: catalogError.message,
+        });
+      });
+    return () => controller.abort();
+  }, [language, token]);
 
   async function submit(event) {
     event.preventDefault();
@@ -76,6 +118,74 @@ export function ApplicationFormModal({
           required
           value={form.name}
         />
+
+        <fieldset>
+          <legend className="flex items-center gap-2 text-sm font-black text-slate-900">
+            <Sparkles className="size-4 text-indigo-600" />
+            Hazır dashboard şablonu
+          </legend>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Şablon ilk paneli, səhifələri və uyğun komponentləri birlikdə qurur;
+            sonradan hamısını ayrıca dəyişə bilərsiniz.
+          </p>
+          {catalog.status === "loading" ? (
+            <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+              Şablon kataloqu hazırlanır...
+            </p>
+          ) : catalog.templates.length ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {catalog.templates.map((template) => {
+                const selected = form.templateKey === template.key;
+                return (
+                  <label
+                    className={`cursor-pointer rounded-2xl border p-4 transition ${
+                      selected
+                        ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                    key={template.key}
+                  >
+                    <input
+                      checked={selected}
+                      className="sr-only"
+                      name="dashboardTemplate"
+                      onChange={() => set("templateKey", template.key)}
+                      type="radio"
+                    />
+                    <span className="flex items-start justify-between gap-3">
+                      <span>
+                        <span className="block font-black text-slate-900">
+                          {template.name}
+                        </span>
+                        <span className="mt-1 block text-xs leading-5 text-slate-500">
+                          {template.description || "Hazır dashboard strukturu"}
+                        </span>
+                      </span>
+                      {selected && (
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">
+                          <Check className="size-3.5" />
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-xl bg-amber-50 p-4 text-xs text-amber-800">
+              {catalog.error || "Aktiv dashboard şablonu tapılmadı."}
+            </p>
+          )}
+        </fieldset>
+
+        {catalog.themes.length > 0 && (
+          <Select
+            label="Başlanğıc dizaynı"
+            onChange={(value) => set("themeKey", value)}
+            options={catalog.themes.map((theme) => [theme.key, theme.name])}
+            value={form.themeKey}
+          />
+        )}
         <Field
           label="Slug (boş saxlasanız avtomatik yaranır)"
           onChange={(value) => set("slug", value)}
