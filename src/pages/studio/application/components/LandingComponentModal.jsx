@@ -435,9 +435,9 @@ function ComponentFields({
           onChange={(value) => set("privacyText", value)}
           value={config.privacyText ?? ""}
         />
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
-          Mesaj qəbul edən public endpoint hazır deyil. Canlı form saxta uğur
-          göstərməyəcək və göndərmə düyməsi deaktiv qalacaq.
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
+          Canlı saytda göndərilən məlumatlar təhlükəsiz landing endpoint-i ilə
+          saxlanılır və Studio-dakı “Mesajlar” bölməsindən idarə olunur.
         </p>
       </>
     );
