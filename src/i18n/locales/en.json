@@ -1,4 +1,17 @@
 {
+  "common": {
+    "pagination": {
+      "empty": "0 results",
+      "range": "{{first}}–{{last}} / {{total}} results",
+      "cursorRange": "{{first}}–{{last}} results",
+      "rows": "Rows",
+      "rowsAria": "Rows per page",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{page}}",
+      "pageOf": "Page {{page}} / {{pages}}"
+    }
+  },
   "auth": {
     "shell": {
       "memberPortal": "SmartWeb account center",

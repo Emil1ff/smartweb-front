@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
+import { CursorTablePagination } from "@/components/ui/TablePagination";
 import { fetchRoles } from "@/store/slices/iamSlice";
 import {
   deleteUser,
@@ -25,7 +26,7 @@ import { UserRolesModal } from "./components/UserRolesModal";
 export function UsersPage() {
   const dispatch = useDispatch();
   const language = useSelector((state) => state.ui.language);
-  const { items, status, mutationStatus, error } = useSelector(
+  const { items, pagination, status, mutationStatus, error } = useSelector(
     (state) => state.users,
   );
   const [filters, setFilters] = useState({
@@ -35,13 +36,32 @@ export function UsersPage() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [rolesUser, setRolesUser] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [cursors, setCursors] = useState([null]);
 
   useEffect(() => {
-    dispatch(fetchUsers({ search: "", status: "", includeDeleted: false }));
+    dispatch(fetchUsers({ search: "", status: "", includeDeleted: false, limit: 20 }));
     dispatch(fetchRoles());
   }, [dispatch, language]);
   function reload() {
-    dispatch(fetchUsers(filters));
+    dispatch(fetchUsers({ ...filters, limit: pageSize, cursor: cursors[page - 1] }));
+  }
+  async function changePage(nextPage) {
+    const cursor = nextPage === page + 1 ? pagination?.nextCursor : cursors[nextPage - 1];
+    if (nextPage > 1 && !cursor) return;
+    await dispatch(fetchUsers({ ...filters, limit: pageSize, cursor })).unwrap();
+    setCursors((current) => {
+      const next = [...current];
+      next[nextPage - 1] = cursor ?? null;
+      return next;
+    });
+    setPage(nextPage);
+  }
+  function resetAndLoad(nextFilters = filters, nextPageSize = pageSize) {
+    setPage(1);
+    setCursors([null]);
+    dispatch(fetchUsers({ ...nextFilters, limit: nextPageSize }));
   }
   async function action(user, name, body) {
     try {
@@ -86,7 +106,7 @@ export function UsersPage() {
         className="dashboard-toolbar mb-4 grid gap-3 sm:grid-cols-[1fr_180px_auto]"
         onSubmit={(event) => {
           event.preventDefault();
-          reload();
+          resetAndLoad();
         }}
       >
         <label className="relative">
@@ -117,7 +137,7 @@ export function UsersPage() {
             onChange={(e) => {
               const next = { ...filters, includeDeleted: e.target.checked };
               setFilters(next);
-              dispatch(fetchUsers(next));
+              resetAndLoad(next);
             }}
             type="checkbox"
           />
@@ -275,6 +295,17 @@ export function UsersPage() {
               })}
             </tbody>
           </table>
+          <CursorTablePagination
+            hasMore={Boolean(pagination?.hasMore)}
+            onPageChange={(nextPage) => void changePage(nextPage)}
+            onPageSizeChange={(value) => {
+              setPageSize(value);
+              resetAndLoad(filters, value);
+            }}
+            page={page}
+            pageSize={pageSize}
+            rowCount={items.length}
+          />
         </div>
       )}
       {mutationStatus === "loading" && (

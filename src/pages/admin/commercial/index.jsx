@@ -10,6 +10,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useTablePagination } from "@/hooks/useTablePagination";
 import { platformBillingApi } from "@/services/api";
 
 const tabs = [
@@ -172,8 +174,9 @@ function PlanCard({ plan, onSave }) {
 }
 
 function Transactions({ transactions, run, language, token }) {
+  const pagination = useTablePagination(transactions, 20);
   if (!transactions.length) return <Empty text="Hələ ödəniş əməliyyatı yoxdur." />;
-  return <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-4">Workspace</th><th className="p-4">Provider</th><th className="p-4">Məbləğ</th><th className="p-4">Status</th><th className="p-4">Tarix</th><th className="p-4" /></tr></thead><tbody>{transactions.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-4 font-bold">{item.workspace?.name}</td><td className="p-4">{item.provider.key}</td><td className="p-4">{(item.amountMinor / 100).toFixed(2)} {item.currency}</td><td className="p-4"><Status value={item.status} /></td><td className="p-4 text-slate-500">{new Date(item.createdAt).toLocaleString()}</td><td className="p-4">{item.provider.key === "MANUAL" && item.status === "PENDING" && <Button onClick={() => run(() => platformBillingApi.confirmManual(language, token, item.id, item.version), "Ödəniş təsdiqləndi və plan aktivləşdi.")}>Təsdiqlə</Button>}</td></tr>)}</tbody></table></div></section>;
+  return <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-4">Workspace</th><th className="p-4">Provider</th><th className="p-4">Məbləğ</th><th className="p-4">Status</th><th className="p-4">Tarix</th><th className="p-4" /></tr></thead><tbody>{pagination.rows.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-4 font-bold">{item.workspace?.name}</td><td className="p-4">{item.provider.key}</td><td className="p-4">{(item.amountMinor / 100).toFixed(2)} {item.currency}</td><td className="p-4"><Status value={item.status} /></td><td className="p-4 text-slate-500">{new Date(item.createdAt).toLocaleString()}</td><td className="p-4">{item.provider.key === "MANUAL" && item.status === "PENDING" && <Button onClick={() => run(() => platformBillingApi.confirmManual(language, token, item.id, item.version), "Ödəniş təsdiqləndi və plan aktivləşdi.")}>Təsdiqlə</Button>}</td></tr>)}</tbody></table></div><TablePagination {...pagination} /></section>;
 }
 
 function Domains({ domains, run, language, token }) {

@@ -19,10 +19,11 @@ export const fetchUsers = createAsyncThunk(
   async (filters = {}, { getState, rejectWithValue, signal }) => {
     const { language, token } = context(getState);
     const query = new URLSearchParams({
-      limit: "50",
+      limit: String(filters.limit ?? 20),
       sortBy: "createdAt",
       sortOrder: "desc",
     });
+    if (filters.cursor) query.set("cursor", filters.cursor);
     if (filters.search) query.set("search", filters.search);
     if (filters.status) query.set("status", filters.status);
     if (filters.includeDeleted) query.set("includeDeleted", "true");

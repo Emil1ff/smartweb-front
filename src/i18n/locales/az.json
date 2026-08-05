@@ -1,4 +1,17 @@
 {
+  "common": {
+    "pagination": {
+      "empty": "0 nəticə",
+      "range": "{{first}}–{{last}} / {{total}} nəticə",
+      "cursorRange": "{{first}}–{{last}} nəticə",
+      "rows": "Sətir",
+      "rowsAria": "Səhifədə sətir sayı",
+      "previous": "Əvvəlki səhifə",
+      "next": "Növbəti səhifə",
+      "page": "Səhifə {{page}}",
+      "pageOf": "Səhifə {{page}} / {{pages}}"
+    }
+  },
   "auth": {
     "shell": {
       "memberPortal": "SmartWeb hesab mərkəzi",

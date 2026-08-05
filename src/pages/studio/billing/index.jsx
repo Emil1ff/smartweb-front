@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useTablePagination } from "@/hooks/useTablePagination";
 import { workspaceBillingApi } from "@/services/api";
 
 export default function WorkspaceBillingPage() {
@@ -65,8 +67,8 @@ export default function WorkspaceBillingPage() {
     }
   }
 
+  const invoicePagination = useTablePagination(data?.invoices ?? [], 10);
   if (state.loading && !data) return <div className="grid min-h-96 place-items-center"><LoaderCircle className="size-8 animate-spin text-indigo-600" /></div>;
-
   const effectiveCode = data?.effectivePlan?.code;
   return <div className="dashboard-page">
     <Link className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-indigo-600" to="/studio/workspaces"><ArrowLeft className="size-4" /> İş sahələrinə qayıt</Link>
@@ -97,7 +99,7 @@ export default function WorkspaceBillingPage() {
 
     <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-slate-100"><ReceiptText className="size-4" /></span><div><h2 className="font-black">Son hesablar</h2><p className="text-xs text-slate-500">Ödəniş və aktivləşmə tarixçəsi</p></div></div>
-      <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="py-3">Nömrə</th><th>Plan</th><th>Məbləğ</th><th>Status</th><th>Tarix</th></tr></thead><tbody>{(data?.invoices ?? []).map((invoice) => <tr className="border-t border-slate-100" key={invoice.id}><td className="py-3 font-mono text-xs">{invoice.number}</td><td>{invoice.plan?.name}</td><td>{(invoice.totalMinor / 100).toFixed(2)} {invoice.currency}</td><td><strong>{invoice.status}</strong></td><td className="text-slate-500">{new Date(invoice.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>{!data?.invoices?.length && <p className="py-8 text-center text-sm text-slate-500">Hələ hesab yaradılmayıb.</p>}</div>
+      <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="py-3">Nömrə</th><th>Plan</th><th>Məbləğ</th><th>Status</th><th>Tarix</th></tr></thead><tbody>{invoicePagination.rows.map((invoice) => <tr className="border-t border-slate-100" key={invoice.id}><td className="py-3 font-mono text-xs">{invoice.number}</td><td>{invoice.plan?.name}</td><td>{(invoice.totalMinor / 100).toFixed(2)} {invoice.currency}</td><td><strong>{invoice.status}</strong></td><td className="text-slate-500">{new Date(invoice.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>{!data?.invoices?.length && <p className="py-8 text-center text-sm text-slate-500">Hələ hesab yaradılmayıb.</p>}<TablePagination {...invoicePagination} /></div>
     </section>
   </div>;
 }

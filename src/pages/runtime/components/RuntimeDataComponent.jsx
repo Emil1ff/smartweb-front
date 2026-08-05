@@ -773,10 +773,10 @@ export function RuntimeDataComponent({
             </tbody>
           </table>
         </div>
-        {mode !== "preview" && pagination.pages > 1 && (
+        {pagination.pages >= 1 && (
           <footer className="flex items-center justify-between border-t border-slate-200 px-5 py-3">
             <p className="text-xs font-bold text-slate-400">
-              Səhifə {pagination.page} / {pagination.pages}
+              {pagination.total} qeyd · Səhifə {pagination.page} / {pagination.pages}
             </p>
             <div className="flex gap-2">
               <Icon
