@@ -14,6 +14,7 @@ function reject(error, rejectWithValue) {
     code: error.code,
     status: error.status,
     message: error.message,
+    checks: error.payload?.checks,
   });
 }
 

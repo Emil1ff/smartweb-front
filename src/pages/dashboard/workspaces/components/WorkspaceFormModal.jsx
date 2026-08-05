@@ -54,6 +54,7 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
     (state) => state.workspaces.mutationStatus,
   );
   const [error, setError] = useState("");
+  const [deletedConflict, setDeletedConflict] = useState(null);
   const [form, setForm] = useState({
     name: workspace?.name ?? "",
     slug: workspace?.slug ?? "",
@@ -64,6 +65,7 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   async function submit(event) {
     event.preventDefault();
     setError("");
+    setDeletedConflict(null);
     const name = form.name.trim();
     if (!name) {
       setError("Ad boş ola bilməz.");
@@ -90,6 +92,36 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
       };
       if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
       const created = await dispatch(createWorkspace(input)).unwrap();
+      onClose();
+      onCreated?.(created);
+    } catch (requestError) {
+      if (requestError?.code === "WORKSPACE_DELETED_NAME_CONFLICT") {
+        setDeletedConflict({
+          input: {
+            name,
+            type: form.type,
+            panelMode: form.panelMode,
+            ...(form.slug.trim()
+              ? { slug: form.slug.trim().toLowerCase() }
+              : {}),
+          },
+          workspace: requestError.checks,
+        });
+        return;
+      }
+      setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
+    }
+  }
+
+  async function resolveDeletedConflict(conflictResolution) {
+    setError("");
+    try {
+      const created = await dispatch(
+        createWorkspace({
+          ...deletedConflict.input,
+          conflictResolution,
+        }),
+      ).unwrap();
       onClose();
       onCreated?.(created);
     } catch (requestError) {
@@ -215,6 +247,39 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
               Məlumat və giriş sərhədlərini qorumaq üçün bu seçim sonradan
               dəyişdirilmir.
             </p>
+          </div>
+        )}
+
+        {deletedConflict && (
+          <div
+            className="rounded-2xl border border-amber-200 bg-amber-50 p-4"
+            role="alert"
+          >
+            <p className="font-semibold text-amber-950">
+              “{deletedConflict.workspace?.name ?? form.name}” adlı iş sahəsi
+              əvvəllər yaradılıb və silinib.
+            </p>
+            <p className="mt-1 text-sm leading-6 text-amber-800">
+              Silinmiş iş sahəsini bərpa edə və ya eyni adla tamamilə yeni iş
+              sahəsi yarada bilərsiniz.
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Button
+                disabled={mutationStatus === "loading"}
+                onClick={() => resolveDeletedConflict("RESTORE")}
+                type="button"
+                variant="secondary"
+              >
+                Bəli, bərpa et
+              </Button>
+              <Button
+                disabled={mutationStatus === "loading"}
+                onClick={() => resolveDeletedConflict("CREATE_NEW")}
+                type="button"
+              >
+                Xeyr, yeni olaraq yarat
+              </Button>
+            </div>
           </div>
         )}
 
