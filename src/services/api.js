@@ -109,3 +109,4 @@ export { applicationAccessApi } from "./api/access";
 export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";
 export { capabilitiesApi } from "./api/capabilities";
+export { platformBillingApi, workspaceBillingApi } from "./api/billing";

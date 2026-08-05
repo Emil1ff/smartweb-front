@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  CreditCard,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -256,6 +257,21 @@ export function WorkspacesPage({ adminMode = false }) {
                           Aç və davam et
                           <ArrowRight className="size-4" />
                         </Button>
+                        {workspace.membershipRole === "OWNER" && (
+                          <Button
+                            aria-label={`${workspace.name} plan və ödəniş`}
+                            disabled={isBootstrapping}
+                            onClick={() =>
+                              navigate(
+                                `/studio/workspaces/${workspace.id}/billing`,
+                              )
+                            }
+                            variant="secondary"
+                          >
+                            <CreditCard className="size-4" />
+                            Plan
+                          </Button>
+                        )}
                         <Button
                           disabled={isBootstrapping}
                           onClick={() => setEditor(workspace)}

@@ -32,7 +32,10 @@ export const studioNavigationGroups = [
   },
   {
     label: "Yayımlama",
-    items: [["publish", "Önizləmə və yayım", Rocket]],
+    items: [
+      ["publish", "Önizləmə və yayım", Rocket],
+      ["domains", "Domen və ünvan", Globe2],
+    ],
   },
   {
     label: "Sistem",
