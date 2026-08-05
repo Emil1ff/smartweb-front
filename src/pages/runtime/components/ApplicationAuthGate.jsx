@@ -198,6 +198,7 @@ function ApplicationAuth({
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
+  const [googleEnabled, setGoogleEnabled] = useState(env.googleOAuthEnabled);
   const [mode, setMode] = useState(initialMode);
   const [login, setLogin] = useState({ identifier: "", password: "" });
   const [register, setRegister] = useState(emptyRegistration);
@@ -207,6 +208,20 @@ function ApplicationAuth({
     success: "",
   });
   const name = application?.name ?? "Bu tətbiq";
+
+  useEffect(() => {
+    let active = true;
+    authApi.googleStatus(language)
+      .then((response) => {
+        if (active) setGoogleEnabled(Boolean(response.data?.enabled));
+      })
+      .catch(() => {
+        if (active) setGoogleEnabled(env.googleOAuthEnabled);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   async function submitLogin(event) {
     event.preventDefault();
@@ -355,7 +370,7 @@ function ApplicationAuth({
               </div>
               <button
                 className="h-12 w-full rounded-xl border border-slate-200 text-sm font-black text-slate-700 disabled:opacity-40"
-                disabled={!env.googleOAuthEnabled}
+                disabled={!googleEnabled}
                 onClick={() =>
                   window.location.assign(
                     `${env.apiUrl}/${language}/auth/google`,

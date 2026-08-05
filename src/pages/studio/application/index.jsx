@@ -21,6 +21,7 @@ import { SchemaDeletionDialog } from "./components/SchemaDeletionDialog";
 import { CapabilitiesSection } from "./components/CapabilitiesSection";
 import { studioNavigation } from "./studioNavigation";
 import { DomainsSection } from "./components/DomainsSection";
+import { AiBuilderSection } from "./components/AiBuilderSection";
 
 export function ApplicationStudioPage() {
   const { applicationId, section = "overview" } = useParams();
@@ -173,6 +174,14 @@ function StudioContent({
         builder={builder}
         onCreate={onCreate}
         onOpenPages={onOpenPanelPages}
+      />
+    );
+  if (section === "ai-builder")
+    return (
+      <AiBuilderSection
+        applicationId={applicationId}
+        builder={builder}
+        dispatch={dispatch}
       />
     );
   if (section === "design") return <DesignSection application={application} />;

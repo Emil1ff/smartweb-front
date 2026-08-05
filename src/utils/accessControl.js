@@ -33,6 +33,7 @@ export function hasPermission(user, required = []) {
 }
 
 export function canOpenPage(user, page) {
+  if (page.rootOnly && !isRootUser(user)) return false;
   return hasPermission(user, page.permissions);
 }
 

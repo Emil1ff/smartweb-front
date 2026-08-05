@@ -1,4 +1,4 @@
-import { BellRing, Boxes, CreditCard, FileClock, KeyRound, LayoutDashboard, QrCode, ShieldCheck, Users } from "lucide-react";
+import { BellRing, Boxes, CreditCard, FileClock, KeyRound, LayoutDashboard, PlugZap, QrCode, ShieldCheck, Users } from "lucide-react";
 import {
   AdminAuditPage,
   AdminHomePage,
@@ -13,6 +13,7 @@ import {
   UsersPage,
   WorkspacesPage,
   CommercialCenterPage,
+  IntegrationsCenterPage,
   WorkspaceBillingPage,
 } from "@/configs/dashboardLazyPages";
 import { ApplicationInvitationPage, ForgotPasswordPage, GoogleCallbackPage, RegisterPage, ResetPasswordPage, SignInPage, TwoFactorLoginPage, VerifyEmailPage } from "@/configs/authLazyPages";
@@ -30,7 +31,8 @@ export const routes = [
       { icon: <Users {...icon} />, name: "İstifadəçilər", path: "/users", element: <UsersPage />, permissions: ["Users.View"] },
       { icon: <BellRing {...icon} />, name: "Bildirişlər", path: "/notifications", element: <AdminNotificationsPage />, permissions: ["Notifications.ViewSent", "Notifications.Send"] },
       { icon: <Boxes {...icon} />, name: "Bütün iş sahələri", path: "/workspaces", element: <WorkspacesPage adminMode /> },
-      { icon: <CreditCard {...icon} />, name: "Ödəniş və domenlər", path: "/commercial", element: <CommercialCenterPage /> },
+      { icon: <CreditCard {...icon} />, name: "Ödəniş və domenlər", path: "/commercial", element: <CommercialCenterPage />, rootOnly: true },
+      { icon: <PlugZap {...icon} />, name: "Sistem inteqrasiyaları", path: "/integrations", element: <IntegrationsCenterPage />, rootOnly: true },
       { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },
       { name: "Bildiriş mərkəzi", path: "/notification-center", element: <NotificationsInboxPage />, hidden: true },
     ],
