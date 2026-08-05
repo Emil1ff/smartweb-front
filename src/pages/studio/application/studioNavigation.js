@@ -1,4 +1,5 @@
 import {
+  Bot,
   Database,
   FileText,
   FolderOpen,
@@ -16,6 +17,7 @@ export const studioNavigationGroups = [
     label: "Başlanğıc",
     items: [
       ["overview", "Sistem icmalı", LayoutDashboard],
+      ["ai-builder", "AI ilə sistem qur", Bot],
       ["panels", "Panellər və giriş", PanelsTopLeft],
     ],
   },
@@ -32,7 +34,10 @@ export const studioNavigationGroups = [
   },
   {
     label: "Yayımlama",
-    items: [["publish", "Önizləmə və yayım", Rocket]],
+    items: [
+      ["publish", "Önizləmə və yayım", Rocket],
+      ["domains", "Domen və ünvan", Globe2],
+    ],
   },
   {
     label: "Sistem",

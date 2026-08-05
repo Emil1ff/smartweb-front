@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { env } from "@/configs";
 import routes from "@/routes";
+import { authApi } from "@/services/api";
 import { useAppSelector, useAuth } from "@/store/exports";
 import { getFirstActivePath } from "@/utils/getFirstActivePath";
 import {
@@ -26,6 +27,7 @@ export function SignIn() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
+  const [googleEnabled, setGoogleEnabled] = useState(env.googleOAuthEnabled);
   const [desktopQr, setDesktopQr] = useState(
     () => window.matchMedia("(min-width: 1024px)").matches,
   );
@@ -35,6 +37,20 @@ export function SignIn() {
   useEffect(() => {
     if (returnPath) rememberAuthReturnPath(returnPath);
   }, [returnPath]);
+
+  useEffect(() => {
+    let active = true;
+    authApi.googleStatus(language)
+      .then((response) => {
+        if (active) setGoogleEnabled(Boolean(response.data?.enabled));
+      })
+      .catch(() => {
+        if (active) setGoogleEnabled(env.googleOAuthEnabled);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
@@ -151,13 +167,13 @@ export function SignIn() {
         </div>
         <button
           className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
-          disabled={!env.googleOAuthEnabled}
+          disabled={!googleEnabled}
           onClick={() => {
             if (returnPath) rememberAuthReturnPath(returnPath);
             window.location.assign(`${env.apiUrl}/${language}/auth/google`);
           }}
           title={
-            !env.googleOAuthEnabled
+            !googleEnabled
               ? t("auth.signIn.googleDisabled")
               : undefined
           }

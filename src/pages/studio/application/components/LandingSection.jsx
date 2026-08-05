@@ -1,11 +1,13 @@
 import {
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Check,
   FilePlus2,
   Globe2,
   Inbox,
   Laptop,
+  LayoutTemplate,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -28,6 +30,7 @@ import {
 import { LandingComponent } from "@/features/landing/LandingRenderer";
 import { landingApi, publishingApi } from "@/services/api";
 import {
+  applyLandingTemplate,
   bootstrapLanding,
   createLandingComponent,
   createLandingPage,
@@ -57,6 +60,11 @@ export function LandingSection({ application, applicationId }) {
     status: "idle",
     items: [],
     unread: 0,
+    error: "",
+  });
+  const [analyticsState, setAnalyticsState] = useState({
+    status: "idle",
+    data: null,
     error: "",
   });
 
@@ -134,6 +142,29 @@ export function LandingSection({ application, applicationId }) {
         status: "failed",
         items: [],
         unread: 0,
+        error: error.message,
+      });
+    }
+  }
+
+  async function openAnalytics() {
+    setDialog({ type: "analytics" });
+    setAnalyticsState({ status: "loading", data: null, error: "" });
+    try {
+      const response = await landingApi.analytics(
+        language,
+        token,
+        applicationId,
+      );
+      setAnalyticsState({
+        status: "ready",
+        data: response.data,
+        error: "",
+      });
+    } catch (error) {
+      setAnalyticsState({
+        status: "failed",
+        data: null,
         error: error.message,
       });
     }
@@ -266,14 +297,27 @@ export function LandingSection({ application, applicationId }) {
     );
   }
 
+  async function applyTemplate(input) {
+    return mutation(
+      applyLandingTemplate({
+        applicationId,
+        templateKey: input.templateKey,
+        mode: input.mode,
+        version: landing.site.version,
+      }),
+    );
+  }
+
   return (
     <div className="space-y-5">
       <LandingHeader
         enabled={landing.site.enabled}
         onCreatePage={() => setDialog({ type: "page" })}
+        onAnalytics={openAnalytics}
         onPreview={openPreview}
         onSubmissions={openSubmissions}
         onSettings={() => setDialog({ type: "settings" })}
+        onTemplates={() => setDialog({ type: "templates" })}
         previewing={previewing}
         title={landing.site.title}
         structureMode={landing.site.structureMode}
@@ -356,6 +400,7 @@ export function LandingSection({ application, applicationId }) {
       )}
       {dialog?.type === "component" && (
         <LandingComponentModal
+          applicationId={applicationId}
           component={dialog.component}
           onClose={() => setDialog(null)}
           onSave={(input) =>
@@ -374,6 +419,15 @@ export function LandingSection({ application, applicationId }) {
           structureMode={landing.site.structureMode}
         />
       )}
+      {dialog?.type === "templates" && (
+        <LandingTemplatesModal
+          activeTemplateKey={landing.site.templateKey}
+          onApply={applyTemplate}
+          onClose={() => setDialog(null)}
+          saving={saving}
+          templates={landing.templates}
+        />
+      )}
       {dialog?.type === "add-section" && (
         <LandingAddSectionModal
           componentType={dialog.componentType}
@@ -387,6 +441,12 @@ export function LandingSection({ application, applicationId }) {
           onChangeStatus={changeSubmissionStatus}
           onClose={() => setDialog(null)}
           state={submissionState}
+        />
+      )}
+      {dialog?.type === "analytics" && (
+        <LandingAnalyticsModal
+          onClose={() => setDialog(null)}
+          state={analyticsState}
         />
       )}
     </div>
@@ -560,12 +620,201 @@ function LandingOnboarding({
   );
 }
 
+function LandingTemplatesModal({
+  activeTemplateKey,
+  onApply,
+  onClose,
+  saving,
+  templates,
+}) {
+  const available = Array.isArray(templates) ? templates : [];
+  const [templateKey, setTemplateKey] = useState(
+    available.find((item) => item.key !== "blank")?.key ?? "saas",
+  );
+  const [mode, setMode] = useState("REPLACE");
+  const selected = available.find((item) => item.key === templateKey);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (
+      mode === "REPLACE" &&
+      !window.confirm(
+        "Ana səhifədəki mövcud bölmələr arxivlənəcək və seçilən şablonla əvəz olunacaq. Davam edilsin?",
+      )
+    )
+      return;
+    await onApply({ templateKey, mode });
+  }
+
+  return (
+    <Modal
+      description="Hazır strukturu bütöv tətbiq edin; yaranan bölmələr ayrıca redaktə, sıralama və silmə üçün açıq qalacaq."
+      onClose={onClose}
+      size="wide"
+      title="Hazır landing şablonları"
+    >
+      <form className="space-y-5" onSubmit={submit}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {available.map((template) => {
+            const copy = landingTemplateCopy(template);
+            return (
+            <label
+              className={`cursor-pointer rounded-2xl border p-4 transition ${
+                templateKey === template.key
+                  ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100"
+                  : "border-slate-200 hover:border-slate-300"
+              }`}
+              key={template.key}
+            >
+              <input
+                checked={templateKey === template.key}
+                className="sr-only"
+                name="landingTemplate"
+                onChange={() => setTemplateKey(template.key)}
+                type="radio"
+              />
+              <LandingTemplatePreview templateKey={template.key} />
+              <span className="block font-black">{copy.name}</span>
+              <span className="mt-2 block text-xs leading-5 text-slate-500">
+                {copy.description}
+              </span>
+              <span className="mt-3 inline-flex rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600">
+                {copy.useCase}
+              </span>
+              <span className="mt-3 block text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                {template.sectionCount ?? template.componentTypes?.length ?? 0} bölmə
+                {activeTemplateKey === template.key ? " · Hazırda seçilib" : ""}
+              </span>
+            </label>
+            );
+          })}
+        </div>
+        {templateKey !== "blank" && (
+          <fieldset>
+            <legend className="text-sm font-black">Tətbiq üsulu</legend>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {[
+                ["REPLACE", "Əvəz et", "Mövcud bölmələri arxivlə və təmiz şablon qur."],
+                ["APPEND", "Sonuna əlavə et", "Mövcud bölmələri saxla, şablonu onların sonuna əlavə et."],
+              ].map(([value, label, help]) => (
+                <label className="rounded-xl border border-slate-200 p-3" key={value}>
+                  <span className="flex items-start gap-2">
+                    <input
+                      checked={mode === value}
+                      className="mt-1"
+                      name="templateMode"
+                      onChange={() => setMode(value)}
+                      type="radio"
+                    />
+                    <span>
+                      <span className="block text-sm font-black">{label}</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-500">{help}</span>
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {selected?.key === "texnoland" && (
+          <p className="rounded-xl bg-cyan-50 p-4 text-xs leading-5 text-cyan-900">
+            TexnoLand navbar, hero, haqqımızda, vizual, statistika, xidmətlər,
+            imkanlar, portfolio, rəylər, komanda, tərəfdaşlar, əlaqə və footer
+            bölmələrini birlikdə yaradır. Şəkillər media kitabxanasından seçilir.
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose} type="button" variant="secondary">
+            Ləğv et
+          </Button>
+          <Button disabled={saving || !templateKey} type="submit">
+            {saving ? "Tətbiq edilir..." : "Şablonu tətbiq et"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function LandingTemplatePreview({ templateKey }) {
+  if (templateKey === "blank")
+    return (
+      <span className="mb-4 grid aspect-[16/9] place-items-center rounded-xl border border-dashed border-slate-300 bg-white text-xs font-bold text-slate-400">
+        Boş canvas
+      </span>
+    );
+  const texno = templateKey === "texnoland";
+  return (
+    <span
+      aria-hidden="true"
+      className={`mb-4 block aspect-[16/9] overflow-hidden rounded-xl border ${
+        texno ? "border-orange-200 bg-orange-50" : "border-indigo-200 bg-indigo-50"
+      }`}
+    >
+      <span className={`flex h-[18%] items-center justify-between px-2 ${texno ? "bg-slate-950" : "bg-white"}`}>
+        <span className={`h-2 w-12 rounded ${texno ? "bg-orange-500" : "bg-indigo-500"}`} />
+        <span className="flex gap-1">
+          {[1, 2, 3].map((item) => (
+            <span className={`h-1 w-5 rounded ${texno ? "bg-white/40" : "bg-slate-300"}`} key={item} />
+          ))}
+        </span>
+      </span>
+      <span className={`grid h-[48%] grid-cols-[1.15fr_.85fr] gap-2 p-3 ${texno ? "bg-slate-900" : "bg-gradient-to-br from-indigo-600 to-cyan-500"}`}>
+        <span className="space-y-2 pt-1">
+          <span className={`block h-2 w-14 rounded ${texno ? "bg-orange-500" : "bg-white/50"}`} />
+          <span className="block h-3 w-full rounded bg-white" />
+          <span className="block h-3 w-4/5 rounded bg-white" />
+          <span className="block h-2 w-2/3 rounded bg-white/35" />
+        </span>
+        <span className={`rounded-lg ${texno ? "bg-orange-500/30" : "bg-white/20"}`} />
+      </span>
+      <span className="grid h-[34%] grid-cols-3 gap-2 bg-white p-2">
+        {[1, 2, 3].map((item) => (
+          <span className="rounded-md border border-slate-200 bg-slate-50" key={item} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function landingTemplateCopy(template) {
+  const copies = {
+    blank: {
+      name: "Boş səhifə",
+      description:
+        "Bütün bölmələri özünüz seçin və təqdimat saytını sıfırdan qurun.",
+      useCase: "Tam fərdi quruluş",
+    },
+    saas: {
+      name: "Məhsul təqdimatı",
+      description:
+        "Hero, üstünlüklər, sosial sübut, suallar və əlaqə formu ilə satış yönümlü başlanğıc.",
+      useCase: "SaaS və rəqəmsal məhsul",
+    },
+    texnoland: {
+      name: "Biznes təqdimatı",
+      description:
+        "Haqqımızda, xidmətlər, göstəricilər, portfolio, komanda, tərəfdaşlar və əlaqə daxil tam korporativ sayt.",
+      useCase: "Şirkət və xidmət biznesi",
+    },
+  };
+  return (
+    copies[template.key] ?? {
+      name: template.name,
+      description: template.description || "Hazır landing səhifə quruluşu.",
+      useCase: "Hazır şablon",
+    }
+  );
+}
+
 function LandingHeader({
   enabled,
+  onAnalytics,
   onCreatePage,
   onPreview,
   onSettings,
   onSubmissions,
+  onTemplates,
   previewing,
   structureMode,
   title,
@@ -595,6 +844,14 @@ function LandingHeader({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button onClick={onTemplates} variant="secondary">
+          <LayoutTemplate className="size-4" />
+          Hazır şablonlar
+        </Button>
+        <Button onClick={onAnalytics} variant="secondary">
+          <BarChart3 className="size-4" />
+          Analitika
+        </Button>
         <Button onClick={onSubmissions} variant="secondary">
           <Inbox className="size-4" />
           Mesajlar
@@ -973,6 +1230,148 @@ function LandingSubmissionsModal({ onChangeStatus, onClose, state }) {
         ))}
       </div>
     </Modal>
+  );
+}
+
+function LandingAnalyticsModal({ onClose, state }) {
+  const data = state.data;
+  const totals = data?.totals ?? {
+    pageViews: 0,
+    ctaClicks: 0,
+    formSubmissions: 0,
+  };
+  const maxDaily = Math.max(
+    1,
+    ...(data?.byDay ?? []).map(
+      (item) => item.pageViews + item.ctaClicks + item.formSubmissions,
+    ),
+  );
+  return (
+    <Modal
+      description={
+        data?.range
+          ? `${data.range.from} - ${data.range.to} | \u015e\u0259xsi m\u0259lumat saxlan\u0131lm\u0131r`
+          : "Canl\u0131 landing istifad\u0259sinin m\u0259xfilik y\u00f6n\u00fcml\u00fc hesabat\u0131"
+      }
+      onClose={onClose}
+      size="wide"
+      title={"Landing analitikas\u0131"}
+    >
+      <div className="max-h-[74vh] space-y-6 overflow-y-auto p-6">
+        {state.status === "loading" && (
+          <PageState title={"Analitika y\u00fckl\u0259nir"} type="loading" />
+        )}
+        {state.error && (
+          <p className="rounded-xl bg-rose-50 p-4 text-sm font-bold text-rose-700">
+            {state.error}
+          </p>
+        )}
+        {state.status === "ready" && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <AnalyticsTotal
+                label={"S\u0259hif\u0259 bax\u0131\u015f\u0131"}
+                value={totals.pageViews}
+              />
+              <AnalyticsTotal label={"CTA ke\u00e7idi"} value={totals.ctaClicks} />
+              <AnalyticsTotal
+                label={"Form m\u00fcraci\u0259ti"}
+                value={totals.formSubmissions}
+              />
+            </div>
+            <section className="rounded-2xl border border-slate-200 p-5">
+              <h3 className="font-black text-slate-950">
+                {"G\u00fcnl\u00fck aktivlik"}
+              </h3>
+              {!data.byDay?.length ? (
+                <p className="mt-4 text-sm text-slate-500">
+                  {"Se\u00e7ilmi\u015f d\u00f6vrd\u0259 h\u0259l\u0259 hadis\u0259 qeydi yoxdur."}
+                </p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {data.byDay.map((item) => {
+                    const total =
+                      item.pageViews + item.ctaClicks + item.formSubmissions;
+                    return (
+                      <div
+                        className="grid grid-cols-[90px_minmax(0,1fr)_48px] items-center gap-3 text-xs"
+                        key={item.date}
+                      >
+                        <span className="font-bold text-slate-500">
+                          {item.date.slice(5)}
+                        </span>
+                        <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-400"
+                            style={{ width: `${Math.max(3, (total / maxDaily) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="text-right font-black text-slate-900">
+                          {total}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <AnalyticsList
+                empty={"S\u0259hif\u0259 aktivliyi yoxdur."}
+                items={(data.byPage ?? []).map((item) => ({
+                  key: item.pageKey,
+                  label: item.pageKey,
+                  value: `${item.pageViews} bax\u0131\u015f | ${item.formSubmissions} forma`,
+                }))}
+                title={"S\u0259hif\u0259l\u0259r"}
+              />
+              <AnalyticsList
+                empty={"CTA ke\u00e7idi yoxdur."}
+                items={(data.topActions ?? []).map((item) => ({
+                  key: `${item.componentKey}:${item.actionType}`,
+                  label: item.componentKey,
+                  value: `${item.actionType} | ${item.clicks}`,
+                }))}
+                title={"\u018fn \u00e7ox istifad\u0259 edil\u0259n ke\u00e7idl\u0259r"}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function AnalyticsTotal({ label, value }) {
+  return (
+    <article className="rounded-2xl bg-slate-950 p-5 text-white">
+      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        {label}
+      </p>
+      <p className="mt-3 text-3xl font-black">{value}</p>
+    </article>
+  );
+}
+
+function AnalyticsList({ empty, items, title }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 p-5">
+      <h3 className="font-black text-slate-950">{title}</h3>
+      <div className="mt-4 space-y-2">
+        {!items.length && <p className="text-sm text-slate-500">{empty}</p>}
+        {items.map((item) => (
+          <div
+            className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3"
+            key={item.key}
+          >
+            <span className="truncate text-sm font-bold text-slate-800">
+              {item.label}
+            </span>
+            <span className="shrink-0 text-xs text-slate-500">{item.value}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

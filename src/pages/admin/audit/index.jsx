@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useTablePagination } from "@/hooks/useTablePagination";
 import { platformApi } from "@/services/api";
 
 export default function AdminAuditPage() {
@@ -33,6 +35,7 @@ export default function AdminAuditPage() {
   useEffect(() => {
     load();
   }, [load]);
+  const pagination = useTablePagination(state.events, 20);
   useEffect(() => {
     let timer;
     const refreshFromLiveEvent = () => {
@@ -87,7 +90,7 @@ export default function AdminAuditPage() {
               </tr>
             </thead>
             <tbody>
-              {state.events.map((event) => (
+              {pagination.rows.map((event) => (
                 <tr className="border-t border-slate-100" key={event.id}>
                   <td className="p-4 font-semibold text-slate-800">
                     {event.action}
@@ -111,6 +114,7 @@ export default function AdminAuditPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination {...pagination} />
           {state.events.length === 0 && (
             <p className="p-8 text-center text-sm text-slate-400">
               Audit hadisəsi yoxdur.

@@ -1,4 +1,17 @@
 {
+  "common": {
+    "pagination": {
+      "empty": "0 результатов",
+      "range": "{{first}}–{{last}} / {{total}} результатов",
+      "cursorRange": "{{first}}–{{last}} результатов",
+      "rows": "Строк",
+      "rowsAria": "Строк на странице",
+      "previous": "Предыдущая страница",
+      "next": "Следующая страница",
+      "page": "Страница {{page}}",
+      "pageOf": "Страница {{page}} / {{pages}}"
+    }
+  },
   "auth": {
     "shell": {
       "memberPortal": "Центр аккаунта SmartWeb",

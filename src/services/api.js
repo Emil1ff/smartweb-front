@@ -68,6 +68,7 @@ export const authApi = {
       method: "POST",
       body: { ticket },
     }),
+  googleStatus: (language) => http(`/${language}/auth/google/status`),
 };
 
 export const platformApi = {
@@ -109,3 +110,6 @@ export { applicationAccessApi } from "./api/access";
 export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";
 export { capabilitiesApi } from "./api/capabilities";
+export { platformBillingApi, workspaceBillingApi } from "./api/billing";
+export { platformIntegrationsApi } from "./api/integrations";
+export { aiBuilderApi } from "./api/ai-builder";

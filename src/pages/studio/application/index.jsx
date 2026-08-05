@@ -20,6 +20,8 @@ import { StudioChrome } from "./components/StudioChrome";
 import { SchemaDeletionDialog } from "./components/SchemaDeletionDialog";
 import { CapabilitiesSection } from "./components/CapabilitiesSection";
 import { studioNavigation } from "./studioNavigation";
+import { DomainsSection } from "./components/DomainsSection";
+import { AiBuilderSection } from "./components/AiBuilderSection";
 
 export function ApplicationStudioPage() {
   const { applicationId, section = "overview" } = useParams();
@@ -174,6 +176,14 @@ function StudioContent({
         onOpenPages={onOpenPanelPages}
       />
     );
+  if (section === "ai-builder")
+    return (
+      <AiBuilderSection
+        applicationId={applicationId}
+        builder={builder}
+        dispatch={dispatch}
+      />
+    );
   if (section === "design") return <DesignSection application={application} />;
   if (section === "landing")
     return (
@@ -220,6 +230,8 @@ function StudioContent({
         }
       />
     );
+  if (section === "domains")
+    return <DomainsSection application={application} />;
   if (section === "settings")
     return <SettingsSection application={application} />;
   return null;

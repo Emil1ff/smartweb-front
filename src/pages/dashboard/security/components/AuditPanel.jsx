@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useTablePagination } from "@/hooks/useTablePagination";
 import { authApi } from "@/services/api";
 import { useAppSelector } from "@/store/exports";
 import { InlineFeedback, SecurityCard } from "./SecurityCard";
@@ -31,6 +33,7 @@ export function AuditPanel() {
   useEffect(() => {
     load();
   }, [load]);
+  const pagination = useTablePagination(state.events, 10);
   return (
     <SecurityCard
       action={
@@ -57,7 +60,7 @@ export function AuditPanel() {
               </tr>
             </thead>
             <tbody>
-              {state.events.map((event) => (
+              {pagination.rows.map((event) => (
                 <tr
                   className="border-t border-slate-100 dark:border-slate-800"
                   key={event.id}
@@ -81,6 +84,7 @@ export function AuditPanel() {
               ))}
             </tbody>
           </table>
+          <TablePagination {...pagination} />
           {state.events.length === 0 && (
             <p className="py-4 text-sm text-slate-500">
               {t("security.audit.empty")}

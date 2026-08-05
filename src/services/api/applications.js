@@ -13,7 +13,18 @@ export const applicationsApi = {
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
   remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
   domains: (language, token, applicationId) => http(`${base(language, applicationId)}/domains`, { token }),
-  catalog: (language, token) => http(`/${language}/application-catalog`, { token }),
+  createDomain: (language, token, applicationId, body) =>
+    http(`${base(language, applicationId)}/domains`, { method: "POST", token, body }),
+  rotateDomainChallenge: (language, token, applicationId, domainId, body) =>
+    http(`${base(language, applicationId)}/domains/${domainId}/challenge`, { method: "POST", token, body }),
+  verifyDomain: (language, token, applicationId, domainId, body) =>
+    http(`${base(language, applicationId)}/domains/${domainId}/verify`, { method: "POST", token, body }),
+  updateDomain: (language, token, applicationId, domainId, body) =>
+    http(`${base(language, applicationId)}/domains/${domainId}`, { method: "PATCH", token, body }),
+  removeDomain: (language, token, applicationId, domainId) =>
+    http(`${base(language, applicationId)}/domains/${domainId}`, { method: "DELETE", token }),
+  catalog: (language, token, signal) =>
+    http(`/${language}/application-catalog`, { token, signal }),
 };
 
 export const builderApi = {

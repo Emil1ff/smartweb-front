@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  CalendarClock,
   Clock3,
   PauseCircle,
   PlugZap,
@@ -19,6 +20,7 @@ import {
 } from "@/store/slices/capabilitiesSlice";
 import { fetchApplicationAccess } from "@/store/slices/applicationResourcesSlice";
 import { SectionHeading } from "./DesignSection";
+import { AppointmentCapabilityManager } from "./AppointmentCapabilityManager";
 
 const categoryLabels = {
   COMMUNICATION: "Ünsiyyət",
@@ -41,6 +43,7 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
   const capabilities = useSelector((state) => state.capabilities);
   const roles = useSelector((state) => state.applicationResources.roles);
   const [selected, setSelected] = useState(null);
+  const [managedAppointment, setManagedAppointment] = useState(null);
 
   useEffect(() => {
     dispatch(bootstrapCapabilities(applicationId));
@@ -147,6 +150,10 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
               installation={installedByKey.get(item.key)}
               key={item.key}
               onInstall={() => setSelected(item)}
+              onManage={() =>
+                item.key === "scheduling.appointments" &&
+                setManagedAppointment(installedByKey.get(item.key))
+              }
               onStatus={(installation, action) => {
                 if (
                   action === "uninstall" &&
@@ -219,6 +226,13 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
           }}
         />
       )}
+      {managedAppointment && (
+        <AppointmentCapabilityManager
+          applicationId={applicationId}
+          installation={managedAppointment}
+          onClose={() => setManagedAppointment(null)}
+        />
+      )}
     </div>
   );
 }
@@ -247,6 +261,7 @@ function CapabilityCard({
   installation,
   busy,
   onInstall,
+  onManage,
   onStatus,
 }) {
   const planned = capability.availability === "PLANNED";
@@ -284,6 +299,12 @@ function CapabilityCard({
               {installation.status}
             </span>
             <div className="flex flex-wrap gap-2">
+              {capability.key === "scheduling.appointments" &&
+                installation.status === "ACTIVE" && (
+                  <Button disabled={busy} onClick={onManage} variant="secondary">
+                    <CalendarClock className="size-4" /> İdarə et
+                  </Button>
+                )}
               {installation.status !== "ACTIVE" && (
                 <Button
                   disabled={busy}
@@ -339,8 +360,18 @@ function InstallCapabilityModal({
   const [maxRows, setMaxRows] = useState(100);
   const [modelKeys, setModelKeys] = useState([]);
   const [resultLimit, setResultLimit] = useState(10);
+  const [providerRoleIds, setProviderRoleIds] = useState([]);
+  const [customerRoleIds, setCustomerRoleIds] = useState([]);
+  const [moderatorRoleIds, setModeratorRoleIds] = useState([]);
+  const [timezone, setTimezone] = useState(
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  );
+  const [slotMinutes, setSlotMinutes] = useState(30);
+  const [cancellationWindowMinutes, setCancellationWindowMinutes] =
+    useState(120);
   const reportsExport = capability.key === "analytics.reports-export";
   const applicationSearch = capability.key === "search.application-search";
+  const appointments = capability.key === "scheduling.appointments";
   const panelRequired = capability.panelBinding === "REQUIRED";
   const roleRequired = requiresRbac && capability.roleBinding === "REQUIRED";
   const valid =
@@ -354,7 +385,18 @@ function InstallCapabilityModal({
       (modelKeys.length > 0 &&
         Number.isInteger(Number(resultLimit)) &&
         Number(resultLimit) >= 1 &&
-        Number(resultLimit) <= 25));
+        Number(resultLimit) <= 25)) &&
+    (!appointments ||
+      (providerRoleIds.length > 0 &&
+        customerRoleIds.length > 0 &&
+        !providerRoleIds.some((roleId) => customerRoleIds.includes(roleId)) &&
+        timezone.trim() &&
+        Number.isInteger(Number(slotMinutes)) &&
+        Number(slotMinutes) >= 15 &&
+        Number(slotMinutes) <= 240 &&
+        Number.isInteger(Number(cancellationWindowMinutes)) &&
+        Number(cancellationWindowMinutes) >= 0 &&
+        Number(cancellationWindowMinutes) <= 10080));
   const toggle = (values, setter, id) =>
     setter(
       values.includes(id)
@@ -390,11 +432,45 @@ function InstallCapabilityModal({
                   },
                 }
               : {}),
+            ...(appointments
+              ? {
+                  config: {
+                    timezone: timezone.trim(),
+                    slotMinutes: Number(slotMinutes),
+                    cancellationWindowMinutes: Number(
+                      cancellationWindowMinutes,
+                    ),
+                  },
+                }
+              : {}),
             panelIds,
-            roleBindings: roleIds.map((roleId) => ({
-              roleId,
-              scope: "ACCESS",
-            })),
+            roleBindings: appointments
+              ? [
+                  ...new Set([
+                    ...providerRoleIds,
+                    ...customerRoleIds,
+                    ...moderatorRoleIds,
+                  ]),
+                ]
+                  .map((roleId) => ({ roleId, scope: "ACCESS" }))
+                  .concat(
+                    providerRoleIds.map((roleId) => ({
+                      roleId,
+                      scope: "INITIATOR",
+                    })),
+                    customerRoleIds.map((roleId) => ({
+                      roleId,
+                      scope: "PARTICIPANT",
+                    })),
+                    moderatorRoleIds.map((roleId) => ({
+                      roleId,
+                      scope: "MODERATOR",
+                    })),
+                  )
+              : roleIds.map((roleId) => ({
+                  roleId,
+                  scope: "ACCESS",
+                })),
           });
         }}
       >
@@ -411,7 +487,7 @@ function InstallCapabilityModal({
             onToggle={(id) => toggle(panelIds, setPanelIds, id)}
           />
         )}
-        {requiresRbac && (
+        {requiresRbac && !appointments && (
           <ChoiceGroup
             title="Auditoriya rolları"
             help={
@@ -421,6 +497,74 @@ function InstallCapabilityModal({
             selected={roleIds}
             onToggle={(id) => toggle(roleIds, setRoleIds, id)}
           />
+        )}
+        {appointments && (
+          <fieldset className="space-y-4">
+            <div>
+              <legend className="font-black text-slate-900">
+                Randevu auditoriyaları
+              </legend>
+              <p className="mt-1 text-xs text-slate-500">
+                Provayder və rezervasiya edən rollar ayrı olmalıdır. Moderator bütün randevuları idarə edə bilər.
+              </p>
+            </div>
+            <ChoiceGroup
+              title="Xidmət göstərən rollar"
+              help="Məsələn: Həkim, müəllim və ya məsləhətçi."
+              items={roles.filter((role) => !customerRoleIds.includes(role.id))}
+              selected={providerRoleIds}
+              onToggle={(id) => toggle(providerRoleIds, setProviderRoleIds, id)}
+            />
+            <ChoiceGroup
+              title="Rezervasiya edən rollar"
+              help="Məsələn: Pasiyent, tələbə və ya müştəri."
+              items={roles.filter((role) => !providerRoleIds.includes(role.id))}
+              selected={customerRoleIds}
+              onToggle={(id) => toggle(customerRoleIds, setCustomerRoleIds, id)}
+            />
+            <ChoiceGroup
+              title="Moderator rolları"
+              help="İstəyə bağlıdır; cədvəlləri və bütün randevuları idarə edir."
+              items={roles}
+              selected={moderatorRoleIds}
+              onToggle={(id) => toggle(moderatorRoleIds, setModeratorRoleIds, id)}
+            />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm font-bold text-slate-700">
+                Saat qurşağı
+                <input
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3"
+                  onChange={(event) => setTimezone(event.target.value)}
+                  placeholder="Asia/Baku"
+                  value={timezone}
+                />
+              </label>
+              <label className="text-sm font-bold text-slate-700">
+                Slot müddəti (dəqiqə)
+                <input
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3"
+                  max="240"
+                  min="15"
+                  onChange={(event) => setSlotMinutes(event.target.value)}
+                  type="number"
+                  value={slotMinutes}
+                />
+              </label>
+              <label className="text-sm font-bold text-slate-700">
+                Ləğv pəncərəsi (dəqiqə)
+                <input
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3"
+                  max="10080"
+                  min="0"
+                  onChange={(event) =>
+                    setCancellationWindowMinutes(event.target.value)
+                  }
+                  type="number"
+                  value={cancellationWindowMinutes}
+                />
+              </label>
+            </div>
+          </fieldset>
         )}
         {reportsExport && (
           <fieldset>
