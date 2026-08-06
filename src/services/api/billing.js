@@ -29,6 +29,14 @@ export const platformBillingApi = {
       token,
       body,
     }),
+  commerceWorkspaces: (language, token) =>
+    http(`/${language}/platform/billing/commerce-workspaces`, { token }),
+  setWorkspaceCommerce: (language, token, workspaceId, body) =>
+    http(`/${language}/platform/billing/workspaces/${workspaceId}/commerce`, {
+      method: "PUT",
+      token,
+      body,
+    }),
   transactions: (language, token) =>
     http(`/${language}/platform/billing/transactions`, { token }),
   confirmManual: (language, token, transactionId, version) =>

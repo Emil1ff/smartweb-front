@@ -17,29 +17,48 @@ import { platformBillingApi } from "@/services/api";
 const tabs = [
   ["providers", "Ödəniş inteqrasiyaları", KeyRound],
   ["plans", "Planlar", CreditCard],
+  ["commerce", "Workspace commerce", ShieldAlert],
   ["transactions", "Əməliyyatlar", RefreshCw],
   ["domains", "Domen nəzarəti", Globe2],
 ];
+
+const EMPTY_ENTITLEMENTS = {
+  workspaces: { max: 1 },
+  applications: { max: 1 },
+  application_panels: { max: 2 },
+  landing: { enabled: true, max: 1 },
+  custom_domain: { enabled: false, max: 0 },
+  team_members: { max: 2 },
+  storage_mb: { max: 250 },
+};
 
 export default function CommercialCenterPage() {
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [tab, setTab] = useState("providers");
-  const [data, setData] = useState({ providers: [], plans: [], transactions: [], domains: [] });
+  const [data, setData] = useState({
+    providers: [],
+    plans: [],
+    commerceWorkspaces: [],
+    transactions: [],
+    domains: [],
+  });
   const [state, setState] = useState({ loading: true, error: "", message: "" });
 
   const reload = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const [providers, plans, transactions, domains] = await Promise.all([
+      const [providers, plans, commerce, transactions, domains] = await Promise.all([
         platformBillingApi.providers(language, token),
         platformBillingApi.plans(language, token),
+        platformBillingApi.commerceWorkspaces(language, token),
         platformBillingApi.transactions(language, token),
         platformBillingApi.domains(language, token),
       ]);
       setData({
         providers: providers.data.providers ?? [],
         plans: plans.data.plans ?? [],
+        commerceWorkspaces: commerce.data.workspaces ?? [],
         transactions: transactions.data.transactions ?? [],
         domains: domains.data.domains ?? [],
       });
@@ -96,6 +115,8 @@ export default function CommercialCenterPage() {
         <Providers key={data.providers.map((item) => `${item.key}:${item.version}`).join("|")} providers={data.providers} run={run} language={language} token={token} />
       ) : tab === "plans" ? (
         <Plans plans={data.plans} run={run} language={language} token={token} />
+      ) : tab === "commerce" ? (
+        <CommerceWorkspaces workspaces={data.commerceWorkspaces} run={run} language={language} token={token} />
       ) : tab === "transactions" ? (
         <Transactions transactions={data.transactions} run={run} language={language} token={token} />
       ) : (
@@ -156,21 +177,259 @@ function Providers({ providers, run, language, token }) {
 }
 
 function Plans({ plans, run, language, token }) {
-  return <section className="grid gap-4 lg:grid-cols-2">
-    {plans.map((plan) => <PlanCard key={plan.id} plan={plan} onSave={(body) => run(() => platformBillingApi.savePlan(language, token, plan.code, body), `${plan.code} planı yeniləndi.`)} />)}
+  const [creating, setCreating] = useState(false);
+  return <section className="space-y-4">
+    <div className="flex justify-end">
+      <Button onClick={() => setCreating(true)}>+ Yeni plan</Button>
+    </div>
+    {creating && (
+      <PlanEditor
+        initial={{
+          code: "",
+          name: "",
+          description: "",
+          amountMinor: 0,
+          currency: "AZN",
+          interval: "MONTHLY",
+          trialDays: 0,
+          status: "DRAFT",
+          isPublic: false,
+          entitlements: EMPTY_ENTITLEMENTS,
+        }}
+        onCancel={() => setCreating(false)}
+        onSave={(code, body) => run(async () => {
+          await platformBillingApi.savePlan(language, token, code, body);
+          setCreating(false);
+        }, `${code} planı yaradıldı.`)}
+      />
+    )}
+    <div className="grid gap-4 lg:grid-cols-2">
+      {plans.map((plan) => (
+        <PlanCard
+          key={plan.id}
+          plan={plan}
+          onArchive={() => run(
+            () => platformBillingApi.savePlan(language, token, plan.code, {
+              name: plan.name,
+              description: plan.description,
+              amountMinor: plan.amountMinor,
+              currency: plan.currency,
+              interval: plan.interval,
+              trialDays: plan.trialDays,
+              status: "ARCHIVED",
+              isPublic: false,
+              entitlements: plan.entitlements,
+              version: plan.version,
+            }),
+            `${plan.code} arxivləndi.`,
+          )}
+          onSave={(body) => run(
+            () => platformBillingApi.savePlan(language, token, plan.code, body),
+            `${plan.code} planı yeniləndi.`,
+          )}
+        />
+      ))}
+    </div>
   </section>;
 }
 
-function PlanCard({ plan, onSave }) {
+function PlanCard({ plan, onSave, onArchive }) {
   const [editing, setEditing] = useState(false);
-  const [amount, setAmount] = useState(plan.amountMinor);
-  const [entitlements, setEntitlements] = useState(JSON.stringify(plan.entitlements, null, 2));
-  return <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-    <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black text-indigo-600">{plan.code}</p><h2 className="mt-1 text-xl font-black">{plan.name}</h2></div><Status value={plan.status} /></div>
-    <p className="mt-3 text-sm text-slate-500">{plan.description}</p>
-    <p className="mt-5 text-3xl font-black">{(plan.amountMinor / 100).toFixed(2)} <small className="text-sm text-slate-500">{plan.currency}/{plan.interval === "MONTHLY" ? "ay" : "il"}</small></p>
-    {editing ? <div className="mt-5 space-y-3"><Field label="Qiymət (qəpiklə)" type="number" value={amount} onChange={(value) => setAmount(Number(value))} /><label><span className="mb-1.5 block text-sm font-bold">Entitlements JSON</span><textarea className="min-h-56 w-full rounded-xl border border-slate-200 p-3 font-mono text-xs" value={entitlements} onChange={(event) => setEntitlements(event.target.value)} /></label><div className="flex gap-2"><Button onClick={() => { onSave({ name: plan.name, description: plan.description, amountMinor: amount, currency: plan.currency, interval: plan.interval, trialDays: plan.trialDays, status: plan.status, isPublic: plan.isPublic, entitlements: JSON.parse(entitlements), version: plan.version }); setEditing(false); }}>Saxla</Button><Button variant="secondary" onClick={() => setEditing(false)}>Ləğv et</Button></div></div> : <Button className="mt-5" variant="secondary" onClick={() => setEditing(true)}>Planı redaktə et</Button>}
-  </article>;
+  if (editing) {
+    return (
+      <PlanEditor
+        initial={plan}
+        onCancel={() => setEditing(false)}
+        onSave={(code, body) => {
+          onSave(body);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  const limits = plan.entitlements ?? {};
+  return (
+    <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-black text-indigo-600">{plan.code}</p>
+          <h2 className="mt-1 text-xl font-black">{plan.name}</h2>
+        </div>
+        <Status value={plan.status} />
+      </div>
+      <p className="mt-3 text-sm text-slate-500">{plan.description}</p>
+      <p className="mt-5 text-3xl font-black">
+        {(plan.amountMinor / 100).toFixed(2)}{" "}
+        <small className="text-sm text-slate-500">
+          {plan.currency}/{plan.interval === "MONTHLY" ? "ay" : "il"}
+        </small>
+      </p>
+      <ul className="mt-4 space-y-1 text-sm text-slate-600">
+        <li>Workspace: {limits.workspaces?.max ?? "—"}</li>
+        <li>Panel: {limits.application_panels?.max ?? "—"}</li>
+        <li>Landing: {limits.landing?.enabled === false ? "bağlı" : limits.landing?.max ?? "—"}</li>
+        <li>Üzv: {limits.team_members?.max ?? "—"}</li>
+        <li>Saxlama: {limits.storage_mb?.max ?? "—"} MB</li>
+        <li>Domen: {limits.custom_domain?.enabled ? limits.custom_domain?.max : "yox"}</li>
+      </ul>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setEditing(true)}>Planı redaktə et</Button>
+        {plan.status !== "ARCHIVED" && !plan.isSystem && (
+          <Button variant="secondary" onClick={onArchive}>Arxivlə</Button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function PlanEditor({ initial, onSave, onCancel }) {
+  const isCreate = !initial.id;
+  const [form, setForm] = useState(() => ({
+    code: initial.code ?? "",
+    name: initial.name ?? "",
+    description: initial.description ?? "",
+    amountMinor: initial.amountMinor ?? 0,
+    currency: initial.currency ?? "AZN",
+    interval: initial.interval ?? "MONTHLY",
+    trialDays: initial.trialDays ?? 0,
+    status: initial.status ?? "DRAFT",
+    isPublic: Boolean(initial.isPublic),
+    version: initial.version,
+    workspaces: Number(initial.entitlements?.workspaces?.max ?? 1),
+    applications: Number(initial.entitlements?.applications?.max ?? 1),
+    panels: Number(initial.entitlements?.application_panels?.max ?? 2),
+    landingEnabled: initial.entitlements?.landing?.enabled !== false,
+    landingMax: Number(initial.entitlements?.landing?.max ?? 1),
+    domainEnabled: Boolean(initial.entitlements?.custom_domain?.enabled),
+    domainMax: Number(initial.entitlements?.custom_domain?.max ?? 0),
+    teamMembers: Number(initial.entitlements?.team_members?.max ?? 2),
+    storageMb: Number(initial.entitlements?.storage_mb?.max ?? 250),
+  }));
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+  function submit() {
+    const code = form.code.trim().toUpperCase();
+    if (!/^[A-Z][A-Z0-9_]{1,39}$/.test(code)) {
+      window.alert("Plan kodu A-Z ilə başlamalıdır (məs: STARTER).");
+      return;
+    }
+    if (!form.name.trim()) {
+      window.alert("Plan adı mütləqdir.");
+      return;
+    }
+    onSave(code, {
+      name: form.name.trim(),
+      description: form.description.trim() || undefined,
+      amountMinor: Number(form.amountMinor) || 0,
+      currency: form.currency,
+      interval: form.interval,
+      trialDays: Number(form.trialDays) || 0,
+      status: form.status,
+      isPublic: form.isPublic,
+      entitlements: {
+        workspaces: { max: Number(form.workspaces) || 0 },
+        applications: { max: Number(form.applications) || 0 },
+        application_panels: { max: Number(form.panels) || 0 },
+        landing: {
+          enabled: form.landingEnabled,
+          max: Number(form.landingMax) || 0,
+        },
+        custom_domain: {
+          enabled: form.domainEnabled,
+          max: form.domainEnabled ? Number(form.domainMax) || 0 : 0,
+        },
+        team_members: { max: Number(form.teamMembers) || 0 },
+        storage_mb: { max: Number(form.storageMb) || 0 },
+      },
+      ...(form.version ? { version: form.version } : {}),
+    });
+  }
+
+  return (
+    <article className="rounded-3xl border border-indigo-200 bg-white p-6 shadow-sm lg:col-span-2">
+      <h2 className="text-xl font-black">{isCreate ? "Yeni plan" : `${initial.code} redaktə`}</h2>
+      <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {isCreate && <Field label="Kod" value={form.code} onChange={(value) => set("code", value.toUpperCase())} placeholder="STARTER" />}
+        <Field label="Ad" value={form.name} onChange={(value) => set("name", value)} />
+        <Field label="Qiymət (qəpiklə)" type="number" value={form.amountMinor} onChange={(value) => set("amountMinor", value)} />
+        <Select label="Interval" value={form.interval} onChange={(value) => set("interval", value)} options={["MONTHLY", "YEARLY"]} />
+        <Select label="Status" value={form.status} onChange={(value) => set("status", value)} options={["DRAFT", "ACTIVE", "ARCHIVED"]} />
+        <Select label="İctimai" value={form.isPublic ? "yes" : "no"} onChange={(value) => set("isPublic", value === "yes")} options={[["yes", "Bəli"], ["no", "Xeyr"]]} />
+        <Field label="Workspace max" type="number" value={form.workspaces} onChange={(value) => set("workspaces", value)} />
+        <Field label="Tətbiq max" type="number" value={form.applications} onChange={(value) => set("applications", value)} />
+        <Field label="Panel max" type="number" value={form.panels} onChange={(value) => set("panels", value)} />
+        <Field label="Landing max" type="number" value={form.landingMax} onChange={(value) => set("landingMax", value)} />
+        <Select label="Landing aktiv" value={form.landingEnabled ? "yes" : "no"} onChange={(value) => set("landingEnabled", value === "yes")} options={[["yes", "Bəli"], ["no", "Xeyr"]]} />
+        <Field label="Üzv max" type="number" value={form.teamMembers} onChange={(value) => set("teamMembers", value)} />
+        <Field label="Saxlama MB" type="number" value={form.storageMb} onChange={(value) => set("storageMb", value)} />
+        <Select label="Custom domain" value={form.domainEnabled ? "yes" : "no"} onChange={(value) => set("domainEnabled", value === "yes")} options={[["yes", "Bəli"], ["no", "Xeyr"]]} />
+        <Field label="Domain max" type="number" value={form.domainMax} onChange={(value) => set("domainMax", value)} />
+        <label className="md:col-span-2 xl:col-span-3">
+          <span className="mb-1.5 block text-sm font-bold text-slate-700">Təsvir</span>
+          <textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-indigo-400" value={form.description} onChange={(event) => set("description", event.target.value)} />
+        </label>
+      </div>
+      <div className="mt-5 flex gap-2">
+        <Button onClick={submit}>Saxla</Button>
+        <Button variant="secondary" onClick={onCancel}>Ləğv et</Button>
+      </div>
+    </article>
+  );
+}
+
+function CommerceWorkspaces({ workspaces, run, language, token }) {
+  if (!workspaces.length) return <Empty text="Aktiv workspace yoxdur." />;
+  return (
+    <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-100 p-5">
+        <h2 className="text-lg font-black">Workspace commerce</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          SmartWeb SaaS ödənişindən ayrı: workspace-in öz müştərilərindən ödəniş qəbul etməsinə icazə.
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="p-4">Workspace</th>
+              <th className="p-4">Tip</th>
+              <th className="p-4">Apps</th>
+              <th className="p-4">Üzvlər</th>
+              <th className="p-4">Commerce</th>
+              <th className="p-4" />
+            </tr>
+          </thead>
+          <tbody>
+            {workspaces.map((workspace) => (
+              <tr className="border-t border-slate-100" key={workspace.id}>
+                <td className="p-4 font-bold">{workspace.name}<span className="mt-1 block text-xs font-normal text-slate-500">{workspace.slug}</span></td>
+                <td className="p-4">{workspace.type}</td>
+                <td className="p-4">{workspace.applicationCount}</td>
+                <td className="p-4">{workspace.memberCount}</td>
+                <td className="p-4"><Status value={workspace.commerceEnabled ? "ACTIVE" : "DISABLED"} /></td>
+                <td className="p-4">
+                  <Button
+                    variant="secondary"
+                    onClick={() => run(
+                      () => platformBillingApi.setWorkspaceCommerce(language, token, workspace.id, {
+                        enabled: !workspace.commerceEnabled,
+                        version: workspace.version,
+                      }),
+                      workspace.commerceEnabled
+                        ? `${workspace.name} commerce dayandırıldı.`
+                        : `${workspace.name} commerce aktiv edildi.`,
+                    )}
+                  >
+                    {workspace.commerceEnabled ? "Dayandır" : "Aktiv et"}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 function Transactions({ transactions, run, language, token }) {
@@ -189,4 +448,17 @@ function Status({ value }) { const positive = ["ACTIVE", "SUCCEEDED", "PAID", "V
 function Notice({ children, tone = "success" }) { return <div className={`my-4 flex items-center gap-2 rounded-xl border p-3 text-sm font-bold ${tone === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : tone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>{tone === "success" && <CheckCircle2 className="size-4" />}{children}</div>; }
 function Empty({ text }) { return <div className="grid min-h-52 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white text-sm text-slate-500">{text}</div>; }
 function Field({ label, onChange, ...props }) { return <label><span className="mb-1.5 block text-sm font-bold text-slate-700">{label}</span><input className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-400" onChange={(event) => onChange(event.target.value)} {...props} /></label>; }
-function Select({ label, options, onChange, ...props }) { return <label><span className="mb-1.5 block text-sm font-bold text-slate-700">{label}</span><select className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" onChange={(event) => onChange(event.target.value)} {...props}>{options.map((option) => <option key={option}>{option}</option>)}</select></label>; }
+function Select({ label, options, onChange, ...props }) {
+  return (
+    <label>
+      <span className="mb-1.5 block text-sm font-bold text-slate-700">{label}</span>
+      <select className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" onChange={(event) => onChange(event.target.value)} {...props}>
+        {options.map((option) => {
+          const value = Array.isArray(option) ? option[0] : option;
+          const text = Array.isArray(option) ? option[1] : option;
+          return <option key={value} value={value}>{text}</option>;
+        })}
+      </select>
+    </label>
+  );
+}

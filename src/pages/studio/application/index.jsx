@@ -120,6 +120,7 @@ export function ApplicationStudioPage() {
           dialog={dialog}
           dispatch={dispatch}
           onClose={() => setDialog(null)}
+          workspaceId={application.workspaceId}
         />
       )}
       {deleting && (

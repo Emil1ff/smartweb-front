@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { bootstrapBuilder, createField, createModel, createPage, createPageFromTemplate, createPanel, createRelation } from "@/store/slices/builderSlice";
 import { findRelationForPair } from "../schemaRelations";
 
-export function CreateResourceDialog({ dialog, applicationId, builder, dispatch, onClose }) {
+export function CreateResourceDialog({ dialog, applicationId, builder, dispatch, onClose, workspaceId }) {
   const { type, modelId, panelId: preferredPanelId } = typeof dialog === "string" ? { type: dialog } : dialog;
   const sourceModel = builder.models.find((model) => model.id === modelId);
   const [form, setForm] = useState(() => initialForm(type, builder, sourceModel, preferredPanelId));
@@ -71,7 +72,16 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
   const titles = { model: "Yeni cədvəl", panel: "Yeni panel", page: "Yeni səhifə", field: `${sourceModel?.name ?? "Cədvəl"}: sütun əlavə et`, relation: `${sourceModel?.name ?? "Cədvəl"}: əlaqələndir` };
   return <Modal title={titles[type]} onClose={onClose}><form className="space-y-4 p-6" onSubmit={submit}>
     {type === "relation" ? <RelationFields availableTargets={availableTargets} form={form} set={set} source={sourceModel} /> : <><Input label="Ad" value={form.name ?? form.label ?? ""} onChange={changeName} />{type === "model" && <Select label="Sahiblik" value={form.ownershipMode} options={[["SHARED", "Ortaq"], ["OWNER", "Yaradana məxsus"], ["ASSIGNED", "Təyin edilən"]]} onChange={(value) => set("ownershipMode", value)} />}{type === "panel" && <PanelFields form={form} set={set} />}{type === "page" && <PageTemplateFields builder={builder} form={form} set={set} />}{type === "field" && <><Select label="Məlumat tipi" value={form.type} options={["TEXT", "LONG_TEXT", "INTEGER", "DECIMAL", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "PHONE", "URL", "SELECT", "IMAGE", "FILE"].map((value) => [value, value])} onChange={(value) => set("type", value)} /><div className="grid gap-3 sm:grid-cols-2"><Check label="Məcburi" checked={form.required} onChange={(value) => set("required", value)} /><Check label="Unikal" checked={form.unique} onChange={(value) => set("unique", value)} /><Check label="Axtarışda" checked={form.searchable} onChange={(value) => set("searchable", value)} /><Check label="Sıralana bilən" checked={form.sortable} onChange={(value) => set("sortable", value)} /></div></>}</>}
-    {error && <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
+    {error && (
+      <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">
+        {error}
+        {type === "panel" && workspaceId && /plan|limit/i.test(error) && (
+          <Link className="ml-2 underline" to={`/studio/workspaces/${workspaceId}/billing`}>
+            Planlara bax
+          </Link>
+        )}
+      </p>
+    )}
     <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Ləğv et</Button><Button disabled={saving || missingRequiredModel || missingPanel || (type === "relation" && !availableTargets.length)} type="submit">{saving ? "Yaradılır..." : "Yarat"}</Button></div>
   </form></Modal>;
 }
