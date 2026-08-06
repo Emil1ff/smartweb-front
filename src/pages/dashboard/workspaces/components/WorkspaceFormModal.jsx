@@ -109,6 +109,13 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
         });
         return;
       }
+      if (requestError?.code === "WORKSPACE_PLAN_LIMIT_REACHED") {
+        setError(
+          requestError.message ??
+            "Pulsuz planda yalnız 1 iş sahəsi yarada bilərsiniz. Əlavə iş sahəsi üçün mövcud iş sahənizin Plan səhifəsindən yüksəldin.",
+        );
+        return;
+      }
       setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
     }
   }

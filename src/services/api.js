@@ -101,6 +101,22 @@ export const profileApi = {
   get: (language, token) => http(`/${language}/users/me/profile`, { token }),
   update: (language, token, body) =>
     http(`/${language}/users/me/profile`, { method: "PATCH", token, body }),
+  uploadAvatar: (language, token, file) => {
+    const body = new FormData();
+    body.append("file", file);
+    return http(`/${language}/users/me/avatar`, {
+      method: "POST",
+      token,
+      body,
+    });
+  },
+  removeAvatar: (language, token) =>
+    http(`/${language}/users/me/avatar`, { method: "DELETE", token }),
+};
+
+export const platformSitesApi = {
+  list: (language, token) =>
+    http(`/${language}/platform/dashboard/sites`, { token }),
 };
 
 export { http };

@@ -18,7 +18,8 @@ export function isCustomerUser(user) {
 
 export function canAccessArea(user, area) {
   if (area === "admin") return isPlatformAdmin(user);
-  if (area === "studio") return isCustomerUser(user) || !isPlatformAdmin(user);
+  if (area === "studio")
+    return isRootUser(user) || isCustomerUser(user) || !isPlatformAdmin(user);
   return false;
 }
 
