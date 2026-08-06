@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import {
@@ -53,7 +54,17 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   const mutationStatus = useSelector(
     (state) => state.workspaces.mutationStatus,
   );
+  const ownedWorkspaceId = useSelector((state) => {
+    const rows = state.workspaces.items ?? [];
+    const owned = rows.find(
+      (item) =>
+        !item.deletedAt &&
+        (item.membershipRole === "OWNER" || item.membershipRole === "ROOT"),
+    );
+    return owned?.id ?? rows.find((item) => !item.deletedAt)?.id ?? null;
+  });
   const [error, setError] = useState("");
+  const [planLimitHit, setPlanLimitHit] = useState(false);
   const [deletedConflict, setDeletedConflict] = useState(null);
   const [form, setForm] = useState({
     name: workspace?.name ?? "",
@@ -65,6 +76,7 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   async function submit(event) {
     event.preventDefault();
     setError("");
+    setPlanLimitHit(false);
     setDeletedConflict(null);
     const name = form.name.trim();
     if (!name) {
@@ -114,6 +126,7 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
           requestError.message ??
             "Pulsuz planda yalnız 1 iş sahəsi yarada bilərsiniz. Əlavə iş sahəsi üçün mövcud iş sahənizin Plan səhifəsindən yüksəldin.",
         );
+        setPlanLimitHit(true);
         return;
       }
       setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
@@ -296,6 +309,14 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
             role="alert"
           >
             {error}
+            {planLimitHit && ownedWorkspaceId && (
+              <Link
+                className="mt-2 block font-bold underline"
+                to={`/studio/workspaces/${ownedWorkspaceId}/billing`}
+              >
+                Planlara bax və yüksəlt
+              </Link>
+            )}
           </p>
         )}
 

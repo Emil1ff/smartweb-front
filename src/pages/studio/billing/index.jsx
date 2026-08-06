@@ -67,18 +67,52 @@ export default function WorkspaceBillingPage() {
     }
   }
 
+  async function cancelSubscription() {
+    if (!data?.subscription?.version) return;
+    if (!window.confirm("Abunə dövrün sonunda ləğv edilsin?")) return;
+    setState({ loading: true, error: "", message: "" });
+    try {
+      await workspaceBillingApi.cancel(language, token, workspaceId, {
+        version: data.subscription.version,
+        atPeriodEnd: true,
+      });
+      await load();
+      setState((current) => ({
+        ...current,
+        message: "Abunə dövrün sonunda ləğv olunacaq.",
+      }));
+    } catch (error) {
+      setState({ loading: false, error: error.message, message: "" });
+    }
+  }
+
   const invoicePagination = useTablePagination(data?.invoices ?? [], 10);
   if (state.loading && !data) return <div className="grid min-h-96 place-items-center"><LoaderCircle className="size-8 animate-spin text-indigo-600" /></div>;
   const effectiveCode = data?.effectivePlan?.code;
+  const subscription = data?.subscription;
+  const canCancel = subscription
+    && ["ACTIVE", "TRIALING"].includes(subscription.status)
+    && !subscription.cancelAtPeriodEnd
+    && effectiveCode
+    && effectiveCode !== "FREE";
   return <div className="dashboard-page">
     <Link className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-indigo-600" to="/studio/workspaces"><ArrowLeft className="size-4" /> İş sahələrinə qayıt</Link>
     <header className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
       <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Workspace billing</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-3xl font-black">Plan və ödəniş</h1><p className="mt-2 text-sm text-slate-500">Plan bütün əlaqəli panellərə, landing-ə və domen limitlərinə birlikdə tətbiq olunur.</p></div>
-        <span className="rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-black text-emerald-700">Cari plan: {effectiveCode ?? "FREE"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-black text-emerald-700">Cari plan: {effectiveCode ?? "FREE"}</span>
+          {subscription?.cancelAtPeriodEnd && <span className="rounded-2xl bg-amber-50 px-4 py-2 text-sm font-black text-amber-700">Dövr sonunda ləğv</span>}
+          {canCancel && <Button variant="secondary" onClick={cancelSubscription}>Abunəni ləğv et</Button>}
+        </div>
       </div>
       <label className="mt-5 block max-w-sm"><span className="mb-2 block text-sm font-bold text-slate-700">Ödəniş üsulu</span><select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setProviderKey(event.target.value)} value={providerKey}>{providers.map((provider) => <option key={provider.key} value={provider.key}>{provider.displayName} ({provider.mode})</option>)}</select>{!providers.length && <span className="mt-2 block text-xs font-bold text-rose-600">Root panelində aktiv ödəniş provider-i qurulmayıb.</span>}</label>
+      {subscription?.status === "INCOMPLETE" || data?.transactions?.some((item) => item.status === "PENDING") ? (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-800">
+          Manual ödəniş gözlənilir. Root təsdiqləyəndən sonra plan aktiv olacaq.
+        </p>
+      ) : null}
     </header>
     {state.error && <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{state.error}</p>}
     {state.message && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{state.message}</p>}
