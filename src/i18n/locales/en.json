@@ -196,6 +196,19 @@
       "status": "Status",
       "ip": "IP address",
       "date": "Date"
+    },
+    "notifications": {
+      "title": "Notification preferences",
+      "description": "Choose which channels can reach you for platform alerts.",
+      "loading": "Loading preferences…",
+      "save": "Save preferences",
+      "saving": "Saving…",
+      "saved": "Notification preferences saved.",
+      "email": "Email notifications",
+      "security": "Security alerts",
+      "marketing": "Product updates & marketing",
+      "push": "Push notifications",
+      "sms": "SMS notifications"
     }
   },
   "qrApproval": {

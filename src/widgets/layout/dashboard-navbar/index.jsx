@@ -13,6 +13,7 @@ import { useLocation } from "react-router-dom";
 import routes from "@/routes";
 import { setLanguage, toggleTheme } from "@/store/slices/uiSlice";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { RecycleBinButton } from "@/components/recycle-bin/RecycleBinModal";
 import { usePanelTransition } from "@/components/transitions/panelTransitionContext";
 import { hasMultiplePanels } from "@/utils/accessControl";
 
@@ -111,6 +112,8 @@ export function DashboardNavbar({ area, onMenuOpen }) {
               </span>
             </button>
           )}
+
+          <RecycleBinButton />
 
           <NotificationCenter />
 

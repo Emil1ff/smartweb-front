@@ -9,6 +9,7 @@ import { canOpenPage } from "@/utils/accessControl";
 import { DashboardNavbar, Footer, Sidenav } from "@/widgets/layout";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
+import { NotificationLiveToast } from "@/components/notifications/NotificationLiveToast";
 import { RouteErrorBoundary } from "@/components/common";
 
 export function Dashboard({ area = "studio" }) {
@@ -34,6 +35,7 @@ export function Dashboard({ area = "studio" }) {
       className={`dashboard-shell ${isAdmin ? "dashboard-shell--admin" : "dashboard-shell--studio"}`}
     >
       <LiveUpdates area={area} />
+      <NotificationLiveToast />
       <Sidenav
         area={area}
         basePath={basePath}

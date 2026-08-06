@@ -7,22 +7,36 @@ import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { platformApi } from "@/services/api";
 
+const EMPTY_FILTERS = {
+  action: "",
+  status: "",
+  from: "",
+  to: "",
+};
+
 export default function AdminAuditPage() {
   const { tokens } = useSelector((state) => state.auth);
   const language = useSelector((state) => state.ui.language);
+  const [draft, setDraft] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [state, setState] = useState({
     loading: true,
     events: [],
     error: null,
   });
+
   const load = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
-      const response = await platformApi.audit(
-        language,
-        tokens.accessToken,
-        100,
-      );
+      const response = await platformApi.audit(language, tokens.accessToken, {
+        limit: 100,
+        action: filters.action || undefined,
+        status: filters.status || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        sortBy: "createdAt",
+        sortDir: "desc",
+      });
       setState({ loading: false, events: response.data.events, error: null });
     } catch (error) {
       setState((current) => ({
@@ -31,11 +45,14 @@ export default function AdminAuditPage() {
         error: error.message,
       }));
     }
-  }, [language, tokens.accessToken]);
+  }, [filters, language, tokens.accessToken]);
+
   useEffect(() => {
     load();
   }, [load]);
+
   const pagination = useTablePagination(state.events, 20);
+
   useEffect(() => {
     let timer;
     const refreshFromLiveEvent = () => {
@@ -48,6 +65,16 @@ export default function AdminAuditPage() {
       window.removeEventListener("smartweb:domain-event", refreshFromLiveEvent);
     };
   }, [load]);
+
+  function applyFilters(event) {
+    event.preventDefault();
+    setFilters({ ...draft });
+  }
+
+  function resetFilters() {
+    setDraft(EMPTY_FILTERS);
+    setFilters(EMPTY_FILTERS);
+  }
 
   return (
     <div className="dashboard-page">
@@ -67,6 +94,85 @@ export default function AdminAuditPage() {
           Yenilə
         </Button>
       </header>
+
+      <form
+        className="dashboard-toolbar mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+        onSubmit={applyFilters}
+      >
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Əməliyyat
+          </span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                action: event.target.value,
+              }))
+            }
+            placeholder="məs. USER_DELETED"
+            value={draft.action}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Status
+          </span>
+          <select
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                status: event.target.value,
+              }))
+            }
+            value={draft.status}
+          >
+            <option value="">Hamısı</option>
+            <option value="SUCCESS">SUCCESS</option>
+            <option value="FAILED">FAILED</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Başlanğıc
+          </span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, from: event.target.value }))
+            }
+            type="date"
+            value={draft.from}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">Son</span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, to: event.target.value }))
+            }
+            type="date"
+            value={draft.to}
+          />
+        </label>
+        <div className="flex items-end gap-2">
+          <Button className="flex-1" type="submit">
+            Filterlə
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={resetFilters}
+            type="button"
+            variant="secondary"
+          >
+            Sıfırla
+          </Button>
+        </div>
+      </form>
+
       {state.loading ? (
         <PageState title="Audit hadisələri yüklənir" type="loading" />
       ) : state.error ? (

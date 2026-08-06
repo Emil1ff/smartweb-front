@@ -22,6 +22,7 @@ const initialForm = {
   audience: "ALL",
   actionUrl: "",
   expiresAt: "",
+  templateKey: "",
 };
 
 export function AdminNotificationsPage() {
@@ -33,6 +34,7 @@ export function AdminNotificationsPage() {
   const [selected, setSelected] = useState([]);
   const [search, setSearch] = useState("");
   const [sent, setSent] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
 
@@ -56,6 +58,14 @@ export function AdminNotificationsPage() {
       })
       .catch(() => {
         if (active) setSent([]);
+      });
+    notificationApi
+      .templates(language, token)
+      .then((response) => {
+        if (active) setTemplates(response.data.templates ?? []);
+      })
+      .catch(() => {
+        if (active) setTemplates([]);
       });
     return () => {
       active = false;
@@ -84,6 +94,22 @@ export function AdminNotificationsPage() {
     );
   }
 
+  function applyTemplate(key) {
+    if (!key) {
+      update("templateKey", "");
+      return;
+    }
+    const template = templates.find((item) => item.key === key);
+    if (!template) return;
+    setForm((current) => ({
+      ...current,
+      templateKey: template.key,
+      title: template.title ?? "",
+      message: template.message ?? template.body ?? "",
+      type: template.type ?? current.type,
+    }));
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (form.audience === "SELECTED" && !selected.length) {
@@ -94,7 +120,11 @@ export function AdminNotificationsPage() {
     setMessage("");
     try {
       const payload = {
-        ...form,
+        title: form.title || undefined,
+        message: form.message || undefined,
+        type: form.type,
+        audience: form.audience,
+        templateKey: form.templateKey || undefined,
         actionUrl: form.actionUrl || undefined,
         expiresAt: form.expiresAt
           ? new Date(form.expiresAt).toISOString()
@@ -103,7 +133,11 @@ export function AdminNotificationsPage() {
       };
       const response = await notificationApi.send(language, token, payload);
       setMessage(
-        `${response.data.recipientCount} istifadəçiyə bildiriş göndərildi.`,
+        `${response.data.recipientCount} istifadəçiyə bildiriş göndərildi${
+          response.data.emailSent
+            ? ` · ${response.data.emailSent} e-poçt`
+            : ""
+        }.`,
       );
       setForm(initialForm);
       setSelected([]);
@@ -158,12 +192,26 @@ export function AdminNotificationsPage() {
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field className="sm:col-span-2" label="Şablon">
+              <select
+                className="field w-full"
+                onChange={(e) => applyTemplate(e.target.value)}
+                value={form.templateKey}
+              >
+                <option value="">Sərbəst mətn (şablonsuz)</option>
+                {templates.map((template) => (
+                  <option key={template.key} value={template.key}>
+                    {template.label || template.key} — {template.title}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field className="sm:col-span-2" label="Başlıq">
               <input
                 className="field w-full"
                 maxLength={160}
                 onChange={(e) => update("title", e.target.value)}
-                required
+                required={!form.templateKey}
                 value={form.title}
               />
             </Field>
@@ -172,7 +220,7 @@ export function AdminNotificationsPage() {
                 className="field min-h-32 w-full resize-y"
                 maxLength={2000}
                 onChange={(e) => update("message", e.target.value)}
-                required
+                required={!form.templateKey}
                 value={form.message}
               />
             </Field>
