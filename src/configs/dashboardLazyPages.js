@@ -27,6 +27,9 @@ export const CommercialCenterPage = lazy(
 export const IntegrationsCenterPage = lazy(
   () => import("@/pages/admin/integrations"),
 );
+export const CapabilitiesGovernancePage = lazy(
+  () => import("@/pages/admin/capabilities"),
+);
 export const WorkspaceBillingPage = lazy(
   () => import("@/pages/studio/billing"),
 );

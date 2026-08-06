@@ -234,7 +234,12 @@ function StudioContent({
   if (section === "domains")
     return <DomainsSection application={application} />;
   if (section === "settings")
-    return <SettingsSection application={application} />;
+    return (
+      <SettingsSection
+        application={application}
+        onNavigateSection={onNavigateSection}
+      />
+    );
   return null;
 }
 

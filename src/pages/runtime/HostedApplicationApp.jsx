@@ -10,6 +10,18 @@ import { PublishedRuntimePage } from "@/pages/runtime";
 import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
 import { LandingHostedRuntimePage } from "@/pages/landing-runtime";
 
+function redirectToPrimaryHost(domain) {
+  const target = domain?.redirect?.hostname;
+  if (!target) return false;
+  const current = window.location.hostname.trim().toLowerCase().replace(/\.$/, "");
+  const next = String(target).trim().toLowerCase().replace(/\.$/, "");
+  if (!next || next === current) return false;
+  const url = new URL(window.location.href);
+  url.hostname = next;
+  window.location.replace(url.toString());
+  return true;
+}
+
 export default function HostedApplicationApp() {
   const language = useSelector((state) => state.ui.language);
   const [context, setContext] = useState({
@@ -24,13 +36,14 @@ export default function HostedApplicationApp() {
     publishingApi
       .hostedContext(language)
       .then((response) => {
-        if (active)
-          setContext({
-            status: "ready",
-            application: response.data.application,
-            landing: response.data.landing ?? null,
-            error: "",
-          });
+        if (!active) return;
+        if (redirectToPrimaryHost(response.data?.domain)) return;
+        setContext({
+          status: "ready",
+          application: response.data.application,
+          landing: response.data.landing ?? null,
+          error: "",
+        });
       })
       .catch((error) => {
         if (active)
