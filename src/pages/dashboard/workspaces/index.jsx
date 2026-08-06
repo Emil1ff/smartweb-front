@@ -124,20 +124,25 @@ export function WorkspacesPage({ adminMode = false }) {
         </div>
       )}
 
-      <div className="dashboard-toolbar mb-4 flex items-center justify-between">
+      <div className="dashboard-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-slate-500">{items.length} nəticə</span>
-        <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-600">
-          <input
-            checked={includeDeleted}
-            className="size-4 accent-indigo-600"
-            disabled={isBootstrapping}
-            onChange={(event) =>
-              dispatch(setIncludeDeleted(event.target.checked))
-            }
-            type="checkbox"
-          />
-          Silinənləri göstər
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="text-xs text-slate-400">
+            Əsas bərpa: yuxarıdakı zibil qutusu
+          </p>
+          <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-600">
+            <input
+              checked={includeDeleted}
+              className="size-4 accent-indigo-600"
+              disabled={isBootstrapping}
+              onChange={(event) =>
+                dispatch(setIncludeDeleted(event.target.checked))
+              }
+              type="checkbox"
+            />
+            Silinənləri göstər
+          </label>
+        </div>
       </div>
 
       {error && items.length > 0 && (

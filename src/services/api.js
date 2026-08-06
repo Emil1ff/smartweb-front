@@ -74,8 +74,20 @@ export const authApi = {
 export const platformApi = {
   dashboard: (language, token, signal) =>
     http(`/${language}/platform/dashboard`, { token, signal }),
-  audit: (language, token, limit = 100) =>
-    http(`/${language}/audit?limit=${limit}`, { token }),
+  audit: (language, token, filters = {}) => {
+    const query = new URLSearchParams();
+    const limit = filters.limit ?? 100;
+    query.set("limit", String(limit));
+    if (filters.userId) query.set("userId", filters.userId);
+    if (filters.workspaceId) query.set("workspaceId", filters.workspaceId);
+    if (filters.action) query.set("action", filters.action);
+    if (filters.status) query.set("status", filters.status);
+    if (filters.from) query.set("from", filters.from);
+    if (filters.to) query.set("to", filters.to);
+    if (filters.sortBy) query.set("sortBy", filters.sortBy);
+    if (filters.sortDir) query.set("sortDir", filters.sortDir);
+    return http(`/${language}/audit?${query}`, { token });
+  },
 };
 
 export const notificationApi = {
@@ -89,9 +101,19 @@ export const notificationApi = {
     http(`/${language}/notifications/read-all`, { method: "POST", token }),
   sent: (language, token, limit = 50) =>
     http(`/${language}/notifications/admin/sent?limit=${limit}`, { token }),
+  templates: (language, token) =>
+    http(`/${language}/notifications/admin/templates`, { token }),
   send: (language, token, body) =>
     http(`/${language}/notifications/admin/send`, {
       method: "POST",
+      token,
+      body,
+    }),
+  preferences: (language, token) =>
+    http(`/${language}/users/me/notification-preferences`, { token }),
+  updatePreferences: (language, token, body) =>
+    http(`/${language}/users/me/notification-preferences`, {
+      method: "PATCH",
       token,
       body,
     }),

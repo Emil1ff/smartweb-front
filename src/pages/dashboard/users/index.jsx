@@ -142,6 +142,9 @@ export function UsersPage() {
             type="checkbox"
           />
           Silinənləri göstər
+          <span className="text-xs text-slate-400">
+            (əsas: zibil qutusu)
+          </span>
         </label>
       </form>
       {error && items.length > 0 && (

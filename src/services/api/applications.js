@@ -3,15 +3,19 @@ import { http } from "@/services/http";
 const base = (language, applicationId) => `/${language}/applications/${applicationId}`;
 
 export const applicationsApi = {
-  list: (language, token, workspaceId, signal) =>
-    http(`/${language}/workspaces/${workspaceId}/applications`, {
+  list: (language, token, workspaceId, signal, { deletedOnly = false } = {}) => {
+    const query = deletedOnly ? "?deletedOnly=true" : "";
+    return http(`/${language}/workspaces/${workspaceId}/applications${query}`, {
       token,
       signal,
-    }),
+    });
+  },
   create: (language, token, workspaceId, body) => http(`/${language}/workspaces/${workspaceId}/applications`, { method: "POST", token, body }),
   get: (language, token, applicationId) => http(base(language, applicationId), { token }),
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
   remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
+  restore: (language, token, applicationId) =>
+    http(`${base(language, applicationId)}/restore`, { method: "POST", token }),
   domains: (language, token, applicationId) => http(`${base(language, applicationId)}/domains`, { token }),
   createDomain: (language, token, applicationId, body) =>
     http(`${base(language, applicationId)}/domains`, { method: "POST", token, body }),

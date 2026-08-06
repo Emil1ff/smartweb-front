@@ -196,6 +196,19 @@
       "status": "Status",
       "ip": "IP ünvan",
       "date": "Tarix"
+    },
+    "notifications": {
+      "title": "Bildiriş seçimləri",
+      "description": "Platforma bildirişlərinin hansı kanallarla çatacağını seçin.",
+      "loading": "Seçimlər yüklənir…",
+      "save": "Seçimləri saxla",
+      "saving": "Saxlanılır…",
+      "saved": "Bildiriş seçimləri saxlanıldı.",
+      "email": "E-poçt bildirişləri",
+      "security": "Təhlükəsizlik xəbərdarlıqları",
+      "marketing": "Məhsul yenilikləri və marketinq",
+      "push": "Push bildirişləri",
+      "sms": "SMS bildirişləri"
     }
   },
   "qrApproval": {

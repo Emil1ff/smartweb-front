@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AccountPanel } from "./components/AccountPanel";
 import { AuditPanel } from "./components/AuditPanel";
+import { NotificationPreferencesPanel } from "./components/NotificationPreferencesPanel";
 import { PasswordPanel } from "./components/PasswordPanel";
 import { SessionsPanel } from "./components/SessionsPanel";
 import { TwoFactorPanel } from "./components/TwoFactorPanel";
@@ -20,6 +21,7 @@ export function SecurityPage() {
       </header>
       <div className="space-y-5">
         <AccountPanel />
+        <NotificationPreferencesPanel />
         <PasswordPanel />
         <TwoFactorPanel />
         <SessionsPanel />
