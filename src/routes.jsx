@@ -1,4 +1,4 @@
-import { BellRing, Boxes, CreditCard, FileClock, KeyRound, LayoutDashboard, PlugZap, QrCode, ShieldCheck, Users } from "lucide-react";
+import { BellRing, Boxes, CreditCard, FileClock, Globe2, KeyRound, LayoutDashboard, PlugZap, QrCode, ShieldCheck, Users } from "lucide-react";
 import {
   AdminAuditPage,
   AdminHomePage,
@@ -10,6 +10,7 @@ import {
   ProfilePage,
   QrLoginApprovalPage,
   SecurityPage,
+  SitesPage,
   UsersPage,
   WorkspacesPage,
   CommercialCenterPage,
@@ -31,6 +32,7 @@ export const routes = [
       { icon: <Users {...icon} />, name: "İstifadəçilər", path: "/users", element: <UsersPage />, permissions: ["Users.View"] },
       { icon: <BellRing {...icon} />, name: "Bildirişlər", path: "/notifications", element: <AdminNotificationsPage />, permissions: ["Notifications.ViewSent", "Notifications.Send"] },
       { icon: <Boxes {...icon} />, name: "Bütün iş sahələri", path: "/workspaces", element: <WorkspacesPage adminMode /> },
+      { icon: <Globe2 {...icon} />, name: "Saytlar", path: "/sites", element: <SitesPage /> },
       { icon: <CreditCard {...icon} />, name: "Ödəniş və domenlər", path: "/commercial", element: <CommercialCenterPage />, rootOnly: true },
       { icon: <PlugZap {...icon} />, name: "Sistem inteqrasiyaları", path: "/integrations", element: <IntegrationsCenterPage />, rootOnly: true },
       { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },
@@ -43,6 +45,7 @@ export const routes = [
     pages: [
       { icon: <LayoutDashboard {...icon} />, name: "Ana səhifə", path: "/home", element: <HomePage /> },
       { icon: <Boxes {...icon} />, name: "İş sahələrim", path: "/workspaces", element: <WorkspacesPage /> },
+      { icon: <Globe2 {...icon} />, name: "Saytlar", path: "/sites", element: <SitesPage /> },
       { icon: <ShieldCheck {...icon} />, name: "Hesab və təhlükəsizlik", path: "/security", element: <SecurityPage /> },
       { icon: <QrCode {...icon} />, name: "QR giriş təsdiqi", path: "/qr-login", element: <QrLoginApprovalPage /> },
       { name: "Profil", path: "/profile", element: <ProfilePage />, hidden: true },

@@ -13,6 +13,7 @@ export const QrLoginApprovalPage = lazy(
   () => import("@/pages/dashboard/qr-login"),
 );
 export const ProfilePage = lazy(() => import("@/pages/dashboard/profile"));
+export const SitesPage = lazy(() => import("@/pages/dashboard/sites"));
 export const AdminNotificationsPage = lazy(
   () => import("@/pages/admin/notifications"),
 );

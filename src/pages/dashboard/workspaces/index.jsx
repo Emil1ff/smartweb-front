@@ -15,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { createApplication } from "@/store/slices/applicationsSlice";
+import { hasPermission, isRootUser } from "@/utils/accessControl";
 import {
   deleteWorkspace,
   fetchWorkspaces,
@@ -27,6 +28,7 @@ export function WorkspacesPage({ adminMode = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
+  const user = useSelector((state) => state.auth.user);
   const { items, status, mutationStatus, includeDeleted, error } = useSelector(
     (state) => state.workspaces,
   );
@@ -228,7 +230,54 @@ export function WorkspacesPage({ adminMode = false }) {
                     ? "Bu iş sahəsinin sahibisiniz"
                     : workspace.membershipRole}
                 </span>
-                {!adminMode && (
+                {adminMode ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {workspace.deletedAt ? (
+                      ["ROOT", "OWNER"].includes(workspace.membershipRole) && (
+                        <Button
+                          className="w-full"
+                          disabled={mutationStatus === "loading"}
+                          onClick={() =>
+                            dispatch(restoreWorkspace(workspace.id))
+                          }
+                          variant="ghost"
+                        >
+                          <ArchiveRestore className="size-4" />
+                          İş sahəsini bərpa et
+                        </Button>
+                      )
+                    ) : canOpenStudio(user, workspace) ? (
+                      <>
+                        <Button
+                          className="min-w-44 flex-1"
+                          onClick={() =>
+                            navigate(
+                              `/studio/workspaces/${workspace.id}/applications`,
+                            )
+                          }
+                        >
+                          Studiyaya keç
+                          <ArrowRight className="size-4" />
+                        </Button>
+                        {["ROOT", "OWNER", "ADMIN"].includes(
+                          workspace.membershipRole,
+                        ) && (
+                          <Button
+                            onClick={() => setEditor(workspace)}
+                            variant="secondary"
+                          >
+                            <Pencil className="size-4" />
+                            Redaktə et
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="flex min-h-10 flex-1 items-center rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-500">
+                        Bu iş sahəsi üçün yalnız reyestr baxışı var
+                      </span>
+                    )}
+                  </div>
+                ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {workspace.deletedAt ? (
                       <Button
@@ -302,7 +351,7 @@ export function WorkspacesPage({ adminMode = false }) {
         </section>
       )}
 
-      {!adminMode && editor !== undefined && (
+      {editor !== undefined && (
         <WorkspaceFormModal
           onClose={() => setEditor(undefined)}
           onCreated={bootstrapWorkspace}
@@ -310,6 +359,16 @@ export function WorkspacesPage({ adminMode = false }) {
         />
       )}
     </div>
+  );
+}
+
+function canOpenStudio(user, workspace) {
+  if (workspace.deletedAt) return false;
+  if (isRootUser(user)) return true;
+  if (workspace.membershipRole === "PLATFORM_ADMIN") return false;
+  return (
+    ["OWNER", "ADMIN", "MEMBER"].includes(workspace.membershipRole) &&
+    hasPermission(user, ["Applications.View"])
   );
 }
 

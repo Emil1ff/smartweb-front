@@ -47,6 +47,7 @@ export default function AdminHomePage() {
     totals: {},
     health: {},
     growth: [],
+    rankings: {},
     recentActivity: [],
   };
   const totals = data.totals;
@@ -117,6 +118,41 @@ export default function AdminHomePage() {
             value={value ?? 0}
           />
         ))}
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-2">
+        <RankingChart
+          description="Audit hadisələrinin sayına görə"
+          rows={data.rankings?.activity ?? []}
+          title="Ən aktiv iş sahələri"
+        />
+        <RankingChart
+          description="Yaratma, yeniləmə və yayımlama əməliyyatları"
+          rows={data.rankings?.updates ?? []}
+          title="Ən çox dəyişdirilənlər"
+          tone="cyan"
+        />
+        <RankingChart
+          description="Dinamik məlumat qeydlərinin ümumi sayı"
+          rows={data.rankings?.records ?? []}
+          title="Ən çox data saxlayanlar"
+          tone="emerald"
+        />
+        <RankingChart
+          description="Fayl sistemində istifadə olunan həcm"
+          formatValue={formatBytes}
+          rows={data.rankings?.storage ?? []}
+          title="Ən çox yaddaş istifadə edənlər"
+          tone="amber"
+        />
+        <div className="xl:col-span-2">
+          <RankingChart
+            description="Workspace daxilində yaradılan sistemlərin sayı"
+            rows={data.rankings?.applications ?? []}
+            title="Ən çox tətbiqi olan iş sahələri"
+            tone="violet"
+          />
+        </div>
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.35fr_.9fr]">
@@ -361,6 +397,71 @@ function StatusRow({ label, value, healthy }) {
       </span>
     </div>
   );
+}
+
+function RankingChart({
+  title,
+  description,
+  rows,
+  tone = "indigo",
+  formatValue = (value) => value.toLocaleString("az-AZ"),
+}) {
+  const tones = {
+    indigo: "from-indigo-500 to-blue-500",
+    cyan: "from-cyan-500 to-sky-500",
+    emerald: "from-emerald-500 to-teal-500",
+    amber: "from-amber-500 to-orange-500",
+    violet: "from-violet-500 to-fuchsia-500",
+  };
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <article className="dashboard-surface h-full p-5 sm:p-6">
+      <div>
+        <p className="text-xs font-black uppercase tracking-[.16em] text-indigo-600">
+          Workspace analitikası
+        </p>
+        <h2 className="mt-1 text-xl font-black text-slate-950">{title}</h2>
+        <p className="mt-1 text-xs text-slate-500">{description}</p>
+      </div>
+      <div className="mt-6 space-y-4">
+        {rows.map((row, index) => (
+          <div key={row.workspaceId}>
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
+              <span className="min-w-0 truncate font-bold text-slate-700">
+                {index + 1}. {row.name}
+              </span>
+              <strong className="shrink-0 text-slate-950">
+                {formatValue(row.value)}
+              </strong>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${tones[tone]}`}
+                style={{
+                  width: `${Math.max(4, (row.value / max) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+        {!rows.length && (
+          <p className="rounded-2xl bg-slate-50 py-8 text-center text-sm text-slate-400">
+            Bu göstərici üçün hələ məlumat yoxdur.
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function formatBytes(value) {
+  if (!value) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(
+    units.length - 1,
+    Math.floor(Math.log(value) / Math.log(1024)),
+  );
+  return `${(value / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`;
 }
 
 function formatTime(value) {

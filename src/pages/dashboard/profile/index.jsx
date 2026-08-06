@@ -2,14 +2,17 @@ import {
   Camera,
   Check,
   Globe2,
+  ImagePlus,
   Mail,
   MapPin,
   Save,
   ShieldCheck,
+  Trash2,
   UserRound,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { env } from "@/configs";
 import { authApi, profileApi } from "@/services/api";
 import { replaceUser } from "@/store/slices/authSlice";
 
@@ -26,6 +29,18 @@ const emptyProfile = {
   postalCode: "",
   bio: "",
 };
+const editableProfileFields = [
+  "firstName",
+  "lastName",
+  "birthDate",
+  "gender",
+  "timezone",
+  "country",
+  "city",
+  "address",
+  "postalCode",
+  "bio",
+];
 
 export function ProfilePage() {
   const dispatch = useDispatch();
@@ -35,6 +50,7 @@ export function ProfilePage() {
   const [form, setForm] = useState(emptyProfile);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
+  const avatarInput = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -66,6 +82,11 @@ export function ProfilePage() {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
+  const avatarSource = form.avatar
+    ? form.avatar.startsWith("http")
+      ? form.avatar
+      : `${env.apiUrl}${form.avatar}`
+    : "";
 
   function field(key) {
     return {
@@ -81,7 +102,7 @@ export function ProfilePage() {
     setMessage("");
     try {
       const payload = Object.fromEntries(
-        Object.entries(form).map(([key, value]) => [key, value || undefined]),
+        editableProfileFields.map((key) => [key, form[key] || undefined]),
       );
       await profileApi.update(language, token, payload);
       const response = await authApi.me(language, token);
@@ -94,26 +115,74 @@ export function ProfilePage() {
     }
   }
 
+  async function uploadAvatar(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setStatus("loading");
+    setMessage("");
+    try {
+      const response = await profileApi.uploadAvatar(language, token, file);
+      setForm((current) => ({ ...current, ...response.data.profile }));
+      const me = await authApi.me(language, token);
+      dispatch(replaceUser(me.data.user));
+      setStatus("succeeded");
+      setMessage("Profil şəkli yeniləndi.");
+    } catch (error) {
+      setStatus("failed");
+      setMessage(error.message);
+    }
+  }
+
+  async function removeAvatar() {
+    setStatus("loading");
+    setMessage("");
+    try {
+      const response = await profileApi.removeAvatar(language, token);
+      setForm((current) => ({ ...current, ...response.data.profile }));
+      const me = await authApi.me(language, token);
+      dispatch(replaceUser(me.data.user));
+      setStatus("succeeded");
+      setMessage("Profil şəkli silindi.");
+    } catch (error) {
+      setStatus("failed");
+      setMessage(error.message);
+    }
+  }
+
   return (
     <div className="dashboard-page space-y-6">
       <section className="relative overflow-hidden rounded-[2rem] bg-slate-950 p-6 text-white shadow-2xl sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_10%,rgba(99,102,241,.35),transparent_32%),radial-gradient(circle_at_90%_75%,rgba(6,182,212,.23),transparent_34%)]" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
           <div className="relative">
-            {form.avatar ? (
+            {avatarSource ? (
               <img
                 alt={name}
                 className="size-24 rounded-3xl object-cover ring-4 ring-white/15"
-                src={form.avatar}
+                src={avatarSource}
               />
             ) : (
               <span className="grid size-24 place-items-center rounded-3xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-3xl font-black ring-4 ring-white/15">
                 {initials}
               </span>
             )}
-            <span className="absolute -bottom-2 -right-2 grid size-9 place-items-center rounded-xl border-4 border-slate-950 bg-white text-slate-700">
+            <button
+              aria-label="Profil şəklini dəyiş"
+              className="absolute -bottom-2 -right-2 grid size-10 place-items-center rounded-xl border-4 border-slate-950 bg-white text-slate-700 transition hover:bg-cyan-50 hover:text-cyan-700"
+              disabled={status === "loading"}
+              onClick={() => avatarInput.current?.click()}
+              type="button"
+            >
               <Camera className="size-4" />
-            </span>
+            </button>
+            <input
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              className="hidden"
+              onChange={uploadAvatar}
+              ref={avatarInput}
+              type="file"
+            />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-black uppercase tracking-[.2em] text-cyan-300">
@@ -169,11 +238,36 @@ export function ProfilePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Ad" {...field("firstName")} />
             <Input label="Soyad" {...field("lastName")} />
-            <Input
-              label="Avatar URL"
-              className="sm:col-span-2"
-              {...field("avatar")}
-            />
+            <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Profil şəkli
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                JPEG, PNG, GIF və ya WebP faylı seçin. Maksimum ölçü 5 MB.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  disabled={status === "loading"}
+                  onClick={() => avatarInput.current?.click()}
+                  type="button"
+                >
+                  <ImagePlus className="size-4" />
+                  Şəkil seç
+                </button>
+                {form.avatar && (
+                  <button
+                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-red-200 bg-white px-4 text-xs font-black text-red-600 transition hover:bg-red-50 disabled:opacity-50 dark:bg-slate-950"
+                    disabled={status === "loading"}
+                    onClick={removeAvatar}
+                    type="button"
+                  >
+                    <Trash2 className="size-4" />
+                    Şəkli sil
+                  </button>
+                )}
+              </div>
+            </div>
             <Input label="Doğum tarixi" type="date" {...field("birthDate")} />
             <Select label="Cins" {...field("gender")}>
               <option value="unspecified">Qeyd edilməyib</option>

@@ -49,29 +49,58 @@ export function LandingPublishedAccessGate() {
   const [resolution, setResolution] = useState({
     key: null,
     status: "checking",
+    message: "",
   });
   const access =
     resolution.key === requestKey ? resolution.status : "checking";
+  const accessMessage =
+    resolution.key === requestKey ? resolution.message : "";
 
   useEffect(() => {
     let active = true;
     landingApi
       .publishedBootstrap(language, token, applicationId)
       .then(() => {
-        if (active) setResolution({ key: requestKey, status: "open" });
+        if (active)
+          setResolution({ key: requestKey, status: "open", message: "" });
       })
       .catch((error) => {
         if (!active) return;
-        if ([401, 403].includes(error.status) || (error.status === 404 && token)) {
-          setResolution({ key: requestKey, status: "membership" });
-          return;
-        }
-        if (error.status === 404)
-          return setResolution({
+        const code = error.code ?? "";
+        if (
+          code === "LANDING_ACCESS_REQUIRED" ||
+          [401, 403].includes(error.status)
+        ) {
+          setResolution({
             key: requestKey,
             status: "membership",
+            message: "",
           });
-        if (active) setResolution({ key: requestKey, status: "open" });
+          return;
+        }
+        if (
+          [
+            "LANDING_NOT_PUBLISHED",
+            "LANDING_NOT_ENABLED",
+            "LANDING_RUNTIME_NOT_FOUND",
+          ].includes(code) ||
+          error.status === 404
+        ) {
+          setResolution({
+            key: requestKey,
+            status: "unavailable",
+            message:
+              code === "LANDING_NOT_ENABLED"
+                ? "Bu saytın landing səhifəsi deaktiv edilib."
+                : "Bu sayt hələ yayımlanmayıb və ya açıq landing mövcud deyil.",
+          });
+          return;
+        }
+        setResolution({
+          key: requestKey,
+          status: "unavailable",
+          message: error.message || "Sayt açıla bilmədi.",
+        });
       });
     return () => {
       active = false;
@@ -80,6 +109,14 @@ export function LandingPublishedAccessGate() {
 
   if (access === "checking")
     return <RuntimeState title="Sayta giriş yoxlanılır" type="loading" />;
+  if (access === "unavailable")
+    return (
+      <RuntimeState
+        description={accessMessage}
+        title="Sayt hazır deyil"
+        type="empty"
+      />
+    );
   if (access === "membership")
     return (
       <ApplicationAuthGate applicationId={applicationId}>
