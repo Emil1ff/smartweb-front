@@ -2,8 +2,16 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageState } from "@/components/ui/PageState";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { fetchApplication } from "@/store/slices/applicationsSlice";
 import { bootstrapBuilder } from "@/store/slices/builderSlice";
+import { bootstrapLanding } from "@/store/slices/landingSlice";
+import { bootstrapCapabilities } from "@/store/slices/capabilitiesSlice";
+import { fetchAssets } from "@/store/slices/applicationResourcesSlice";
+import {
+  isStudioApplicationEvent,
+  liveTypeStartsWith,
+} from "@/utils/liveEvents";
 import { FilesSection, SettingsSection } from "./components/ResourceSections";
 import { CreateResourceDialog } from "./components/CreateResourceDialog";
 import { DesignSection } from "./components/DesignSection";
@@ -34,6 +42,7 @@ export function ApplicationStudioPage() {
   const [deleting, setDeleting] = useState(null);
   const [sqlExportRelationId, setSqlExportRelationId] = useState(undefined);
   const [sqlExportOpen, setSqlExportOpen] = useState(false);
+  const [domainsTick, setDomainsTick] = useState(0);
 
   useEffect(() => {
     dispatch(fetchApplication(applicationId));
@@ -45,24 +54,48 @@ export function ApplicationStudioPage() {
         replace: true,
       });
   }, [applicationId, navigate, section]);
-  useEffect(() => {
-    let timer;
-    const refresh = (event) => {
-      const payload = event.detail;
+
+  useLiveDomainEvent(
+    (event) => isStudioApplicationEvent(event, applicationId),
+    (event) => {
       if (
-        payload?.applicationId !== applicationId &&
-        payload?.aggregateId !== applicationId
+        liveTypeStartsWith(
+          event,
+          "builder.page.",
+          "builder.component.",
+          "builder.panel.",
+          "builder.data_model.",
+          "builder.field.",
+          "builder.relation.",
+          "builder.application.",
+          "builder.preview-token.",
+          "ai-builder.",
+        )
+      ) {
+        dispatch(bootstrapBuilder(applicationId));
+        dispatch(fetchApplication(applicationId));
+      }
+      if (liveTypeStartsWith(event, "builder.landing."))
+        dispatch(bootstrapLanding(applicationId));
+      if (liveTypeStartsWith(event, "application.capability."))
+        dispatch(bootstrapCapabilities(applicationId));
+      if (liveTypeStartsWith(event, "application.file."))
+        dispatch(fetchAssets(applicationId));
+      if (liveTypeStartsWith(event, "application.domain."))
+        setDomainsTick((value) => value + 1);
+      if (
+        liveTypeStartsWith(
+          event,
+          "application.access-mode.",
+          "application.registration-mode.",
+          "application.system-settings.",
+          "builder.application.updated.",
+        )
       )
-        return;
-      clearTimeout(timer);
-      timer = setTimeout(() => dispatch(bootstrapBuilder(applicationId)), 250);
-    };
-    window.addEventListener("smartweb:domain-event", refresh);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("smartweb:domain-event", refresh);
-    };
-  }, [applicationId, dispatch]);
+        dispatch(fetchApplication(applicationId));
+    },
+    250,
+  );
 
   const applicationScoped = applications.currentApplicationId === applicationId;
   const builderScoped = builder.applicationId === applicationId;
@@ -112,6 +145,7 @@ export function ApplicationStudioPage() {
           )
         }
         section={section}
+        domainsTick={domainsTick}
       />
       {dialog && (
         <CreateResourceDialog
@@ -158,6 +192,7 @@ function StudioContent({
   onExportSql,
   onNavigateSection,
   onOpenPanelPages,
+  domainsTick,
 }) {
   if (section === "overview")
     return (
@@ -232,7 +267,7 @@ function StudioContent({
       />
     );
   if (section === "domains")
-    return <DomainsSection application={application} />;
+    return <DomainsSection application={application} liveTick={domainsTick} />;
   if (section === "settings")
     return (
       <SettingsSection

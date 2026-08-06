@@ -12,7 +12,9 @@ import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { platformBillingApi } from "@/services/api";
+import { liveTypeStartsWith } from "@/utils/liveEvents";
 
 const tabs = [
   ["providers", "Ödəniş inteqrasiyaları", KeyRound],
@@ -72,6 +74,21 @@ export default function CommercialCenterPage() {
     const timer = window.setTimeout(() => void reload(), 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
+
+  useLiveDomainEvent(
+    (event) =>
+      liveTypeStartsWith(
+        event,
+        "platform.billing.",
+        "platform.payment.",
+        "platform.workspace.",
+        "application.domain.",
+      ),
+    () => {
+      void reload();
+    },
+    300,
+  );
 
   async function run(operation, success) {
     setState((current) => ({ ...current, loading: true, error: "", message: "" }));

@@ -7,7 +7,7 @@ import { applicationsApi } from "@/services/api";
 
 const PLAN_CODES = new Set(["CUSTOM_DOMAIN_PLAN_REQUIRED", "CUSTOM_DOMAIN_LIMIT_REACHED"]);
 
-export function DomainsSection({ application }) {
+export function DomainsSection({ application, liveTick = 0 }) {
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [domains, setDomains] = useState([]);
@@ -32,7 +32,7 @@ export function DomainsSection({ application }) {
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, liveTick]);
 
   async function run(operation, success) {
     setState({ loading: true, error: "", code: "", message: "" });

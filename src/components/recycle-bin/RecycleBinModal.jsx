@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { applicationsApi } from "@/services/api/applications";
 import { http } from "@/services/api";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/store/slices/workspacesSlice";
 import { fetchUsers, runUserAction } from "@/store/slices/usersSlice";
 import { hasPermission } from "@/utils/accessControl";
+import { liveTypeStartsWith } from "@/utils/liveEvents";
 
 const TABS = [
   { id: "workspaces", label: "İş sahələri", icon: Boxes },
@@ -157,6 +159,21 @@ export function RecycleBinModal({ open, onClose }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useLiveDomainEvent(
+    (event) =>
+      open &&
+      liveTypeStartsWith(
+        event,
+        "platform.workspace.",
+        "iam.user.",
+        "builder.application.",
+      ),
+    () => {
+      void load();
+    },
+    280,
+  );
 
   async function restoreItem(item) {
     setBusyId(item.id);

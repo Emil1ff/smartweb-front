@@ -19,6 +19,7 @@ import {
 import { fetchUsers } from "@/store/slices/usersSlice";
 import { fetchWorkspaces } from "@/store/slices/workspacesSlice";
 import { fetchNotifications } from "@/store/slices/notificationsSlice";
+import { fetchApplications } from "@/store/slices/applicationsSlice";
 
 export function LiveUpdates({ area }) {
   const dispatch = useDispatch();
@@ -29,12 +30,25 @@ export function LiveUpdates({ area }) {
   const includeDeleted = useSelector(
     (state) => state.workspaces.includeDeleted,
   );
-  const runtime = useRef({ language, userFilters, includeDeleted });
+  const applicationsWorkspaceId = useSelector(
+    (state) => state.applications.workspaceId,
+  );
+  const runtime = useRef({
+    language,
+    userFilters,
+    includeDeleted,
+    applicationsWorkspaceId,
+  });
   const userId = user?.id;
 
   useEffect(() => {
-    runtime.current = { language, userFilters, includeDeleted };
-  }, [includeDeleted, language, userFilters]);
+    runtime.current = {
+      language,
+      userFilters,
+      includeDeleted,
+      applicationsWorkspaceId,
+    };
+  }, [applicationsWorkspaceId, includeDeleted, language, userFilters]);
 
   useEffect(() => {
     if (!token || !userId) return undefined;
@@ -46,6 +60,7 @@ export function LiveUpdates({ area }) {
       users: false,
       iam: false,
       workspaces: false,
+      applications: false,
       me: false,
       notifications: false,
     };
@@ -57,6 +72,7 @@ export function LiveUpdates({ area }) {
         users: false,
         iam: false,
         workspaces: false,
+        applications: false,
         me: false,
         notifications: false,
       };
@@ -69,6 +85,8 @@ export function LiveUpdates({ area }) {
         dispatch(fetchPermissions());
       }
       if (work.workspaces) dispatch(fetchWorkspaces(current.includeDeleted));
+      if (work.applications && current.applicationsWorkspaceId)
+        dispatch(fetchApplications(current.applicationsWorkspaceId));
       if (work.notifications) dispatch(fetchNotifications());
       if (work.me) {
         try {
@@ -94,8 +112,13 @@ export function LiveUpdates({ area }) {
         type.startsWith("iam.role.") ||
         type.startsWith("iam.module.") ||
         type.startsWith("iam.permission.");
-      pending.workspaces ||= type.startsWith("platform.workspace.");
-      pending.notifications ||= type.startsWith("platform.notification.");
+      pending.workspaces ||=
+        type.startsWith("platform.workspace.") ||
+        type.startsWith("workspace.");
+      pending.applications ||= type.startsWith("builder.application.");
+      pending.notifications ||=
+        type.startsWith("platform.notification.") ||
+        type.startsWith("application.notification.");
       pending.me ||=
         event.aggregateType === "User" && event.aggregateId === userId;
       window.dispatchEvent(

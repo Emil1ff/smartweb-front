@@ -8,7 +8,9 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { platformCapabilitiesApi } from "@/services/api";
+import { liveTypeStartsWith } from "@/utils/liveEvents";
 
 const availabilityLabels = {
   AVAILABLE: "Hazırdır",
@@ -39,6 +41,13 @@ export default function CapabilitiesGovernancePage() {
     const timer = window.setTimeout(() => void reload(), 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
+
+  useLiveDomainEvent(
+    (event) => liveTypeStartsWith(event, "platform.capability."),
+    () => {
+      void reload();
+    },
+  );
 
   async function toggle(item, enable) {
     setBusyKey(item.key);

@@ -2099,6 +2099,7 @@ function systemPageTracksEvent(slug, type = "") {
     );
   if (["roles", "access"].includes(slug))
     return (
+      type.startsWith("application.rbac.") ||
       type.startsWith("application.role.") ||
       type.startsWith("application.membership.")
     );

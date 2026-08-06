@@ -5,7 +5,9 @@ import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { workspaceBillingApi } from "@/services/api";
+import { liveMatchesWorkspace, liveTypeStartsWith } from "@/utils/liveEvents";
 
 export default function WorkspaceBillingPage() {
   const { workspaceId } = useParams();
@@ -40,6 +42,15 @@ export default function WorkspaceBillingPage() {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useLiveDomainEvent(
+    (event) =>
+      liveMatchesWorkspace(event, workspaceId) &&
+      liveTypeStartsWith(event, "platform.billing."),
+    () => {
+      void load();
+    },
+  );
 
   async function subscribe(plan) {
     if (!providerKey) {
