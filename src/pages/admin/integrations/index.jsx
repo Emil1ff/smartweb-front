@@ -9,7 +9,9 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { platformIntegrationsApi } from "@/services/api";
+import { liveTypeStartsWith } from "@/utils/liveEvents";
 
 const catalog = {
   OPENAI: { label: "OpenAI", description: "AI Builder planlaşdırma və tətbiq yaratma modeli.", icon: Bot },
@@ -42,6 +44,13 @@ export default function IntegrationsCenterPage() {
     const timer = window.setTimeout(() => void reload(), 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
+
+  useLiveDomainEvent(
+    (event) => liveTypeStartsWith(event, "platform.integration."),
+    () => {
+      void reload();
+    },
+  );
 
   async function run(operation, message) {
     setState({ loading: true, error: "", message: "" });

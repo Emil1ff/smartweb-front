@@ -98,6 +98,16 @@ export function AppointmentCapabilityManager({
     return () => controller.abort();
   }, [load]);
 
+  useLiveDomainEvent(
+    (event) =>
+      liveMatchesApplication(event, applicationId) &&
+      liveTypeStartsWith(event, "application.capability.appointment."),
+    () => {
+      void load();
+    },
+    250,
+  );
+
   const selectedProvider = useMemo(
     () => providers.find((provider) => provider.id === providerMembershipId),
     [providerMembershipId, providers],

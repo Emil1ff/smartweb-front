@@ -9,7 +9,9 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { capabilitiesApi } from "@/services/api";
+import { liveMatchesApplication, liveTypeStartsWith } from "@/utils/liveEvents";
 
 const statusLabels = {
   PENDING: "Təsdiq gözləyir",
@@ -79,6 +81,16 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
     void Promise.resolve().then(() => load(controller.signal));
     return () => controller.abort();
   }, [load]);
+
+  useLiveDomainEvent(
+    (event) =>
+      liveMatchesApplication(event, applicationId) &&
+      liveTypeStartsWith(event, "application.capability.appointment."),
+    () => {
+      void load();
+    },
+    250,
+  );
 
   const mutate = async (operation, successMessage) => {
     setBusy(true);
