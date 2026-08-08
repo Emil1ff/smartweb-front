@@ -78,9 +78,13 @@ export const platformApi = {
     const query = new URLSearchParams();
     const limit = filters.limit ?? 100;
     query.set("limit", String(limit));
+    query.set("page", String(filters.page ?? 1));
     if (filters.userId) query.set("userId", filters.userId);
     if (filters.workspaceId) query.set("workspaceId", filters.workspaceId);
     if (filters.action) query.set("action", filters.action);
+    if (filters.resource) query.set("resource", filters.resource);
+    if (filters.resourceId) query.set("resourceId", filters.resourceId);
+    if (filters.search) query.set("search", filters.search);
     if (filters.status) query.set("status", filters.status);
     if (filters.from) query.set("from", filters.from);
     if (filters.to) query.set("to", filters.to);

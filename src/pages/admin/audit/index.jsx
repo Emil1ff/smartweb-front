@@ -4,7 +4,6 @@ import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { TablePagination } from "@/components/ui/TablePagination";
-import { useTablePagination } from "@/hooks/useTablePagination";
 import { platformApi } from "@/services/api";
 
 const EMPTY_FILTERS = {
@@ -24,9 +23,12 @@ export default function AdminAuditPage() {
   const language = useSelector((state) => state.ui.language);
   const [draft, setDraft] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [state, setState] = useState({
     loading: true,
     events: [],
+    pagination: { page: 1, pageSize: 20, pages: 1, total: 0 },
     error: null,
   });
 
@@ -34,7 +36,8 @@ export default function AdminAuditPage() {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
       const response = await platformApi.audit(language, tokens.accessToken, {
-        limit: 100,
+        page,
+        limit: pageSize,
         search: filters.search || undefined,
         action: filters.action || undefined,
         resource: filters.resource || undefined,
@@ -45,7 +48,12 @@ export default function AdminAuditPage() {
         sortBy: filters.sortBy,
         sortDir: filters.sortDir,
       });
-      setState({ loading: false, events: response.data.events, error: null });
+      setState({
+        loading: false,
+        events: response.data.events,
+        pagination: response.data.pagination,
+        error: null,
+      });
     } catch (error) {
       setState((current) => ({
         ...current,
@@ -53,13 +61,11 @@ export default function AdminAuditPage() {
         error: error.message,
       }));
     }
-  }, [filters, language, tokens.accessToken]);
+  }, [filters, language, page, pageSize, tokens.accessToken]);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  const pagination = useTablePagination(state.events, 20);
 
   useEffect(() => {
     let timer;
@@ -76,12 +82,19 @@ export default function AdminAuditPage() {
 
   function applyFilters(event) {
     event.preventDefault();
+    setPage(1);
     setFilters({ ...draft });
   }
 
   function resetFilters() {
     setDraft(EMPTY_FILTERS);
+    setPage(1);
     setFilters(EMPTY_FILTERS);
+  }
+
+  function changePageSize(value) {
+    setPageSize(Number(value));
+    setPage(1);
   }
 
   return (
@@ -114,7 +127,10 @@ export default function AdminAuditPage() {
           <input
             className="field w-full"
             onChange={(event) =>
-              setDraft((current) => ({ ...current, search: event.target.value }))
+              setDraft((current) => ({
+                ...current,
+                search: event.target.value,
+              }))
             }
             placeholder="istifadəçi, əməliyyat, resurs və ya təsvir"
             value={draft.search}
@@ -162,7 +178,10 @@ export default function AdminAuditPage() {
           <input
             className="field w-full"
             onChange={(event) =>
-              setDraft((current) => ({ ...current, resource: event.target.value }))
+              setDraft((current) => ({
+                ...current,
+                resource: event.target.value,
+              }))
             }
             placeholder="məs. Workspace"
             value={draft.resource}
@@ -175,7 +194,10 @@ export default function AdminAuditPage() {
           <input
             className="field w-full"
             onChange={(event) =>
-              setDraft((current) => ({ ...current, resourceId: event.target.value }))
+              setDraft((current) => ({
+                ...current,
+                resourceId: event.target.value,
+              }))
             }
             placeholder="ID ilə dəqiq filtr"
             value={draft.resourceId}
@@ -206,11 +228,16 @@ export default function AdminAuditPage() {
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-semibold text-slate-600">Sırala</span>
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Sırala
+          </span>
           <select
             className="field w-full"
             onChange={(event) =>
-              setDraft((current) => ({ ...current, sortBy: event.target.value }))
+              setDraft((current) => ({
+                ...current,
+                sortBy: event.target.value,
+              }))
             }
             value={draft.sortBy}
           >
@@ -221,11 +248,16 @@ export default function AdminAuditPage() {
           </select>
         </label>
         <label className="block text-sm">
-          <span className="mb-1.5 block font-semibold text-slate-600">İstiqamət</span>
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            İstiqamət
+          </span>
           <select
             className="field w-full"
             onChange={(event) =>
-              setDraft((current) => ({ ...current, sortDir: event.target.value }))
+              setDraft((current) => ({
+                ...current,
+                sortDir: event.target.value,
+              }))
             }
             value={draft.sortDir}
           >
@@ -271,7 +303,7 @@ export default function AdminAuditPage() {
               </tr>
             </thead>
             <tbody>
-              {pagination.rows.map((event) => (
+              {state.events.map((event) => (
                 <tr className="border-t border-slate-100" key={event.id}>
                   <td className="p-4 font-semibold text-slate-800">
                     {event.action}
@@ -295,7 +327,14 @@ export default function AdminAuditPage() {
               ))}
             </tbody>
           </table>
-          <TablePagination {...pagination} />
+          <TablePagination
+            page={state.pagination.page}
+            pageSize={state.pagination.pageSize}
+            pages={state.pagination.pages}
+            total={state.pagination.total}
+            setPage={setPage}
+            setPageSize={changePageSize}
+          />
           {state.events.length === 0 && (
             <p className="p-8 text-center text-sm text-slate-400">
               Audit hadisəsi yoxdur.
