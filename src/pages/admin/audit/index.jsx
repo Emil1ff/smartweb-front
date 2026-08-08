@@ -8,10 +8,15 @@ import { useTablePagination } from "@/hooks/useTablePagination";
 import { platformApi } from "@/services/api";
 
 const EMPTY_FILTERS = {
+  search: "",
   action: "",
+  resource: "",
+  resourceId: "",
   status: "",
   from: "",
   to: "",
+  sortBy: "createdAt",
+  sortDir: "desc",
 };
 
 export default function AdminAuditPage() {
@@ -30,12 +35,15 @@ export default function AdminAuditPage() {
     try {
       const response = await platformApi.audit(language, tokens.accessToken, {
         limit: 100,
+        search: filters.search || undefined,
         action: filters.action || undefined,
+        resource: filters.resource || undefined,
+        resourceId: filters.resourceId || undefined,
         status: filters.status || undefined,
         from: filters.from || undefined,
         to: filters.to || undefined,
-        sortBy: "createdAt",
-        sortDir: "desc",
+        sortBy: filters.sortBy,
+        sortDir: filters.sortDir,
       });
       setState({ loading: false, events: response.data.events, error: null });
     } catch (error) {
@@ -96,9 +104,22 @@ export default function AdminAuditPage() {
       </header>
 
       <form
-        className="dashboard-toolbar mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="dashboard-toolbar mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-4"
         onSubmit={applyFilters}
       >
+        <label className="block text-sm xl:col-span-2">
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Axtarış
+          </span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, search: event.target.value }))
+            }
+            placeholder="istifadəçi, əməliyyat, resurs və ya təsvir"
+            value={draft.search}
+          />
+        </label>
         <label className="block text-sm">
           <span className="mb-1.5 block font-semibold text-slate-600">
             Əməliyyat
@@ -136,6 +157,32 @@ export default function AdminAuditPage() {
         </label>
         <label className="block text-sm">
           <span className="mb-1.5 block font-semibold text-slate-600">
+            Resurs / cədvəl
+          </span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, resource: event.target.value }))
+            }
+            placeholder="məs. Workspace"
+            value={draft.resource}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">
+            Resurs ID
+          </span>
+          <input
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, resourceId: event.target.value }))
+            }
+            placeholder="ID ilə dəqiq filtr"
+            value={draft.resourceId}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">
             Başlanğıc
           </span>
           <input
@@ -157,6 +204,34 @@ export default function AdminAuditPage() {
             type="date"
             value={draft.to}
           />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">Sırala</span>
+          <select
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, sortBy: event.target.value }))
+            }
+            value={draft.sortBy}
+          >
+            <option value="createdAt">Tarix</option>
+            <option value="action">Əməliyyat</option>
+            <option value="resource">Resurs</option>
+            <option value="status">Status</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-semibold text-slate-600">İstiqamət</span>
+          <select
+            className="field w-full"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, sortDir: event.target.value }))
+            }
+            value={draft.sortDir}
+          >
+            <option value="desc">Yenidən köhnəyə</option>
+            <option value="asc">Köhnədən yeniyə</option>
+          </select>
         </label>
         <div className="flex items-end gap-2">
           <Button className="flex-1" type="submit">
