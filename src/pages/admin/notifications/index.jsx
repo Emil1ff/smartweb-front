@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { notificationApi } from "@/services/api";
 import { fetchUsers } from "@/store/slices/usersSlice";
+import { AutomationRules } from "@/pages/admin/notifications/AutomationRules";
 
 const initialForm = {
   title: "",
@@ -134,9 +135,7 @@ export function AdminNotificationsPage() {
       const response = await notificationApi.send(language, token, payload);
       setMessage(
         `${response.data.recipientCount} istifadəçiyə bildiriş göndərildi${
-          response.data.emailSent
-            ? ` · ${response.data.emailSent} e-poçt`
-            : ""
+          response.data.emailSent ? ` · ${response.data.emailSent} e-poçt` : ""
         }.`,
       );
       setForm(initialForm);
@@ -172,6 +171,8 @@ export function AdminNotificationsPage() {
           </div>
         </div>
       </header>
+
+      <AutomationRules />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <form

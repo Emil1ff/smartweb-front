@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import {
@@ -44,13 +44,22 @@ const topologyOptions = [
     title: "Çoxpanelli sistem",
     description:
       "Admin, resident, operator kimi bir neçə panel eyni sistem daxilində işləyir.",
-    detail: "Məlumat modeli, giriş, domen və rollar bütün panellər üçün ortaqdır.",
+    detail:
+      "Məlumat modeli, giriş, domen və rollar bütün panellər üçün ortaqdır.",
     icon: PanelsTopLeft,
   },
 ];
 
-export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
+const PENDING_WORKSPACE_KEY = "smartweb.pending-workspace-upgrade";
+
+export function WorkspaceFormModal({
+  workspace,
+  initialDraft,
+  onClose,
+  onCreated,
+}) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const mutationStatus = useSelector(
     (state) => state.workspaces.mutationStatus,
   );
@@ -67,10 +76,10 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
   const [planLimitHit, setPlanLimitHit] = useState(false);
   const [deletedConflict, setDeletedConflict] = useState(null);
   const [form, setForm] = useState({
-    name: workspace?.name ?? "",
-    slug: workspace?.slug ?? "",
-    type: workspace?.type ?? "PERSONAL",
-    panelMode: workspace?.panelMode ?? "SINGLE",
+    name: workspace?.name ?? initialDraft?.name ?? "",
+    slug: workspace?.slug ?? initialDraft?.slug ?? "",
+    type: workspace?.type ?? initialDraft?.type ?? "PERSONAL",
+    panelMode: workspace?.panelMode ?? initialDraft?.panelMode ?? "SINGLE",
   });
 
   async function submit(event) {
@@ -83,6 +92,15 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
       setError("Ad boş ola bilməz.");
       return;
     }
+
+    const input = workspace
+      ? null
+      : {
+          name,
+          type: form.type,
+          panelMode: form.panelMode,
+          ...(form.slug.trim() ? { slug: form.slug.trim().toLowerCase() } : {}),
+        };
 
     try {
       if (workspace) {
@@ -97,13 +115,8 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
         return;
       }
 
-      const input = {
-        name,
-        type: form.type,
-        panelMode: form.panelMode,
-      };
-      if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
       const created = await dispatch(createWorkspace(input)).unwrap();
+      window.sessionStorage.removeItem(PENDING_WORKSPACE_KEY);
       onClose();
       onCreated?.(created);
     } catch (requestError) {
@@ -127,6 +140,16 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
             "Pulsuz planda yalnız 1 iş sahəsi yarada bilərsiniz. Əlavə iş sahəsi üçün mövcud iş sahənizin Plan səhifəsindən yüksəldin.",
         );
         setPlanLimitHit(true);
+        return;
+      }
+      if (requestError?.code === "MULTI_PANEL_PLAN_REQUIRED") {
+        window.sessionStorage.setItem(
+          PENDING_WORKSPACE_KEY,
+          JSON.stringify(input),
+        );
+        navigate(
+          `/studio/plans?intent=multi-panel&returnTo=${encodeURIComponent("/studio/workspaces?resumeWorkspace=1")}`,
+        );
         return;
       }
       setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
@@ -312,7 +335,7 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
             {planLimitHit && ownedWorkspaceId && (
               <Link
                 className="mt-2 block font-bold underline"
-                to={`/studio/workspaces/${ownedWorkspaceId}/billing`}
+                to="/studio/plans"
               >
                 Planlara bax və yüksəlt
               </Link>
@@ -321,7 +344,11 @@ export function WorkspaceFormModal({ workspace, onClose, onCreated }) {
         )}
 
         <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur sm:flex-row sm:justify-end">
-          <Button className="w-full sm:w-auto" onClick={onClose} variant="secondary">
+          <Button
+            className="w-full sm:w-auto"
+            onClick={onClose}
+            variant="secondary"
+          >
             Ləğv et
           </Button>
           <Button
@@ -362,9 +389,7 @@ function ChoiceCard({ checked, name, onChange, option, wide = false }) {
       />
       <span
         className={`grid size-10 shrink-0 place-items-center rounded-xl ${
-          checked
-            ? "bg-indigo-600 text-white"
-            : "bg-slate-100 text-slate-500"
+          checked ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500"
         }`}
       >
         <Icon className="size-5" />

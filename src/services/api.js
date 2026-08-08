@@ -78,9 +78,13 @@ export const platformApi = {
     const query = new URLSearchParams();
     const limit = filters.limit ?? 100;
     query.set("limit", String(limit));
+    query.set("page", String(filters.page ?? 1));
     if (filters.userId) query.set("userId", filters.userId);
     if (filters.workspaceId) query.set("workspaceId", filters.workspaceId);
     if (filters.action) query.set("action", filters.action);
+    if (filters.resource) query.set("resource", filters.resource);
+    if (filters.resourceId) query.set("resourceId", filters.resourceId);
+    if (filters.search) query.set("search", filters.search);
     if (filters.status) query.set("status", filters.status);
     if (filters.from) query.set("from", filters.from);
     if (filters.to) query.set("to", filters.to);
@@ -103,6 +107,35 @@ export const notificationApi = {
     http(`/${language}/notifications/admin/sent?limit=${limit}`, { token }),
   templates: (language, token) =>
     http(`/${language}/notifications/admin/templates`, { token }),
+  automationRules: (language, token) =>
+    http(`/${language}/notifications/admin/automation/rules`, { token }),
+  createAutomationRule: (language, token, body) =>
+    http(`/${language}/notifications/admin/automation/rules`, {
+      method: "POST",
+      token,
+      body,
+    }),
+  updateAutomationRule: (language, token, id, body) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}`, {
+      method: "PATCH",
+      token,
+      body,
+    }),
+  deleteAutomationRule: (language, token, id) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}`, {
+      method: "DELETE",
+      token,
+    }),
+  runAutomationRule: (language, token, id) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}/run`, {
+      method: "POST",
+      token,
+    }),
+  automationRuns: (language, token, id, limit = 20) =>
+    http(
+      `/${language}/notifications/admin/automation/rules/${id}/runs?limit=${limit}`,
+      { token },
+    ),
   send: (language, token, body) =>
     http(`/${language}/notifications/admin/send`, {
       method: "POST",
@@ -149,6 +182,10 @@ export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";
 export { capabilitiesApi } from "./api/capabilities";
 export { platformCapabilitiesApi } from "./api/platform-capabilities";
-export { platformBillingApi, workspaceBillingApi } from "./api/billing";
+export {
+  accountBillingApi,
+  platformBillingApi,
+  workspaceBillingApi,
+} from "./api/billing";
 export { platformIntegrationsApi } from "./api/integrations";
 export { aiBuilderApi } from "./api/ai-builder";
