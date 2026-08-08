@@ -10,6 +10,7 @@ import {
   Puzzle,
   QrCode,
   ShieldCheck,
+  PanelsTopLeft,
   Users,
 } from "lucide-react";
 import {
@@ -31,6 +32,7 @@ import {
   CapabilitiesGovernancePage,
   WorkspaceBillingPage,
   AccountBillingPage,
+  PlatformMarketingEditorPage,
 } from "@/configs/dashboardLazyPages";
 import {
   ApplicationInvitationPage,
@@ -121,6 +123,13 @@ export const routes = [
         name: "Sistem inteqrasiyaları",
         path: "/integrations",
         element: <IntegrationsCenterPage />,
+        rootOnly: true,
+      },
+      {
+        icon: <PanelsTopLeft {...icon} />,
+        name: "Tanıtım saytı",
+        path: "/marketing",
+        element: <PlatformMarketingEditorPage />,
         rootOnly: true,
       },
       {

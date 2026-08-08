@@ -1,5 +1,6 @@
 const platformHosts = (
-  import.meta.env.VITE_PLATFORM_HOSTS ?? "localhost,127.0.0.1"
+  import.meta.env.VITE_PLATFORM_HOSTS ??
+  "localhost,127.0.0.1,smartwebaz.netlify.app"
 )
   .split(",")
   .map((host) => host.trim().toLowerCase())

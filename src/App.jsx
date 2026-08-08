@@ -15,6 +15,7 @@ import {
 import { Admin, Auth, Studio } from "@/layouts";
 import { NotFound } from "@/pages/404";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
+import MarketingPage from "@/pages/marketing";
 import { PanelTransitionProvider } from "@/components/transitions/PanelTransitionProvider";
 import { isHostedApplicationHost } from "@/configs";
 
@@ -73,13 +74,14 @@ export default function App() {
     <PanelTransitionProvider>
       <Suspense fallback={<PageLoader />}>
         <Routes>
+          <Route element={<MarketingPage />} path="/" />
           <Route
             element={
               <ProtectedRoute>
                 <AuthenticatedEntry />
               </ProtectedRoute>
             }
-            path="/"
+            path="/account"
           />
           <Route
             element={
