@@ -1,0 +1,21 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  VITE_API_URL = "/api"
+  VITE_LIVE_URL = "https://smartwebaz.netlify.app"
+  VITE_PLATFORM_HOSTS = "localhost,127.0.0.1,smartwebaz.netlify.app"
+
+# Keep browser requests same-origin and let Netlify proxy them to the demo API.
+[[redirects]]
+  from = "/api/*"
+  to = "http://20.204.252.231/api/:splat"
+  status = 200
+  force = true
+
+# React Router history fallback. This rule must stay after the API proxy.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
