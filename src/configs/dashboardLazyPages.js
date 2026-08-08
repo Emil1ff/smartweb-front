@@ -38,3 +38,6 @@ export const WorkspaceBillingPage = lazy(
 export const AccountBillingPage = lazy(
   () => import("@/pages/studio/account-billing"),
 );
+export const PlatformMarketingEditorPage = lazy(
+  () => import("@/pages/admin/marketing"),
+);
