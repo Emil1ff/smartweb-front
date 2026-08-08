@@ -97,6 +97,7 @@ export const routes = [
         name: "Saytlar",
         path: "/sites",
         element: <SitesPage />,
+        rootOnly: true,
       },
       {
         icon: <CreditCard {...icon} />,
@@ -161,12 +162,6 @@ export const routes = [
         name: "İş sahələrim",
         path: "/workspaces",
         element: <WorkspacesPage />,
-      },
-      {
-        icon: <Globe2 {...icon} />,
-        name: "Saytlar",
-        path: "/sites",
-        element: <SitesPage />,
       },
       {
         icon: <CreditCard {...icon} />,

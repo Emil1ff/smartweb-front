@@ -302,3 +302,11 @@ Yoxlama:
 - Netlify production endpoint-i üzərindən Socket.IO handshake və gateway-ə çatdırılma yoxlandı:
   transport açıldı, gözlənilən `LIVE_AUTH_INVALID` cavabı gateway-dən alındı.
 - `npm run build` uğurlu tamamlandı. Mövcud, bu dəyişikliklə əlaqəsiz 9 lint xətası ayrıca qalır.
+
+## 2026-08-08 — Saytlar bölməsinin Root panelinə ayrılması
+
+- Platformadakı bütün yayımlanmış saytları göstərən `Saytlar` bölməsi Owner Studio menyusundan və
+  `/studio/sites` route ağacından çıxarıldı.
+- `/admin/sites` səhifəsi `rootOnly` ilə qorundu; Root olmayan platform adminləri menyunu görmür və
+  route-a birbaşa daxil ola bilmir.
+- Frontend production build uğurla tamamlandı.
