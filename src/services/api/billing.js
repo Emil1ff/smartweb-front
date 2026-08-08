@@ -78,3 +78,15 @@ export const workspaceBillingApi = {
       body,
     }),
 };
+
+export const accountBillingApi = {
+  publicPlans: (language) => http(`/${language}/billing/plans`),
+  publicProviders: (language) => http(`/${language}/billing/providers`),
+  overview: (language, token) => http(`/${language}/billing/me`, { token }),
+  checkout: (language, token, body) =>
+    http(`/${language}/billing/me/checkout`, {
+      method: "POST",
+      token,
+      body,
+    }),
+};

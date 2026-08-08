@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { createApplication } from "@/store/slices/applicationsSlice";
@@ -27,18 +27,35 @@ import { WorkspaceFormModal } from "./components/WorkspaceFormModal";
 export function WorkspacesPage({ adminMode = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const language = useSelector((state) => state.ui.language);
   const user = useSelector((state) => state.auth.user);
   const { items, status, mutationStatus, includeDeleted, error } = useSelector(
     (state) => state.workspaces,
   );
   const [editor, setEditor] = useState(undefined);
+  const [pendingDraft, setPendingDraft] = useState(null);
   const [bootstrapName, setBootstrapName] = useState("");
   const isBootstrapping = Boolean(bootstrapName);
 
   useEffect(() => {
     dispatch(fetchWorkspaces(includeDeleted));
   }, [dispatch, includeDeleted, language]);
+
+  useEffect(() => {
+    if (adminMode || searchParams.get("resumeWorkspace") !== "1") return;
+    try {
+      const stored = window.sessionStorage.getItem(
+        "smartweb.pending-workspace-upgrade",
+      );
+      if (!stored) return;
+      setPendingDraft(JSON.parse(stored));
+      setEditor(null);
+      navigate("/studio/workspaces", { replace: true });
+    } catch {
+      window.sessionStorage.removeItem("smartweb.pending-workspace-upgrade");
+    }
+  }, [adminMode, navigate, searchParams]);
 
   async function remove(workspace) {
     if (!window.confirm(`“${workspace.name}” iş sahəsi silinsin?`)) return;
@@ -101,10 +118,7 @@ export function WorkspacesPage({ adminMode = false }) {
           </p>
         </div>
         {!adminMode && (
-          <Button
-            disabled={isBootstrapping}
-            onClick={() => setEditor(null)}
-          >
+          <Button disabled={isBootstrapping} onClick={() => setEditor(null)}>
             <Plus className="size-4" />
             Yeni iş sahəsi
           </Button>
@@ -168,9 +182,7 @@ export function WorkspacesPage({ adminMode = false }) {
       ) : items.length === 0 ? (
         <PageState
           actionLabel={
-            adminMode || isBootstrapping
-              ? undefined
-              : "İlk iş sahəsini yarat"
+            adminMode || isBootstrapping ? undefined : "İlk iş sahəsini yarat"
           }
           description={
             adminMode
@@ -358,6 +370,7 @@ export function WorkspacesPage({ adminMode = false }) {
 
       {editor !== undefined && (
         <WorkspaceFormModal
+          initialDraft={pendingDraft}
           onClose={() => setEditor(undefined)}
           onCreated={bootstrapWorkspace}
           workspace={editor}
@@ -381,9 +394,7 @@ function WorkspaceBadge({ accent = false, children }) {
   return (
     <span
       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-        accent
-          ? "bg-indigo-50 text-indigo-700"
-          : "bg-slate-100 text-slate-600"
+        accent ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"
       }`}
     >
       {children}
