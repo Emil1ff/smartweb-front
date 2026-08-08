@@ -12,7 +12,7 @@ export function createLiveSocket(accessToken) {
     path: env.socketPath,
     auth: { token: accessToken },
     autoConnect: false,
-    transports: ["websocket", "polling"],
+    transports: env.socketTransports,
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 600,

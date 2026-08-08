@@ -292,3 +292,13 @@ Yoxlama:
 - Aktivləşdirmə contract-ı `VITE_GOOGLE_OAUTH_ENABLED=true` olaraq saxlanıldı; real secret
   frontend-ə əlavə edilmir.
 - Google Client Secret yalnız backend `.env` daxilində qalır.
+
+## 2026-08-08 — Netlify canlı Socket.IO transport düzəlişi
+
+- Netlify redirect proxy-si WebSocket upgrade-i origin VM-ə ötürmədiyi üçün production build-də
+  Socket.IO transportu `polling` olaraq konfiqurasiya edildi.
+- Lokal development üçün `websocket,polling` kombinasiyası saxlanıldı.
+- Transport seçimi `VITE_SOCKET_TRANSPORTS` environment contract-ına çıxarıldı.
+- Netlify production endpoint-i üzərindən Socket.IO handshake və gateway-ə çatdırılma yoxlandı:
+  transport açıldı, gözlənilən `LIVE_AUTH_INVALID` cavabı gateway-dən alındı.
+- `npm run build` uğurlu tamamlandı. Mövcud, bu dəyişikliklə əlaqəsiz 9 lint xətası ayrıca qalır.

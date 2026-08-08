@@ -18,6 +18,10 @@ export const env = {
   ).replace(/\/$/, ""),
   liveUrl: import.meta.env.VITE_LIVE_URL ?? "",
   socketPath: import.meta.env.VITE_SOCKET_PATH ?? "/api/socket.io",
+  socketTransports: (import.meta.env.VITE_SOCKET_TRANSPORTS ?? "websocket,polling")
+    .split(",")
+    .map((transport) => transport.trim())
+    .filter(Boolean),
   googleOAuthEnabled: import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === "true",
   platformHosts,
 };

@@ -5,6 +5,9 @@
 [build.environment]
   VITE_API_URL = "/api"
   VITE_LIVE_URL = "https://smartwebaz.netlify.app"
+  # Netlify's redirect proxy forwards Socket.IO long-polling but does not
+  # proxy WebSocket upgrade requests to the origin VM.
+  VITE_SOCKET_TRANSPORTS = "polling"
   VITE_PLATFORM_HOSTS = "localhost,127.0.0.1,smartwebaz.netlify.app"
 
 # Keep browser requests same-origin and let Netlify proxy them to the demo API.
