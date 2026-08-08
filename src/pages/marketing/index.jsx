@@ -10,6 +10,7 @@ import {
   GitBranch,
   Globe2,
   LayoutDashboard,
+  Layers3,
   Menu,
   PlugZap,
   Quote,
@@ -170,7 +171,7 @@ export default function MarketingPage() {
 }
 
 function BrandMark({ compact = false }) {
-  return <span className={`marketing-brand-mark ${compact ? "compact" : ""}`}><span /><span /><span /></span>;
+  return <span className={`marketing-brand-mark ${compact ? "compact" : ""}`}><Layers3 aria-hidden="true" /></span>;
 }
 
 function SectionHeading({ data, center = false }) {
