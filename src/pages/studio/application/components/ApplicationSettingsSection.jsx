@@ -20,6 +20,7 @@ import {
   updateApplication,
 } from "@/store/slices/applicationsSlice";
 import { isRootUser } from "@/utils/accessControl";
+import { publicApplicationUrl } from "@/utils/publicSiteUrl";
 import { SectionHeading } from "./DesignSection";
 
 export function SettingsSection({ application, onNavigateSection }) {
@@ -442,11 +443,7 @@ function HostedUrlCard({ application, onNavigateSection }) {
   const primary =
     domains.find((domain) => domain.isPrimary && domain.status === "ACTIVE") ??
     platformDomain;
-  const hostedUrl = primary?.hostname
-    ? `https://${primary.hostname}`
-    : application.slug
-      ? `/${application.slug}`
-      : null;
+  const hostedUrl = publicApplicationUrl(application.id, primary?.hostname);
   const root = isRootUser(user);
 
   return (
@@ -491,7 +488,7 @@ function HostedUrlCard({ application, onNavigateSection }) {
           Domen və ünvan
           <ArrowRight className="size-4" />
         </Button>
-        {hostedUrl?.startsWith("http") && (
+        {hostedUrl && (
           <a
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700"
             href={hostedUrl}

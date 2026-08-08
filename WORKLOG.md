@@ -310,3 +310,13 @@ Yoxlama:
 - `/admin/sites` səhifəsi `rootOnly` ilə qorundu; Root olmayan platform adminləri menyunu görmür və
   route-a birbaşa daxil ola bilmir.
 - Frontend production build uğurla tamamlandı.
+
+## 2026-08-08 — Production sayt linklərinin localhost fallback düzəlişi
+
+- Studio tənzimləmələri və domen kartlarındakı canlı sayt linkləri vahid
+  `publicApplicationUrl` helper-inə keçirildi.
+- Public frontend-də `.localhost` platform mapping-i olduqda link artıq işləməyən subdomainə deyil,
+  `/app/{applicationId}/site` runtime route-na yönəlir.
+- Lokal development-də `*.localhost:3001`, real custom domen olduqda isə `https://domain` davranışı
+  saxlanıldı.
+- Frontend production build uğurla tamamlandı.

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { applicationsApi } from "@/services/api";
+import { publicApplicationUrl } from "@/utils/publicSiteUrl";
 
 const PLAN_CODES = new Set(["CUSTOM_DOMAIN_PLAN_REQUIRED", "CUSTOM_DOMAIN_LIMIT_REACHED"]);
 
@@ -126,6 +127,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
       <section className="mt-5 grid gap-4 lg:grid-cols-2">
         {domains.map((domain) => (
           <DomainCard
+            applicationId={application.id}
             key={domain.id}
             busy={state.loading}
             domain={domain}
@@ -174,6 +176,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
 }
 
 function DomainCard({
+  applicationId,
   domain,
   busy,
   routingTarget,
@@ -266,7 +269,7 @@ function DomainCard({
         {domain.status === "ACTIVE" && (
           <a
             className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-slate-600"
-            href={`https://${domain.hostname}`}
+            href={publicApplicationUrl(applicationId, domain.hostname)}
             rel="noreferrer"
             target="_blank"
           >
