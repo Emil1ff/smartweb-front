@@ -33,8 +33,10 @@ export function WorkspacesPage({ adminMode = false }) {
   const { items, status, mutationStatus, includeDeleted, error } = useSelector(
     (state) => state.workspaces,
   );
-  const [editor, setEditor] = useState(undefined);
-  const [pendingDraft, setPendingDraft] = useState(null);
+  const [pendingDraft] = useState(() =>
+    readPendingWorkspaceDraft(adminMode, searchParams),
+  );
+  const [editor, setEditor] = useState(pendingDraft ? null : undefined);
   const [bootstrapName, setBootstrapName] = useState("");
   const isBootstrapping = Boolean(bootstrapName);
 
@@ -43,19 +45,8 @@ export function WorkspacesPage({ adminMode = false }) {
   }, [dispatch, includeDeleted, language]);
 
   useEffect(() => {
-    if (adminMode || searchParams.get("resumeWorkspace") !== "1") return;
-    try {
-      const stored = window.sessionStorage.getItem(
-        "smartweb.pending-workspace-upgrade",
-      );
-      if (!stored) return;
-      setPendingDraft(JSON.parse(stored));
-      setEditor(null);
-      navigate("/studio/workspaces", { replace: true });
-    } catch {
-      window.sessionStorage.removeItem("smartweb.pending-workspace-upgrade");
-    }
-  }, [adminMode, navigate, searchParams]);
+    if (pendingDraft) navigate("/studio/workspaces", { replace: true });
+  }, [navigate, pendingDraft]);
 
   async function remove(workspace) {
     if (!window.confirm(`“${workspace.name}” iş sahəsi silinsin?`)) return;
@@ -388,6 +379,19 @@ function canOpenStudio(user, workspace) {
     ["OWNER", "ADMIN", "MEMBER"].includes(workspace.membershipRole) &&
     hasPermission(user, ["Applications.View"])
   );
+}
+
+function readPendingWorkspaceDraft(adminMode, searchParams) {
+  if (adminMode || searchParams.get("resumeWorkspace") !== "1") return null;
+  try {
+    const stored = window.sessionStorage.getItem(
+      "smartweb.pending-workspace-upgrade",
+    );
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    window.sessionStorage.removeItem("smartweb.pending-workspace-upgrade");
+    return null;
+  }
 }
 
 function WorkspaceBadge({ accent = false, children }) {

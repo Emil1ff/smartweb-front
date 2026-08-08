@@ -160,6 +160,12 @@ export const routes = [
         element: <SitesPage />,
       },
       {
+        icon: <CreditCard {...icon} />,
+        name: "Plan və ödəniş",
+        path: "/plans",
+        element: <AccountBillingPage />,
+      },
+      {
         icon: <ShieldCheck {...icon} />,
         name: "Hesab və təhlükəsizlik",
         path: "/security",

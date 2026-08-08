@@ -93,6 +93,15 @@ export function WorkspaceFormModal({
       return;
     }
 
+    const input = workspace
+      ? null
+      : {
+          name,
+          type: form.type,
+          panelMode: form.panelMode,
+          ...(form.slug.trim() ? { slug: form.slug.trim().toLowerCase() } : {}),
+        };
+
     try {
       if (workspace) {
         await dispatch(
@@ -106,12 +115,6 @@ export function WorkspaceFormModal({
         return;
       }
 
-      const input = {
-        name,
-        type: form.type,
-        panelMode: form.panelMode,
-      };
-      if (form.slug.trim()) input.slug = form.slug.trim().toLowerCase();
       const created = await dispatch(createWorkspace(input)).unwrap();
       window.sessionStorage.removeItem(PENDING_WORKSPACE_KEY);
       onClose();

@@ -6,7 +6,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -25,28 +25,25 @@ export default function AccountBillingPage() {
   const returnTo = safeReturnPath(searchParams.get("returnTo"));
   const upgradeIntent = searchParams.get("intent") === "multi-panel";
 
-  const load = useCallback(async () => {
-    setState((current) => ({ ...current, loading: true, error: "" }));
-    try {
-      const [account, availablePlans, availableProviders] = await Promise.all([
-        accountBillingApi.overview(language, token),
-        accountBillingApi.publicPlans(language),
-        accountBillingApi.publicProviders(language),
-      ]);
-      const nextProviders = availableProviders.data?.providers ?? [];
-      setOverview(account.data);
-      setPlans(availablePlans.data?.plans ?? []);
-      setProviders(nextProviders);
-      setProviderKey((current) => current || nextProviders[0]?.key || "");
-      setState((current) => ({ ...current, loading: false }));
-    } catch (error) {
-      setState({ loading: false, error: error.message, message: "" });
-    }
-  }, [language, token]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    loadAccountBilling(language, token)
+      .then(({ account, availablePlans, nextProviders }) => {
+        if (!active) return;
+        setOverview(account.data);
+        setPlans(availablePlans.data?.plans ?? []);
+        setProviders(nextProviders);
+        setProviderKey((current) => current || nextProviders[0]?.key || "");
+        setState((current) => ({ ...current, loading: false }));
+      })
+      .catch((error) => {
+        if (active)
+          setState({ loading: false, error: error.message, message: "" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, token]);
 
   async function selectPlan(plan) {
     if (!providerKey) {
@@ -68,7 +65,11 @@ export default function AccountBillingPage() {
         navigate(returnTo, { replace: true });
         return;
       }
-      await load();
+      const { account, availablePlans, nextProviders } =
+        await loadAccountBilling(language, token);
+      setOverview(account.data);
+      setPlans(availablePlans.data?.plans ?? []);
+      setProviders(nextProviders);
       setState((current) => ({
         ...current,
         message: response.data?.simulated
@@ -211,6 +212,19 @@ export default function AccountBillingPage() {
       </section>
     </div>
   );
+}
+
+async function loadAccountBilling(language, token) {
+  const [account, availablePlans, availableProviders] = await Promise.all([
+    accountBillingApi.overview(language, token),
+    accountBillingApi.publicPlans(language),
+    accountBillingApi.publicProviders(language),
+  ]);
+  return {
+    account,
+    availablePlans,
+    nextProviders: availableProviders.data?.providers ?? [],
+  };
 }
 
 function Feature({ label, value }) {
