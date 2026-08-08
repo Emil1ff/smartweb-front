@@ -8,7 +8,7 @@ function isLocalHostname(hostname = "") {
   );
 }
 
-export function publicApplicationUrl(applicationId, hostname) {
+export function publicApplicationUrl(siteSlug, hostname) {
   const normalized = hostname?.trim().toLowerCase().replace(/\.$/, "");
 
   if (normalized && !isLocalHostname(normalized)) {
@@ -21,5 +21,5 @@ export function publicApplicationUrl(applicationId, hostname) {
     return url.toString().replace(/\/$/, "");
   }
 
-  return `/app/${encodeURIComponent(applicationId)}/site`;
+  return `/sites/${encodeURIComponent(siteSlug)}`;
 }

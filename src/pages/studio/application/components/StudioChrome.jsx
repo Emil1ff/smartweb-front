@@ -173,7 +173,10 @@ export function StudioChrome({ application, builder, section, children }) {
               {published && (
                 <Button
                   onClick={() =>
-                    window.open(`/app/${application.id}/site`, "_blank")
+                    window.open(
+                      `/sites/${encodeURIComponent(application.slug)}`,
+                      "_blank",
+                    )
                   }
                   variant="secondary"
                 >

@@ -443,7 +443,7 @@ function HostedUrlCard({ application, onNavigateSection }) {
   const primary =
     domains.find((domain) => domain.isPrimary && domain.status === "ACTIVE") ??
     platformDomain;
-  const hostedUrl = publicApplicationUrl(application.id, primary?.hostname);
+  const hostedUrl = publicApplicationUrl(application.slug, primary?.hostname);
   const root = isRootUser(user);
 
   return (

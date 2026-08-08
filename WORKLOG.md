@@ -1,5 +1,14 @@
 # Smart Front iş jurnalı
 
+## 2026-08-08 — Professional public site routes
+
+- Published applications now open through `/sites/{siteSlug}` instead of UUID-bearing `/app/{applicationId}/site` URLs.
+- The frontend resolves the global slug through the public backend endpoint before loading the existing runtime.
+- Page navigation and landing authentication links preserve the readable site slug.
+- Legacy UUID routes remain supported and automatically canonicalize to the professional URL.
+- Studio settings, domain cards and system cards now generate the same canonical site address.
+- Frontend production build completed successfully.
+
 ## 2026-07-17 — Platform panelinin ilk skeleti
 
 - Frontend üçün Tailwind CSS məcburi texniki standart seçildi.

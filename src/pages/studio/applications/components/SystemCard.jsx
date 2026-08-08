@@ -124,7 +124,7 @@ function SystemHeader({ application, legacy, onOpen, primary }) {
           <Button
             className="w-full sm:w-auto"
             onClick={() =>
-              window.open(`/app/${application.id}/site`, "_blank")
+              window.open(`/sites/${encodeURIComponent(application.slug)}`, "_blank")
             }
             variant="secondary"
           >

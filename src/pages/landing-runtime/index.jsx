@@ -30,19 +30,29 @@ export function LandingPreviewRuntimePage() {
   );
 }
 
-export function LandingPublishedRuntimePage() {
-  const { applicationId, pageSlug } = useParams();
+export function LandingPublishedRuntimePage({
+  applicationId: explicitApplicationId,
+  publicSiteSlug: explicitPublicSiteSlug,
+} = {}) {
+  const params = useParams();
+  const applicationId = explicitApplicationId ?? params.applicationId;
+  const publicSiteSlug = explicitPublicSiteSlug ?? params.siteSlug;
   return (
     <LandingRuntime
       applicationId={applicationId}
       mode="published"
-      pageSlug={pageSlug}
+      pageSlug={params.pageSlug}
+      publicSiteSlug={publicSiteSlug}
     />
   );
 }
 
-export function LandingPublishedAccessGate() {
-  const { applicationId } = useParams();
+export function LandingPublishedAccessGate({
+  applicationId: explicitApplicationId,
+  publicSiteSlug,
+} = {}) {
+  const { applicationId: routeApplicationId } = useParams();
+  const applicationId = explicitApplicationId ?? routeApplicationId;
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const requestKey = `${language}:${applicationId}:${token ? "token" : "anonymous"}`;
@@ -120,10 +130,75 @@ export function LandingPublishedAccessGate() {
   if (access === "membership")
     return (
       <ApplicationAuthGate applicationId={applicationId}>
-        <LandingPublishedRuntimePage />
+        <LandingPublishedRuntimePage
+          applicationId={applicationId}
+          publicSiteSlug={publicSiteSlug}
+        />
       </ApplicationAuthGate>
     );
-  return <LandingPublishedRuntimePage />;
+  return (
+    <LandingPublishedRuntimePage
+      applicationId={applicationId}
+      publicSiteSlug={publicSiteSlug}
+    />
+  );
+}
+
+export function PublicSiteEntry() {
+  const { siteSlug, pageSlug } = useParams();
+  const language = useSelector((state) => state.ui.language);
+  const [state, setState] = useState({
+    slug: null,
+    status: "loading",
+    site: null,
+    error: "",
+  });
+
+  useEffect(() => {
+    let active = true;
+    landingApi
+      .resolveSite(language, siteSlug)
+      .then((response) => {
+        if (active)
+          setState({
+            slug: siteSlug,
+            status: "ready",
+            site: response.data,
+            error: "",
+          });
+      })
+      .catch((error) => {
+        if (active)
+          setState({
+            status: "failed",
+            slug: siteSlug,
+            site: null,
+            error: error.message || "Sayt tapılmadı.",
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, siteSlug]);
+
+  const status = state.slug === siteSlug ? state.status : "loading";
+  if (status === "loading")
+    return <RuntimeState title="Sayt açılır" type="loading" />;
+  if (status === "failed")
+    return (
+      <RuntimeState
+        description={state.error}
+        title="Sayt tapılmadı"
+        type="error"
+      />
+    );
+  return (
+    <LandingPublishedAccessGate
+      applicationId={state.site.applicationId}
+      pageSlug={pageSlug}
+      publicSiteSlug={state.site.slug}
+    />
+  );
 }
 
 export function LandingHostedRuntimePage() {
@@ -136,6 +211,7 @@ function LandingRuntime({
   mode,
   pageSlug,
   previewToken,
+  publicSiteSlug,
   routeLanguage,
 }) {
   const dispatch = useDispatch();
@@ -187,8 +263,30 @@ function LandingRuntime({
     runtime.applicationId ??
     runtime.application?.id ??
     null;
-  const pageHref = createPageHref(mode, runtime, pages);
-  const authHref = createAuthHref(mode, applicationId);
+  const pageHref = createPageHref(mode, runtime, pages, publicSiteSlug);
+  const authHref = createAuthHref(mode, applicationId, publicSiteSlug);
+
+  useEffect(() => {
+    if (
+      mode !== "published" ||
+      publicSiteSlug ||
+      runtime.status !== "succeeded" ||
+      !runtime.application?.slug
+    )
+      return;
+    const canonical = `/sites/${encodeURIComponent(runtime.application.slug)}${
+      runtime.page?.isHome ? "" : `/${encodeURIComponent(runtime.page?.slug ?? "")}`
+    }`;
+    navigate(canonical, { replace: true });
+  }, [
+    mode,
+    navigate,
+    publicSiteSlug,
+    runtime.application?.slug,
+    runtime.page?.isHome,
+    runtime.page?.slug,
+    runtime.status,
+  ]);
 
   useEffect(() => {
     if (
@@ -264,7 +362,7 @@ function LandingRuntime({
       status: "succeeded",
       message: `Versiya ${result.payload.version.version} canlıya yayımlandı.`,
     });
-    const livePath = `/app/${applicationId}/site${
+    const livePath = `/sites/${encodeURIComponent(runtime.application?.slug ?? applicationId)}${
       runtime.page?.isHome ? "" : `/${runtime.page?.slug ?? ""}`
     }`;
     navigate(livePath, { replace: true });
@@ -332,10 +430,15 @@ function LandingRuntime({
   );
 }
 
-function createAuthHref(mode, applicationId) {
+function createAuthHref(mode, applicationId, publicSiteSlug) {
   return (authMode) => {
     if (!applicationId || mode === "preview") return "#";
-    const base = mode === "hosted" ? "/portal" : `/app/${applicationId}`;
+    const base =
+      mode === "hosted"
+        ? "/portal"
+        : publicSiteSlug
+          ? `/sites/${encodeURIComponent(publicSiteSlug)}`
+          : `/app/${applicationId}`;
     return `${base}?auth=${authMode === "register" ? "register" : "login"}`;
   };
 }
@@ -421,7 +524,7 @@ function RuntimeState(props) {
   );
 }
 
-function createPageHref(mode, runtime, pages) {
+function createPageHref(mode, runtime, pages, publicSiteSlug) {
   const home = pages.find((page) => page.isHome);
   let base;
   if (mode === "preview")
@@ -429,7 +532,9 @@ function createPageHref(mode, runtime, pages) {
       runtime.previewToken
     }/site`;
   else if (mode === "published")
-    base = `/app/${runtime.applicationId ?? runtime.application?.id}/site`;
+    base = publicSiteSlug
+      ? `/sites/${encodeURIComponent(publicSiteSlug)}`
+      : `/app/${runtime.applicationId ?? runtime.application?.id}/site`;
   else base = "";
   return (slug) => {
     if (!slug || slug === home?.slug) return base || "/";

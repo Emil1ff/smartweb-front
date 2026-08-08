@@ -127,7 +127,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
       <section className="mt-5 grid gap-4 lg:grid-cols-2">
         {domains.map((domain) => (
           <DomainCard
-            applicationId={application.id}
+            siteSlug={application.slug}
             key={domain.id}
             busy={state.loading}
             domain={domain}
@@ -176,7 +176,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
 }
 
 function DomainCard({
-  applicationId,
+  siteSlug,
   domain,
   busy,
   routingTarget,
@@ -269,7 +269,7 @@ function DomainCard({
         {domain.status === "ACTIVE" && (
           <a
             className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-slate-600"
-            href={publicApplicationUrl(applicationId, domain.hostname)}
+            href={publicApplicationUrl(siteSlug, domain.hostname)}
             rel="noreferrer"
             target="_blank"
           >

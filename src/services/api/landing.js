@@ -4,6 +4,8 @@ const base = (language, applicationId) =>
   `/${language}/applications/${applicationId}`;
 
 export const landingApi = {
+  resolveSite: (language, siteSlug) =>
+    http(`/${language}/sites/${encodeURIComponent(siteSlug)}`),
   templates: (language, token, applicationId, signal) =>
     http(`${base(language, applicationId)}/landing/templates`, {
       token,
