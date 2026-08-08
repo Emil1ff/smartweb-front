@@ -39,6 +39,11 @@ const PublicSiteEntry = lazy(() =>
     default: module.PublicSiteEntry,
   })),
 );
+const LegacyPublicSiteEntry = lazy(() =>
+  import("@/pages/landing-runtime").then((module) => ({
+    default: module.LegacyPublicSiteEntry,
+  })),
+);
 
 function SafePage({ children }) {
   return <RouteErrorBoundary>{children}</RouteErrorBoundary>;
@@ -139,7 +144,7 @@ export default function App() {
           <Route
             element={
               <SafePage>
-                <LandingPublishedAccessGate />
+                <LegacyPublicSiteEntry />
               </SafePage>
             }
             path="/app/:applicationId/site/:pageSlug?"

@@ -6,6 +6,7 @@
 - The frontend resolves the global slug through the public backend endpoint before loading the existing runtime.
 - Page navigation and landing authentication links preserve the readable site slug.
 - Legacy UUID routes remain supported and automatically canonicalize to the professional URL.
+- Legacy canonicalization now uses the backend ID resolver, so stale cached runtime metadata cannot produce an outdated slug.
 - Studio settings, domain cards and system cards now generate the same canonical site address.
 - Frontend production build completed successfully.
 

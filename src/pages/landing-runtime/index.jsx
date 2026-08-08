@@ -1,7 +1,7 @@
 import { ArrowLeft, Eye, Rocket, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
 import { LandingRenderer } from "@/features/landing/LandingRenderer";
@@ -201,6 +201,54 @@ export function PublicSiteEntry() {
   );
 }
 
+export function LegacyPublicSiteEntry() {
+  const { applicationId, pageSlug } = useParams();
+  const location = useLocation();
+  const language = useSelector((state) => state.ui.language);
+  const [state, setState] = useState({
+    status: "loading",
+    site: null,
+    error: "",
+  });
+
+  useEffect(() => {
+    let active = true;
+    landingApi
+      .resolveApplicationSite(language, applicationId)
+      .then((response) => {
+        if (active)
+          setState({ status: "ready", site: response.data, error: "" });
+      })
+      .catch((error) => {
+        if (active)
+          setState({
+            status: "failed",
+            site: null,
+            error: error.message || "Sayt tapılmadı.",
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [applicationId, language]);
+
+  if (state.status === "loading")
+    return <RuntimeState title="Sayt açılır" type="loading" />;
+  if (state.status === "failed")
+    return (
+      <RuntimeState
+        description={state.error}
+        title="Sayt tapılmadı"
+        type="error"
+      />
+    );
+
+  const destination = `/sites/${encodeURIComponent(state.site.slug)}${
+    pageSlug ? `/${encodeURIComponent(pageSlug)}` : ""
+  }${location.search}`;
+  return <Navigate replace to={destination} />;
+}
+
 export function LandingHostedRuntimePage() {
   const { pageSlug } = useParams();
   return <LandingRuntime mode="hosted" pageSlug={pageSlug} />;
@@ -265,28 +313,6 @@ function LandingRuntime({
     null;
   const pageHref = createPageHref(mode, runtime, pages, publicSiteSlug);
   const authHref = createAuthHref(mode, applicationId, publicSiteSlug);
-
-  useEffect(() => {
-    if (
-      mode !== "published" ||
-      publicSiteSlug ||
-      runtime.status !== "succeeded" ||
-      !runtime.application?.slug
-    )
-      return;
-    const canonical = `/sites/${encodeURIComponent(runtime.application.slug)}${
-      runtime.page?.isHome ? "" : `/${encodeURIComponent(runtime.page?.slug ?? "")}`
-    }`;
-    navigate(canonical, { replace: true });
-  }, [
-    mode,
-    navigate,
-    publicSiteSlug,
-    runtime.application?.slug,
-    runtime.page?.isHome,
-    runtime.page?.slug,
-    runtime.status,
-  ]);
 
   useEffect(() => {
     if (
