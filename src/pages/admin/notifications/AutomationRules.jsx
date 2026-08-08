@@ -9,7 +9,7 @@ import {
   Trash2,
   Workflow,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { notificationApi } from "@/services/api";
@@ -45,27 +45,28 @@ const PRESETS = {
   },
 };
 
-const initialForm = () => ({
-  name: PRESETS.BILLING_PAST_DUE.label,
-  description: PRESETS.BILLING_PAST_DUE.description,
-  trigger: "BILLING_PAST_DUE",
-  templateKey: PRESETS.BILLING_PAST_DUE.templateKey,
+const buildForm = (trigger = "BILLING_PAST_DUE") => ({
+  name: PRESETS[trigger].label,
+  description: PRESETS[trigger].description,
+  trigger,
+  templateKey: PRESETS[trigger].templateKey,
   isActive: false,
   sendInApp: true,
   sendEmail: true,
   intervalMinutes: 60,
   cooldownMinutes: 1440,
-  config: {},
+  config: { ...PRESETS[trigger].config },
 });
 
 export function AutomationRules() {
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [rules, setRules] = useState([]);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(buildForm);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const submitLock = useRef(false);
 
   const load = useCallback(async () => {
     const response = await notificationApi.automationRules(language, token);
@@ -107,22 +108,54 @@ export function AutomationRules() {
     }));
   }
 
+  function toggleCreate() {
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    const firstAvailable = availableTriggers[0];
+    if (!firstAvailable) return;
+    setForm(buildForm(firstAvailable));
+    setFeedback({ type: "", text: "" });
+    setExpanded(true);
+  }
+
   async function create(event) {
     event.preventDefault();
+    if (submitLock.current) return;
+    const existing = rules.find((rule) => rule.trigger === form.trigger);
+    if (existing) {
+      setExpanded(false);
+      setFeedback({
+        type: "error",
+        text: `Bu trigger üçün “${existing.name}” qaydası artıq mövcuddur. Aşağıdakı kartdan onu aktivləşdirə bilərsiniz.`,
+      });
+      return;
+    }
+    submitLock.current = true;
     setBusy("create");
     setFeedback({ type: "", text: "" });
     try {
       await notificationApi.createAutomationRule(language, token, form);
       await load();
-      setForm(initialForm());
       setExpanded(false);
       setFeedback({
         type: "success",
         text: "Avtomatik bildiriş qaydası yaradıldı.",
       });
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      if (error.code === "NOTIFICATION_AUTOMATION_TRIGGER_EXISTS") {
+        await load();
+        setExpanded(false);
+        setFeedback({
+          type: "error",
+          text: "Bu avtomatlaşdırma artıq yaradılıb. Aşağıdakı mövcud qaydanı aktivləşdirin və ya sazlamalarını dəyişin.",
+        });
+      } else {
+        setFeedback({ type: "error", text: error.message });
+      }
     } finally {
+      submitLock.current = false;
       setBusy("");
     }
   }
@@ -205,7 +238,7 @@ export function AutomationRules() {
         </div>
         <Button
           disabled={!availableTriggers.length}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={toggleCreate}
           variant="secondary"
         >
           <Plus className="size-4" /> Yeni qayda
