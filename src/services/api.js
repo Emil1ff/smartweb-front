@@ -107,6 +107,35 @@ export const notificationApi = {
     http(`/${language}/notifications/admin/sent?limit=${limit}`, { token }),
   templates: (language, token) =>
     http(`/${language}/notifications/admin/templates`, { token }),
+  automationRules: (language, token) =>
+    http(`/${language}/notifications/admin/automation/rules`, { token }),
+  createAutomationRule: (language, token, body) =>
+    http(`/${language}/notifications/admin/automation/rules`, {
+      method: "POST",
+      token,
+      body,
+    }),
+  updateAutomationRule: (language, token, id, body) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}`, {
+      method: "PATCH",
+      token,
+      body,
+    }),
+  deleteAutomationRule: (language, token, id) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}`, {
+      method: "DELETE",
+      token,
+    }),
+  runAutomationRule: (language, token, id) =>
+    http(`/${language}/notifications/admin/automation/rules/${id}/run`, {
+      method: "POST",
+      token,
+    }),
+  automationRuns: (language, token, id, limit = 20) =>
+    http(
+      `/${language}/notifications/admin/automation/rules/${id}/runs?limit=${limit}`,
+      { token },
+    ),
   send: (language, token, body) =>
     http(`/${language}/notifications/admin/send`, {
       method: "POST",
