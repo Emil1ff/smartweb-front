@@ -8,8 +8,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import {
   bootstrapBuilder,
@@ -30,8 +31,13 @@ import { ComponentSettingsModal } from "./ComponentSettingsModal";
 import { SectionHeading } from "./DesignSection";
 import { PageSettingsModal } from "./PageSettingsModal";
 
-export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
-  const navigate = useNavigate();
+export function PagesSection({
+  applicationId,
+  builder,
+  onCreate,
+  dispatch,
+  onNavigateSection,
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedPanelId = searchParams.get("panel");
   const requestedPanel = builder.panels.find(
@@ -63,6 +69,8 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
   const [pageError, setPageError] = useState("");
   const [busyComponentId, setBusyComponentId] = useState("");
   const [componentError, setComponentError] = useState("");
+  const [confirmDeletePage, setConfirmDeletePage] = useState(null);
+  const [confirmDeleteComponent, setConfirmDeleteComponent] = useState(null);
   const requestedComponentModel = builder.models.find(
     (item) => item.id === component.modelId,
   );
@@ -163,13 +171,13 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
 
   async function removePage(pageToRemove) {
     if (pageBusyId) return;
-    if (!window.confirm(`“${pageToRemove.name}” səhifəsi silinsin?`)) return;
     setPageBusyId(pageToRemove.id);
     setPageError("");
     try {
       await dispatch(
         deletePage({ applicationId, pageId: pageToRemove.id }),
       ).unwrap();
+      setConfirmDeletePage(null);
       if (effectivePageId === pageToRemove.id)
         setPageId(
           authoredPages.find((item) => item.id !== pageToRemove.id)?.id ?? "",
@@ -332,14 +340,6 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
   }
 
   async function removeComponent(componentToRemove) {
-    const name = componentDisplayName(componentToRemove);
-    if (
-      !window.confirm(
-        `“${name}” komponenti silinsin?\n\nBu əməliyyatdan sonra komponent səhifədən çıxarılacaq.`,
-      )
-    )
-      return;
-
     setBusyComponentId(componentToRemove.id);
     setComponentError("");
     try {
@@ -349,6 +349,7 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
         componentId: componentToRemove.id,
         version: componentToRemove.version,
       })).unwrap();
+      setConfirmDeleteComponent(null);
       if (editing?.id === componentToRemove.id) setEditing(null);
     } catch (error) {
       await refreshComponentsAfterConflict(error);
@@ -413,12 +414,12 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
             key={item.id}
             onEdit={setEditingPage}
             onMove={movePage}
-            onRemove={removePage}
+            onRemove={setConfirmDeletePage}
             onSelect={selectPage}
           />)}
           {!authoredPages.length && <div className="px-2 py-8 text-center">
             <p className="text-sm font-bold text-slate-500">Bu paneldə səhifə yoxdur.</p>
-            <button className="mt-2 text-xs font-black text-indigo-600" onClick={() => onCreate({ type: "page", panelId: effectivePanelId })}>İlk səhifəni yarat</button>
+            <Button className="mt-2 h-auto min-h-0 px-0 text-xs text-indigo-600 hover:bg-transparent hover:underline" onClick={() => onCreate({ type: "page", panelId: effectivePanelId })} variant="ghost">İlk səhifəni yarat</Button>
           </div>}
         </div>
       </section>
@@ -484,9 +485,7 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
             <Button
               className="w-full shrink-0 sm:w-auto"
               variant="secondary"
-              onClick={() =>
-                navigate(`/studio/applications/${applicationId}/schema`)
-              }
+              onClick={() => onNavigateSection("schema")}
             >
               Məlumat modelinə keç
             </Button>
@@ -513,7 +512,7 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
                 setEditing(item);
               }}
               onMove={(direction) => moveComponent(item, direction)}
-              onRemove={() => removeComponent(item)}
+              onRemove={() => setConfirmDeleteComponent(item)}
               onResize={(width) => resizeComponent(item, width)}
             />)}
           </div>
@@ -603,6 +602,24 @@ export function PagesSection({ applicationId, builder, onCreate, dispatch }) {
         if (!pageBusyId) setEditingPage(null);
       }}
       onSave={savePage}
+    />}
+
+    {confirmDeletePage && <ConfirmDialog
+      busy={pageBusyId === confirmDeletePage.id}
+      confirmLabel="Sil"
+      description={`“${confirmDeletePage.name}” səhifəsi silinsin?`}
+      onClose={() => setConfirmDeletePage(null)}
+      onConfirm={() => removePage(confirmDeletePage)}
+      title="Səhifəni sil"
+    />}
+
+    {confirmDeleteComponent && <ConfirmDialog
+      busy={busyComponentId === confirmDeleteComponent.id}
+      confirmLabel="Sil"
+      description={`“${componentDisplayName(confirmDeleteComponent)}” komponenti silinsin? Bu əməliyyatdan sonra komponent səhifədən çıxarılacaq.`}
+      onClose={() => setConfirmDeleteComponent(null)}
+      onConfirm={() => removeComponent(confirmDeleteComponent)}
+      title="Komponenti sil"
     />}
   </div>;
 }

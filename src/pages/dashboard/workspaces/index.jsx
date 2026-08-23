@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageState } from "@/components/ui/PageState";
 import { createApplication } from "@/store/slices/applicationsSlice";
 import { hasPermission, isRootUser } from "@/utils/accessControl";
@@ -38,6 +39,7 @@ export function WorkspacesPage({ adminMode = false }) {
   );
   const [editor, setEditor] = useState(pendingDraft ? null : undefined);
   const [bootstrapName, setBootstrapName] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const isBootstrapping = Boolean(bootstrapName);
 
   useEffect(() => {
@@ -48,9 +50,10 @@ export function WorkspacesPage({ adminMode = false }) {
     if (pendingDraft) navigate("/studio/workspaces", { replace: true });
   }, [navigate, pendingDraft]);
 
-  async function remove(workspace) {
-    if (!window.confirm(`“${workspace.name}” iş sahəsi silinsin?`)) return;
-    await dispatch(deleteWorkspace(workspace.id));
+  async function confirmRemove() {
+    if (!confirmDelete) return;
+    await dispatch(deleteWorkspace(confirmDelete.id));
+    setConfirmDelete(null);
   }
 
   async function bootstrapWorkspace(workspace) {
@@ -343,7 +346,7 @@ export function WorkspacesPage({ adminMode = false }) {
                           disabled={
                             mutationStatus === "loading" || isBootstrapping
                           }
-                          onClick={() => remove(workspace)}
+                          onClick={() => setConfirmDelete(workspace)}
                           variant="ghost"
                         >
                           <Trash2 className="size-4" />
@@ -365,6 +368,16 @@ export function WorkspacesPage({ adminMode = false }) {
           onClose={() => setEditor(undefined)}
           onCreated={bootstrapWorkspace}
           workspace={editor}
+        />
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          busy={mutationStatus === "loading"}
+          confirmLabel="Sil"
+          description={`“${confirmDelete.name}” iş sahəsi silinsin?`}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={confirmRemove}
+          title="İş sahəsini sil"
         />
       )}
     </div>

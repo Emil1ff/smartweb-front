@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { applicationsApi } from "@/services/api";
 import { publicApplicationUrl } from "@/utils/publicSiteUrl";
 
@@ -15,6 +16,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
   const [routing, setRouting] = useState(null);
   const [hostname, setHostname] = useState("");
   const [challenge, setChallenge] = useState(null);
+  const [confirmRemove, setConfirmRemove] = useState(null);
   const [state, setState] = useState({ loading: true, error: "", code: "", message: "" });
   const billingHref = `/studio/workspaces/${application.workspaceId}/billing`;
   const showPlanUpgrade =
@@ -143,13 +145,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
                 "Primary domen dəyişdirildi.",
               )
             }
-            onRemove={() =>
-              window.confirm(`${domain.hostname} domeni silinsin?`) &&
-              run(
-                () => applicationsApi.removeDomain(language, token, application.id, domain.id),
-                "Xüsusi domen silindi; platforma fallback qorundu.",
-              )
-            }
+            onRemove={() => setConfirmRemove(domain)}
             onRotate={() =>
               run(
                 () =>
@@ -171,6 +167,28 @@ export function DomainsSection({ application, liveTick = 0 }) {
           />
         ))}
       </section>
+      {confirmRemove && (
+        <ConfirmDialog
+          busy={state.loading}
+          confirmLabel="Sil"
+          description={`${confirmRemove.hostname} domeni silinsin?`}
+          onClose={() => setConfirmRemove(null)}
+          onConfirm={async () => {
+            await run(
+              () =>
+                applicationsApi.removeDomain(
+                  language,
+                  token,
+                  application.id,
+                  confirmRemove.id,
+                ),
+              "Xüsusi domen silindi; platforma fallback qorundu.",
+            );
+            setConfirmRemove(null);
+          }}
+          title="Domeni sil"
+        />
+      )}
     </div>
   );
 }

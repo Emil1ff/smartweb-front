@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   deleteApplication,
   fetchApplications,
@@ -30,6 +31,7 @@ export function ApplicationsPage() {
     error,
   } = useSelector((state) => state.applications);
   const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   useEffect(() => {
     const request = dispatch(fetchApplications(workspaceId));
@@ -38,17 +40,14 @@ export function ApplicationsPage() {
 
   const openStudio = (application) =>
     window.open(
-      `/studio/applications/${application.id}/overview`,
+      `/studio/applications/${application.slug}/overview`,
       "_blank",
       "noopener,noreferrer",
     );
 
   async function remove(application) {
-    const accepted = window.confirm(
-      `“${application.name}” sistemi, onun panelləri və konfiqurasiyası silinsin?`,
-    );
-    if (!accepted) return;
     const action = await dispatch(deleteApplication(application.id));
+    setConfirmDelete(null);
     if (deleteApplication.fulfilled.match(action)) {
       dispatch(fetchApplications(workspaceId));
     }
@@ -119,7 +118,7 @@ export function ApplicationsPage() {
         onCreate={() => setCreating(true)}
         onOpen={openStudio}
         onReload={() => dispatch(fetchApplications(workspaceId))}
-        onRemove={remove}
+        onRemove={setConfirmDelete}
         status={status}
       />
 
@@ -133,6 +132,16 @@ export function ApplicationsPage() {
           }}
           workspace={workspace}
           workspaceId={workspaceId}
+        />
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          busy={mutationStatus === "loading"}
+          confirmLabel="Sil"
+          description={`“${confirmDelete.name}” sistemi, onun panelləri və konfiqurasiyası silinsin?`}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => remove(confirmDelete)}
+          title="Sistemi sil"
         />
       )}
     </div>

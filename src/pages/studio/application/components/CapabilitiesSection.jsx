@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import { PageState } from "@/components/ui/PageState";
 import {
@@ -44,6 +45,7 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
   const roles = useSelector((state) => state.applicationResources.roles);
   const [selected, setSelected] = useState(null);
   const [managedAppointment, setManagedAppointment] = useState(null);
+  const [confirmUninstall, setConfirmUninstall] = useState(null);
 
   useEffect(() => {
     dispatch(bootstrapCapabilities(applicationId));
@@ -155,13 +157,10 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
                 setManagedAppointment(installedByKey.get(item.key))
               }
               onStatus={(installation, action) => {
-                if (
-                  action === "uninstall" &&
-                  !window.confirm(
-                    "Funksiya və onun bütün panel/rol bağlantıları silinsin?",
-                  )
-                )
+                if (action === "uninstall") {
+                  setConfirmUninstall(installation);
                   return;
+                }
                 dispatch(
                   changeCapabilityStatus({
                     applicationId,
@@ -231,6 +230,25 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
           applicationId={applicationId}
           installation={managedAppointment}
           onClose={() => setManagedAppointment(null)}
+        />
+      )}
+      {confirmUninstall && (
+        <ConfirmDialog
+          busy={capabilities.mutationStatus === "loading"}
+          confirmLabel="Sil"
+          description="Funksiya və onun bütün panel/rol bağlantıları silinsin?"
+          onClose={() => setConfirmUninstall(null)}
+          onConfirm={() => {
+            dispatch(
+              changeCapabilityStatus({
+                applicationId,
+                capability: confirmUninstall,
+                action: "uninstall",
+              }),
+            );
+            setConfirmUninstall(null);
+          }}
+          title="Funksiyanı sil"
         />
       )}
     </div>

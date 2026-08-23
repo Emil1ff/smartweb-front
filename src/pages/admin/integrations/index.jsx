@@ -2,13 +2,13 @@ import {
   Bot,
   CheckCircle2,
   KeyRound,
-  LoaderCircle,
   Mail,
   PlugZap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { platformIntegrationsApi } from "@/services/api";
 import { liveTypeStartsWith } from "@/utils/liveEvents";
@@ -82,8 +82,8 @@ export default function IntegrationsCenterPage() {
       {state.message && <Notice>{state.message}</Notice>}
 
       {state.loading && !items.length ? (
-        <div className="grid min-h-52 place-items-center rounded-3xl border border-slate-200 bg-white">
-          <LoaderCircle className="size-7 animate-spin text-violet-600" />
+        <div className="rounded-3xl border border-slate-200 bg-white">
+          <PageState title="İnteqrasiyalar yüklənir" type="loading" />
         </div>
       ) : (
         <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
