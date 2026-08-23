@@ -123,7 +123,7 @@ export default function SitesPage() {
                   {site.canOpenStudio ? (
                     <Link
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-                      to={`/studio/applications/${site.id}/overview`}
+                      to={`/studio/applications/${site.slug}/overview`}
                     >
                       <PanelsTopLeft className="size-4" /> Studiyaya keç
                     </Link>

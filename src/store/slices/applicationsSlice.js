@@ -61,6 +61,31 @@ export const fetchApplication = createAsyncThunk(
   },
 );
 
+export const fetchApplicationBySlug = createAsyncThunk(
+  "applications/fetchOneBySlug",
+  async (slug, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      const application = await applicationsApi.getBySlug(
+        language,
+        token,
+        slug,
+      );
+      const domains = await applicationsApi.domains(
+        language,
+        token,
+        application.data.application.id,
+      );
+      return {
+        application: application.data.application,
+        domains: domains.data.domains,
+      };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+
 export const updateApplication = createAsyncThunk(
   "applications/update",
   async ({ applicationId, input }, { getState, rejectWithValue }) => {
@@ -93,6 +118,7 @@ const initialState = {
   canonicalApplicationId: null,
   legacyApplicationCount: 0,
   items: [],
+  currentApplicationRef: null,
   currentApplicationId: null,
   current: null,
   domains: [],
@@ -126,20 +152,10 @@ const applicationsSlice = createSlice({
         state.legacyApplicationCount = action.payload.legacyApplicationCount;
         state.items = action.payload.applications;
       })
-      .addCase(fetchApplication.pending, (state, action) => {
-        loading(state);
-        state.currentApplicationId = action.meta.arg;
-        if (state.current?.id !== action.meta.arg) {
-          state.current = null;
-          state.domains = [];
-        }
-      })
-      .addCase(fetchApplication.fulfilled, (state, action) => {
-        if (state.currentApplicationId !== action.payload.application.id) return;
-        state.status = "succeeded";
-        state.current = action.payload.application;
-        state.domains = action.payload.domains;
-      })
+      .addCase(fetchApplication.pending, applicationPending)
+      .addCase(fetchApplication.fulfilled, applicationFulfilled)
+      .addCase(fetchApplicationBySlug.pending, applicationPending)
+      .addCase(fetchApplicationBySlug.fulfilled, applicationFulfilled)
       .addCase(createApplication.pending, mutating)
       .addCase(createApplication.fulfilled, (state, action) => {
         state.mutationStatus = "succeeded";
@@ -183,8 +199,9 @@ const applicationsSlice = createSlice({
           )
             return;
           if (
-            action.type === fetchApplication.rejected.type &&
-            state.currentApplicationId !== action.meta.arg
+            (action.type === fetchApplication.rejected.type ||
+              action.type === fetchApplicationBySlug.rejected.type) &&
+            state.currentApplicationRef !== action.meta.arg
           )
             return;
           state.status = state.status === "loading" ? "failed" : state.status;
@@ -198,6 +215,27 @@ const applicationsSlice = createSlice({
 function loading(state) {
   state.status = "loading";
   state.error = null;
+}
+
+function applicationPending(state, action) {
+  loading(state);
+  state.currentApplicationRef = action.meta.arg;
+  if (
+    state.current?.id !== action.meta.arg &&
+    state.current?.slug !== action.meta.arg
+  ) {
+    state.current = null;
+    state.currentApplicationId = null;
+    state.domains = [];
+  }
+}
+
+function applicationFulfilled(state, action) {
+  if (state.currentApplicationRef !== action.meta.arg) return;
+  state.status = "succeeded";
+  state.current = action.payload.application;
+  state.currentApplicationId = action.payload.application.id;
+  state.domains = action.payload.domains;
 }
 
 function mutating(state) {

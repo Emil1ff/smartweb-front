@@ -12,6 +12,10 @@ export const applicationsApi = {
   },
   create: (language, token, workspaceId, body) => http(`/${language}/workspaces/${workspaceId}/applications`, { method: "POST", token, body }),
   get: (language, token, applicationId) => http(base(language, applicationId), { token }),
+  getBySlug: (language, token, slug) =>
+    http(`/${language}/applications/by-slug/${encodeURIComponent(slug)}`, {
+      token,
+    }),
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
   remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
   restore: (language, token, applicationId) =>
