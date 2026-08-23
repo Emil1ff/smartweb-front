@@ -101,7 +101,7 @@ export const routes = [
       },
       {
         icon: <CreditCard {...icon} />,
-        name: "Plan vÉ™ Ã¶dÉ™niÅŸ",
+        name: "Plan və ödəniş",
         path: "/plans",
         element: <AccountBillingPage />,
       },
