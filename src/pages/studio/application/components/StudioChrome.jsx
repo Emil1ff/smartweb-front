@@ -59,10 +59,10 @@ export function StudioChrome({ application, builder, section, children }) {
   }, [openPreview]);
 
   const goToSection = (key) =>
-    navigate(`/studio/applications/${application.id}/${key}`);
+    navigate(`/studio/applications/${application.slug}/${key}`);
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-950 lg:grid lg:grid-cols-[272px_1fr]">
+    <div className="min-h-screen bg-slate-100 text-slate-950 dark:bg-slate-950 dark:text-white lg:grid lg:grid-cols-[272px_1fr]">
       <aside className="hidden h-screen flex-col border-r border-slate-800 bg-slate-950 text-white lg:sticky lg:top-0 lg:flex">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
           <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500">
@@ -128,10 +128,10 @@ export function StudioChrome({ application, builder, section, children }) {
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/92 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/92 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/92">
           <div className="flex min-h-20 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-7">
             <div>
-              <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">
+              <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600 dark:text-indigo-400">
                 SmartWeb Studio
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -139,10 +139,10 @@ export function StudioChrome({ application, builder, section, children }) {
                 <span
                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-black ${
                     saveFailed
-                      ? "bg-rose-50 text-rose-700"
+                      ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
                       : saving
-                        ? "bg-amber-50 text-amber-700"
-                        : "bg-emerald-50 text-emerald-700"
+                        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
                   }`}
                 >
                   {saveFailed ? (
@@ -193,7 +193,7 @@ export function StudioChrome({ application, builder, section, children }) {
 
           {previewError && (
             <div
-              className="border-t border-rose-100 bg-rose-50 px-7 py-2 text-xs font-bold text-rose-700"
+              className="border-t border-rose-100 bg-rose-50 px-7 py-2 text-xs font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
               role="alert"
             >
               {previewError}
@@ -202,7 +202,7 @@ export function StudioChrome({ application, builder, section, children }) {
 
           <nav
             aria-label="Studio bölmələri"
-            className="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 lg:hidden"
+            className="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 dark:border-slate-800 lg:hidden"
           >
             {studioNavigation.map(([key, label]) => (
               <button
@@ -210,7 +210,7 @@ export function StudioChrome({ application, builder, section, children }) {
                 className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold ${
                   section === key
                     ? "bg-indigo-600 text-white"
-                    : "bg-slate-100 text-slate-600"
+                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                 }`}
                 key={key}
                 onClick={() => goToSection(key)}

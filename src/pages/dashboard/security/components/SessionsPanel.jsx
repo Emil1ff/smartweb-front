@@ -3,6 +3,7 @@ import { Laptop, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageState } from "@/components/ui/PageState";
 import { authApi } from "@/services/api";
 import {
@@ -23,6 +24,8 @@ export function SessionsPanel() {
     sessions: [],
     error: null,
   });
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [logoutAllBusy, setLogoutAllBusy] = useState(false);
   const load = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
@@ -57,13 +60,16 @@ export function SessionsPanel() {
     }
   }
   async function logoutAll() {
-    if (!window.confirm(t("security.sessions.confirmAll"))) return;
+    setLogoutAllBusy(true);
     try {
       await authApi.logoutAll(language, tokens.accessToken);
       dispatch(clearAuthenticatedSession());
       navigate("/auth/sign-in", { replace: true });
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }));
+    } finally {
+      setLogoutAllBusy(false);
+      setConfirmLogoutAll(false);
     }
   }
   return (
@@ -73,7 +79,7 @@ export function SessionsPanel() {
           <Button onClick={load} variant="secondary">
             <RefreshCw className="size-4" />
           </Button>
-          <Button onClick={logoutAll} variant="danger">
+          <Button onClick={() => setConfirmLogoutAll(true)} variant="danger">
             {t("security.sessions.logoutAll")}
           </Button>
         </div>
@@ -123,6 +129,16 @@ export function SessionsPanel() {
             </article>
           ))}
         </div>
+      )}
+      {confirmLogoutAll && (
+        <ConfirmDialog
+          busy={logoutAllBusy}
+          confirmLabel={t("security.sessions.logoutAll")}
+          description={t("security.sessions.confirmAll")}
+          onClose={() => setConfirmLogoutAll(false)}
+          onConfirm={logoutAll}
+          title={t("security.sessions.logoutAll")}
+        />
       )}
     </SecurityCard>
   );

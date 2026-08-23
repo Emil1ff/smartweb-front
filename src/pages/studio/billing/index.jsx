@@ -1,8 +1,10 @@
-import { ArrowLeft, Check, LoaderCircle, ReceiptText, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ReceiptText, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PageState } from "@/components/ui/PageState";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
@@ -18,6 +20,7 @@ export default function WorkspaceBillingPage() {
   const [providers, setProviders] = useState([]);
   const [providerKey, setProviderKey] = useState("");
   const [state, setState] = useState({ loading: true, error: "", message: "" });
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const load = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -57,7 +60,6 @@ export default function WorkspaceBillingPage() {
       setState((current) => ({ ...current, error: "Aktiv ödəniş üsulu yoxdur." }));
       return;
     }
-    if (plan.amountMinor > 0 && !window.confirm(`${plan.name} planı üçün ödəniş sorğusu yaradılsın?`)) return;
     setState({ loading: true, error: "", message: "" });
     try {
       const response = await workspaceBillingApi.checkout(language, token, workspaceId, {
@@ -80,7 +82,6 @@ export default function WorkspaceBillingPage() {
 
   async function cancelSubscription() {
     if (!data?.subscription?.version) return;
-    if (!window.confirm("Abunə dövrün sonunda ləğv edilsin?")) return;
     setState({ loading: true, error: "", message: "" });
     try {
       await workspaceBillingApi.cancel(language, token, workspaceId, {
@@ -98,7 +99,7 @@ export default function WorkspaceBillingPage() {
   }
 
   const invoicePagination = useTablePagination(data?.invoices ?? [], 10);
-  if (state.loading && !data) return <div className="grid min-h-96 place-items-center"><LoaderCircle className="size-8 animate-spin text-indigo-600" /></div>;
+  if (state.loading && !data) return <PageState type="loading" title="Plan məlumatları yüklənir" />;
   const effectiveCode = data?.effectivePlan?.code;
   const subscription = data?.subscription;
   const canCancel = subscription
@@ -115,7 +116,7 @@ export default function WorkspaceBillingPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-black text-emerald-700">Cari plan: {effectiveCode ?? "FREE"}</span>
           {subscription?.cancelAtPeriodEnd && <span className="rounded-2xl bg-amber-50 px-4 py-2 text-sm font-black text-amber-700">Dövr sonunda ləğv</span>}
-          {canCancel && <Button variant="secondary" onClick={cancelSubscription}>Abunəni ləğv et</Button>}
+          {canCancel && <Button variant="secondary" onClick={() => setConfirmAction({ type: "cancel" })}>Abunəni ləğv et</Button>}
         </div>
       </div>
       <label className="mt-5 block max-w-sm"><span className="mb-2 block text-sm font-bold text-slate-700">Ödəniş üsulu</span><select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setProviderKey(event.target.value)} value={providerKey}>{providers.map((provider) => <option key={provider.key} value={provider.key}>{provider.displayName} ({provider.mode})</option>)}</select>{!providers.length && <span className="mt-2 block text-xs font-bold text-rose-600">Root panelində aktiv ödəniş provider-i qurulmayıb.</span>}</label>
@@ -137,7 +138,7 @@ export default function WorkspaceBillingPage() {
           <h2 className="mt-5 text-2xl font-black">{plan.name}</h2><p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">{plan.description}</p>
           <p className="mt-5 text-4xl font-black">{(plan.amountMinor / 100).toFixed(2)} <small className="text-sm text-slate-500">{plan.currency}/ay</small></p>
           <ul className="mt-5 space-y-2 text-sm text-slate-700"><Entitlement label="Xüsusi domen" value={plan.entitlements?.custom_domain?.enabled ? `${plan.entitlements.custom_domain.max} ədəd` : "Daxil deyil"} /><Entitlement label="Panel limiti" value={plan.entitlements?.application_panels?.max} /><Entitlement label="Komanda üzvü" value={plan.entitlements?.team_members?.max} /><Entitlement label="Saxlama" value={`${plan.entitlements?.storage_mb?.max ?? 0} MB`} /></ul>
-          <Button className="mt-6 w-full" disabled={current || state.loading || !providerKey} onClick={() => subscribe(plan)} variant={current ? "secondary" : "primary"}>{current ? "Aktiv plan" : plan.amountMinor ? "Planı seç və ödə" : "Pulsuz plana keç"}</Button>
+          <Button className="mt-6 w-full" disabled={current || state.loading || !providerKey} onClick={() => plan.amountMinor > 0 ? setConfirmAction({ type: "subscribe", plan }) : subscribe(plan)} variant={current ? "secondary" : "primary"}>{current ? "Aktiv plan" : plan.amountMinor ? "Planı seç və ödə" : "Pulsuz plana keç"}</Button>
         </article>;
       })}
     </section>
@@ -146,6 +147,25 @@ export default function WorkspaceBillingPage() {
       <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-slate-100"><ReceiptText className="size-4" /></span><div><h2 className="font-black">Son hesablar</h2><p className="text-xs text-slate-500">Ödəniş və aktivləşmə tarixçəsi</p></div></div>
       <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="py-3">Nömrə</th><th>Plan</th><th>Məbləğ</th><th>Status</th><th>Tarix</th></tr></thead><tbody>{invoicePagination.rows.map((invoice) => <tr className="border-t border-slate-100" key={invoice.id}><td className="py-3 font-mono text-xs">{invoice.number}</td><td>{invoice.plan?.name}</td><td>{(invoice.totalMinor / 100).toFixed(2)} {invoice.currency}</td><td><strong>{invoice.status}</strong></td><td className="text-slate-500">{new Date(invoice.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>{!data?.invoices?.length && <p className="py-8 text-center text-sm text-slate-500">Hələ hesab yaradılmayıb.</p>}<TablePagination {...invoicePagination} /></div>
     </section>
+    {confirmAction && (
+      <ConfirmDialog
+        busy={state.loading}
+        confirmLabel={confirmAction.type === "cancel" ? "Ləğv et" : "Ödə"}
+        danger={confirmAction.type === "cancel"}
+        description={
+          confirmAction.type === "cancel"
+            ? "Abunə dövrün sonunda ləğv edilsin?"
+            : `${confirmAction.plan.name} planı üçün ödəniş sorğusu yaradılsın?`
+        }
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          setConfirmAction(null);
+          if (confirmAction.type === "cancel") cancelSubscription();
+          else subscribe(confirmAction.plan);
+        }}
+        title={confirmAction.type === "cancel" ? "Abunəni ləğv et" : "Ödəniş təsdiqi"}
+      />
+    )}
   </div>;
 }
 

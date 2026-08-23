@@ -13,6 +13,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PageState } from "@/components/ui/PageState";
 import { aiBuilderApi } from "@/services/api";
 import { bootstrapBuilder } from "@/store/slices/builderSlice";
 import { fetchApplication } from "@/store/slices/applicationsSlice";
@@ -25,6 +27,7 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
   const [session, setSession] = useState(null);
   const [message, setMessage] = useState("");
   const [state, setState] = useState({ loading: true, sending: false, error: "", message: "" });
+  const [confirmApply, setConfirmApply] = useState(null);
 
   const loadSession = useCallback(async (sessionId) => {
     const response = await aiBuilderApi.session(language, token, applicationId, sessionId);
@@ -83,10 +86,7 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
       setState((current) => ({ ...current, error: "Draft revision tapılmadı.", message: "" }));
       return;
     }
-    const accepted = window.confirm(
-      "AI planındakı model və səhifələr layihənin draft versiyasına əlavə edilsin? Bu əməliyyat sistemi yayımlamayacaq.",
-    );
-    if (!accepted) return;
+    setConfirmApply(null);
     setState((current) => ({ ...current, loading: true, error: "", message: "" }));
     try {
       await aiBuilderApi.applyPlan(
@@ -127,8 +127,8 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
       {state.message && <Notice>{state.message}</Notice>}
 
       {state.loading && !session ? (
-        <div className="grid min-h-60 place-items-center rounded-3xl border border-slate-200 bg-white">
-          <LoaderCircle className="size-7 animate-spin text-indigo-600" />
+        <div className="rounded-3xl border border-slate-200 bg-white">
+          <PageState type="loading" title="AI söhbətləri yüklənir" />
         </div>
       ) : !session ? (
         <section className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50 p-8 text-center shadow-sm">
@@ -166,7 +166,7 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
           <aside className="space-y-4">
             <PlanCard
               builder={builder}
-              onApply={apply}
+              onApply={setConfirmApply}
               onPreview={() => window.dispatchEvent(new Event("smartweb:open-preview"))}
               plan={activePlan ?? session.plans?.[0]}
             />
@@ -180,6 +180,17 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
             )}
           </aside>
         </div>
+      )}
+      {confirmApply && (
+        <ConfirmDialog
+          busy={state.loading}
+          confirmLabel="Tətbiq et"
+          danger={false}
+          description="AI planındakı model və səhifələr layihənin draft versiyasına əlavə edilsin? Bu əməliyyat sistemi yayımlamayacaq."
+          onClose={() => setConfirmApply(null)}
+          onConfirm={() => apply(confirmApply)}
+          title="AI planını tətbiq et"
+        />
       )}
     </div>
   );

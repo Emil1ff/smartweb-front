@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { fetchApplication } from "@/store/slices/applicationsSlice";
 import { bootstrapBuilder, publishApplication } from "@/store/slices/builderSlice";
 import { SectionHeading } from "./DesignSection";
@@ -164,12 +165,10 @@ export function OverviewSection({
 export function PublishSection({ applicationId, builder, dispatch, onPreview }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
 
   async function publish() {
-    const accepted = window.confirm(
-      "Hazırkı dəyişikliklər canlı saytda dərhal görünsün?",
-    );
-    if (!accepted) return;
+    setConfirmPublish(false);
     setMessage("");
     const result = await dispatch(publishApplication({ applicationId }));
     if (result.type.endsWith("/rejected")) {
@@ -204,7 +203,7 @@ export function PublishSection({ applicationId, builder, dispatch, onPreview }) 
         <span className="grid size-12 place-items-center rounded-2xl bg-indigo-500"><Rocket className="size-5" /></span>
         <h3 className="mt-5 text-xl font-black">Canlıya yayımla</h3>
         <p className="mt-2 text-sm leading-6 text-slate-400">Hazırkı dəyişikliklər yoxlanacaq və uğurlu olduqda canlı saytın yeni versiyası olacaq.</p>
-        <Button className="mt-6" disabled={builder.mutationStatus === "loading"} onClick={publish}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
+        <Button className="mt-6" disabled={builder.mutationStatus === "loading"} onClick={() => setConfirmPublish(true)}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
       </section>
     </div>
     {message && <p className={`mt-5 rounded-xl p-4 text-sm font-bold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{message}</p>}
@@ -217,5 +216,14 @@ export function PublishSection({ applicationId, builder, dispatch, onPreview }) 
         {builder.versions[0] && <span className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">LIVE v{builder.versions[0].version}</span>}
       </div>
     </section>
+    {confirmPublish && <ConfirmDialog
+      busy={builder.mutationStatus === "loading"}
+      confirmLabel="Yayımla"
+      danger={false}
+      description="Hazırkı dəyişikliklər canlı saytda dərhal görünsün?"
+      onClose={() => setConfirmPublish(false)}
+      onConfirm={publish}
+      title="Canlıya yayımla"
+    />}
   </div>;
 }

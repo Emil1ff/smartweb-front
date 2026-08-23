@@ -3,13 +3,13 @@ import {
   CreditCard,
   Globe2,
   KeyRound,
-  LoaderCircle,
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
@@ -127,7 +127,7 @@ export default function CommercialCenterPage() {
       {state.error && <Notice tone="error">{state.error}</Notice>}
       {state.message && <Notice>{state.message}</Notice>}
       {state.loading && data.providers.length === 0 ? (
-        <div className="grid min-h-52 place-items-center rounded-3xl border border-slate-200 bg-white"><LoaderCircle className="size-7 animate-spin text-indigo-600" /></div>
+        <div className="rounded-3xl border border-slate-200 bg-white"><PageState title="Kommersiya məlumatları yüklənir" type="loading" /></div>
       ) : tab === "providers" ? (
         <Providers key={data.providers.map((item) => `${item.key}:${item.version}`).join("|")} providers={data.providers} run={run} language={language} token={token} />
       ) : tab === "plans" ? (
@@ -463,7 +463,7 @@ function Domains({ domains, run, language, token }) {
 function providerForm(provider) { return { displayName: provider?.displayName ?? "", mode: provider?.mode ?? "TEST", instructions: provider?.publicConfig?.instructions ?? "", secretKey: "", webhookSecret: "" }; }
 function Status({ value }) { const positive = ["ACTIVE", "SUCCEEDED", "PAID", "VERIFIED"].includes(value); return <span className={`rounded-full px-2.5 py-1 text-xs font-black ${positive ? "bg-emerald-50 text-emerald-700" : value === "PENDING" || value === "OPEN" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{value}</span>; }
 function Notice({ children, tone = "success" }) { return <div className={`my-4 flex items-center gap-2 rounded-xl border p-3 text-sm font-bold ${tone === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : tone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>{tone === "success" && <CheckCircle2 className="size-4" />}{children}</div>; }
-function Empty({ text }) { return <div className="grid min-h-52 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white text-sm text-slate-500">{text}</div>; }
+function Empty({ text }) { return <PageState title={text} type="empty" />; }
 function Field({ label, onChange, ...props }) { return <label><span className="mb-1.5 block text-sm font-bold text-slate-700">{label}</span><input className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-400" onChange={(event) => onChange(event.target.value)} {...props} /></label>; }
 function Select({ label, options, onChange, ...props }) {
   return (

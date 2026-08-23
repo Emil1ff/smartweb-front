@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Check,
   CreditCard,
-  LoaderCircle,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -10,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
 import { accountBillingApi } from "@/services/api";
 
 export default function AccountBillingPage() {
@@ -82,11 +82,7 @@ export default function AccountBillingPage() {
   }
 
   if (state.loading && !overview)
-    return (
-      <div className="grid min-h-96 place-items-center">
-        <LoaderCircle className="size-8 animate-spin text-indigo-600" />
-      </div>
-    );
+    return <PageState type="loading" title="Plan məlumatları yüklənir" />;
 
   const currentCode = overview?.subscription?.plan?.code ?? "FREE";
   return (

@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { notificationApi } from "@/services/api";
 
 const PRESETS = {
@@ -65,6 +66,7 @@ export function AutomationRules() {
   const [form, setForm] = useState(buildForm);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const submitLock = useRef(false);
 
@@ -200,17 +202,12 @@ export function AutomationRules() {
   }
 
   async function remove(rule) {
-    if (
-      !window.confirm(
-        `“${rule.name}” qaydası silinsin? İcra tarixçəsi audit üçün saxlanacaq.`,
-      )
-    )
-      return;
     setBusy(rule.id);
     try {
       await notificationApi.deleteAutomationRule(language, token, rule.id);
       await load();
       setFeedback({ type: "success", text: "Qayda silindi." });
+      setConfirmDelete(null);
     } catch (error) {
       setFeedback({ type: "error", text: error.message });
     } finally {
@@ -437,7 +434,7 @@ export function AutomationRules() {
                 </Button>
                 <Button
                   disabled={busy === rule.id}
-                  onClick={() => remove(rule)}
+                  onClick={() => setConfirmDelete(rule)}
                   variant="secondary"
                 >
                   <Trash2 className="size-4" /> Sil
@@ -452,6 +449,16 @@ export function AutomationRules() {
           </p>
         )}
       </div>
+      {confirmDelete && (
+        <ConfirmDialog
+          busy={busy === confirmDelete.id}
+          confirmLabel="Sil"
+          description={`“${confirmDelete.name}” qaydası silinsin? İcra tarixçəsi audit üçün saxlanacaq.`}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => remove(confirmDelete)}
+          title="Qaydanı sil"
+        />
+      )}
     </section>
   );
 }

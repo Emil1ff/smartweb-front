@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import { PageState } from "@/components/ui/PageState";
 import {
@@ -268,24 +269,16 @@ export function LandingSection({ application, applicationId }) {
   }
 
   async function removePage(page) {
-    if (
-      !window.confirm(
-        `"${page.name}" səhifəsi və onun bütün bölmələri silinsin?`,
-      )
-    )
-      return;
     await mutation(
       deleteLandingPage({
         applicationId,
         pageId: page.id,
         version: page.version,
       }),
-      false,
     );
   }
 
   async function removeComponent(component) {
-    if (!window.confirm("Bu bölmə səhifədən silinsin?")) return;
     await mutation(
       deleteLandingComponent({
         applicationId,
@@ -293,7 +286,6 @@ export function LandingSection({ application, applicationId }) {
         componentId: component.id,
         version: component.version,
       }),
-      false,
     );
   }
 
@@ -335,7 +327,7 @@ export function LandingSection({ application, applicationId }) {
       <div className="grid gap-5 xl:grid-cols-[250px_minmax(0,1fr)_250px]">
         <LandingPagesRail
           onCreate={() => setDialog({ type: "page" })}
-          onDelete={removePage}
+          onDelete={(page) => setDialog({ type: "confirm-delete-page", page })}
           onEdit={(page) => setDialog({ type: "page", page })}
           onSelect={(pageId) => dispatch(selectLandingPage(pageId))}
           pages={landing.pages}
@@ -354,7 +346,9 @@ export function LandingSection({ application, applicationId }) {
             components={components}
             device={device}
             landing={landing.site}
-            onDelete={removeComponent}
+            onDelete={(component) =>
+              setDialog({ type: "confirm-delete-component", component })
+            }
             onEdit={(component) =>
               setDialog({ type: "component", component })
             }
@@ -447,6 +441,26 @@ export function LandingSection({ application, applicationId }) {
         <LandingAnalyticsModal
           onClose={() => setDialog(null)}
           state={analyticsState}
+        />
+      )}
+      {dialog?.type === "confirm-delete-page" && (
+        <ConfirmDialog
+          busy={saving}
+          confirmLabel="Sil"
+          description={`"${dialog.page.name}" səhifəsi və onun bütün bölmələri silinsin?`}
+          onClose={() => setDialog(null)}
+          onConfirm={() => removePage(dialog.page)}
+          title="Səhifəni sil"
+        />
+      )}
+      {dialog?.type === "confirm-delete-component" && (
+        <ConfirmDialog
+          busy={saving}
+          confirmLabel="Sil"
+          description="Bu bölmə səhifədən silinsin?"
+          onClose={() => setDialog(null)}
+          onConfirm={() => removeComponent(dialog.component)}
+          title="Bölməni sil"
         />
       )}
     </div>
@@ -632,21 +646,20 @@ function LandingTemplatesModal({
     available.find((item) => item.key !== "blank")?.key ?? "saas",
   );
   const [mode, setMode] = useState("REPLACE");
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const selected = available.find((item) => item.key === templateKey);
 
   async function submit(event) {
     event.preventDefault();
-    if (
-      mode === "REPLACE" &&
-      !window.confirm(
-        "Ana səhifədəki mövcud bölmələr arxivlənəcək və seçilən şablonla əvəz olunacaq. Davam edilsin?",
-      )
-    )
+    if (mode === "REPLACE") {
+      setConfirmReplace(true);
       return;
+    }
     await onApply({ templateKey, mode });
   }
 
   return (
+    <>
     <Modal
       description="Hazır strukturu bütöv tətbiq edin; yaranan bölmələr ayrıca redaktə, sıralama və silmə üçün açıq qalacaq."
       onClose={onClose}
@@ -733,6 +746,20 @@ function LandingTemplatesModal({
         </div>
       </form>
     </Modal>
+    {confirmReplace && (
+      <ConfirmDialog
+        busy={saving}
+        confirmLabel="Əvəz et"
+        description="Ana səhifədəki mövcud bölmələr arxivlənəcək və seçilən şablonla əvəz olunacaq. Davam edilsin?"
+        onClose={() => setConfirmReplace(false)}
+        onConfirm={async () => {
+          setConfirmReplace(false);
+          await onApply({ templateKey, mode });
+        }}
+        title="Şablonla əvəz et"
+      />
+    )}
+    </>
   );
 }
 

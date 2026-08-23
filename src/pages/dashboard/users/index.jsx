@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageState } from "@/components/ui/PageState";
 import { CursorTablePagination } from "@/components/ui/TablePagination";
 import { fetchRoles } from "@/store/slices/iamSlice";
@@ -36,6 +37,7 @@ export function UsersPage() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [rolesUser, setRolesUser] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [cursors, setCursors] = useState([null]);
@@ -73,10 +75,11 @@ export function UsersPage() {
       /* rendered by slice */
     }
   }
-  async function remove(user) {
-    if (!window.confirm(`“${user.username}” istifadəçisi silinsin?`)) return;
+  async function confirmRemove() {
+    if (!confirmDelete) return;
     try {
-      await dispatch(deleteUser(user.id)).unwrap();
+      await dispatch(deleteUser(confirmDelete.id)).unwrap();
+      setConfirmDelete(null);
       reload();
     } catch {
       /* rendered by slice */
@@ -283,7 +286,7 @@ export function UsersPage() {
                               )}
                               <IconButton
                                 label="Sil"
-                                onClick={() => remove(user)}
+                                onClick={() => setConfirmDelete(user)}
                                 tone="danger"
                               >
                                 <Trash2 />
@@ -331,6 +334,16 @@ export function UsersPage() {
             reload();
           }}
           user={rolesUser}
+        />
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          busy={mutationStatus === "loading"}
+          confirmLabel="Sil"
+          description={`“${confirmDelete.username}” istifadəçisi silinsin?`}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={confirmRemove}
+          title="İstifadəçini sil"
         />
       )}
     </div>

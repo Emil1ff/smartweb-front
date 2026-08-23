@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { platformCapabilitiesApi } from "@/services/api";
 import { liveTypeStartsWith } from "@/utils/liveEvents";
@@ -113,8 +114,8 @@ export default function CapabilitiesGovernancePage() {
       )}
 
       {state.loading && items.length === 0 ? (
-        <div className="grid min-h-52 place-items-center rounded-3xl border border-slate-200 bg-white">
-          <LoaderCircle className="size-7 animate-spin text-indigo-600" />
+        <div className="rounded-3xl border border-slate-200 bg-white">
+          <PageState type="loading" title="Funksiyalar yüklənir" />
         </div>
       ) : (
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
