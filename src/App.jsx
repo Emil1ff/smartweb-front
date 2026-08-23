@@ -39,6 +39,11 @@ const PublicSiteEntry = lazy(() =>
     default: module.PublicSiteEntry,
   })),
 );
+const PublicSiteAdminEntry = lazy(() =>
+  import("@/pages/landing-runtime").then((module) => ({
+    default: module.PublicSiteAdminEntry,
+  })),
+);
 const LegacyPublicSiteEntry = lazy(() =>
   import("@/pages/landing-runtime").then((module) => ({
     default: module.LegacyPublicSiteEntry,
@@ -148,6 +153,14 @@ export default function App() {
               </SafePage>
             }
             path="/app/:applicationId/site/:pageSlug?"
+          />
+          <Route
+            element={
+              <SafePage>
+                <PublicSiteAdminEntry />
+              </SafePage>
+            }
+            path="/sites/:siteSlug/admin"
           />
           <Route
             element={

@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   landingPageHref,
   landingAssetUrl,
@@ -82,7 +83,7 @@ export function LandingRenderer({
           </div>
         ))
       ) : (
-        <LandingEmpty page={page} />
+        <LandingEmpty language={language} page={page} />
       )}
     </div>
   );
@@ -106,6 +107,7 @@ export function LandingComponent({
     pages,
     componentKey: component.key,
     onAction,
+    language,
   };
   const media = { applicationId: application?.id, language };
   if (component.type === "NAVBAR")
@@ -122,7 +124,14 @@ export function LandingComponent({
     return <LandingHero config={config} navigation={navigation} media={media} />;
   if (component.type === "TEXT") return <LandingText config={config} />;
   if (component.type === "IMAGE")
-    return <LandingImage config={config} navigation={navigation} media={media} />;
+    return (
+      <LandingImage
+        config={config}
+        language={language}
+        media={media}
+        navigation={navigation}
+      />
+    );
   if (component.type === "CTA")
     return <LandingCta config={config} navigation={navigation} />;
   if (component.type === "FEATURES")
@@ -135,6 +144,7 @@ export function LandingComponent({
       <LandingContactForm
         componentKey={component.key}
         config={config}
+        language={language}
         onSubmit={onSubmit}
       />
     );
@@ -143,6 +153,7 @@ export function LandingComponent({
       <LandingFooter
         application={application}
         config={config}
+        language={language}
         navigation={navigation}
         showPoweredBy={landing?.settings?.showPoweredBy !== false}
       />
@@ -151,6 +162,7 @@ export function LandingComponent({
 }
 
 function LandingNavbar({ application, config, fixed, navigation, media }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const logo = mediaSource(config.logoAssetId, config.logoUrl, media);
   return (
@@ -178,7 +190,9 @@ function LandingNavbar({ application, config, fixed, navigation, media }) {
         </div>
         <button
           aria-expanded={open}
-          aria-label="Naviqasiyanı aç"
+          aria-label={t("runtime.landingRenderer.toggleNav", {
+            lng: navigation.language,
+          })}
           className="grid size-10 place-items-center rounded-xl border border-slate-200 md:hidden"
           onClick={() => setOpen((value) => !value)}
           type="button"
@@ -186,7 +200,9 @@ function LandingNavbar({ application, config, fixed, navigation, media }) {
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
         <nav
-          aria-label="Əsas naviqasiya"
+          aria-label={t("runtime.landingRenderer.mainNav", {
+            lng: navigation.language,
+          })}
           className={`${open ? "flex" : "hidden"} absolute inset-x-5 top-[72px] flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl md:static md:flex md:flex-row md:items-center md:border-0 md:p-0 md:shadow-none`}
         >
           {array(config.items).map((action, index) => (
@@ -307,7 +323,8 @@ function LandingText({ config }) {
   );
 }
 
-function LandingImage({ config, navigation, media }) {
+function LandingImage({ config, language, navigation, media }) {
+  const { t } = useTranslation();
   const source = mediaSource(config.assetId, config.src, media);
   const image = source ? (
     <img
@@ -329,11 +346,12 @@ function LandingImage({ config, navigation, media }) {
         </span>
         <p className="mt-4 font-black text-slate-800">
           {config.sectionKey === "portfolio"
-            ? "Portfolio vizualı"
-            : "Brend vizualı"}
+            ? t("runtime.landingRenderer.portfolioVisual", { lng: language })
+            : t("runtime.landingRenderer.brandVisual", { lng: language })}
         </p>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-          {config.caption || "Media kitabxanasından uyğun şəkli seçin."}
+          {config.caption ||
+            t("runtime.landingRenderer.imageCaptionFallback", { lng: language })}
         </p>
       </div>
     </div>
@@ -548,7 +566,8 @@ function LandingTestimonials({ config, media }) {
   );
 }
 
-function LandingContactForm({ componentKey, config, onSubmit }) {
+function LandingContactForm({ componentKey, config, language, onSubmit }) {
+  const { t } = useTranslation();
   const [values, setValues] = useState({});
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState({ type: "idle", message: "" });
@@ -556,18 +575,25 @@ function LandingContactForm({ componentKey, config, onSubmit }) {
   async function submit(event) {
     event.preventDefault();
     if (!onSubmit || status.type === "loading") return;
-    setStatus({ type: "loading", message: "Mesaj göndərilir..." });
+    setStatus({
+      type: "loading",
+      message: t("runtime.landingRenderer.sending", { lng: language }),
+    });
     try {
       await onSubmit({ componentKey, values, website });
       setValues({});
       setStatus({
         type: "success",
-        message: config.successMessage || "Mesajınız qəbul edildi.",
+        message:
+          config.successMessage ||
+          t("runtime.landingRenderer.messageReceived", { lng: language }),
       });
     } catch (error) {
       setStatus({
         type: "error",
-        message: error.message || "Mesaj göndərilə bilmədi.",
+        message:
+          error.message ||
+          t("runtime.landingRenderer.sendFailed", { lng: language }),
       });
     }
   }
@@ -625,7 +651,8 @@ function LandingContactForm({ componentKey, config, onSubmit }) {
             type="submit"
           >
             <Mail className="size-4" />
-            {config.submitLabel || "Göndər"}
+            {config.submitLabel ||
+              t("runtime.landingRenderer.send", { lng: language })}
           </button>
           <p
             className={`mt-3 text-xs font-semibold ${
@@ -639,8 +666,8 @@ function LandingContactForm({ componentKey, config, onSubmit }) {
           >
             {status.message ||
               (onSubmit
-                ? "Məcburi sahələri doldurub mesajı göndərin."
-                : "Studio görünüşündə forma göndərilmir; önizləmədə test edin.")}
+                ? t("runtime.landingRenderer.fillRequiredFields", { lng: language })
+                : t("runtime.landingRenderer.previewNoSubmit", { lng: language }))}
           </p>
         </form>
       </div>
@@ -651,9 +678,11 @@ function LandingContactForm({ componentKey, config, onSubmit }) {
 function LandingFooter({
   application,
   config,
+  language,
   navigation,
   showPoweredBy,
 }) {
+  const { t } = useTranslation();
   return (
     <footer className="border-t border-slate-200 bg-white px-5 py-10 sm:px-7">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -668,7 +697,10 @@ function LandingFooter({
           )}
           <p className="mt-3 text-xs text-slate-400">{config.copyright}</p>
         </div>
-        <nav aria-label="Footer keçidləri" className="flex flex-wrap gap-4">
+        <nav
+          aria-label={t("runtime.landingRenderer.footerNav", { lng: language })}
+          className="flex flex-wrap gap-4"
+        >
           {array(config.links).map((action, index) => (
             <LandingAction
               action={action}
@@ -681,7 +713,7 @@ function LandingFooter({
       </div>
       {showPoweredBy && (
         <p className="mx-auto mt-8 max-w-7xl border-t border-slate-100 pt-5 text-center text-[11px] font-bold uppercase tracking-[.16em] text-slate-400">
-          Powered by SmartWeb
+          {t("runtime.landingRenderer.poweredBy", { lng: language })}
         </p>
       )}
     </footer>
@@ -781,6 +813,7 @@ function LandingAction({
   className = "",
   navigation,
 }) {
+  const { t } = useTranslation();
   const href = landingPageHref(
     action,
     navigation.pages,
@@ -804,7 +837,10 @@ function LandingAction({
     >
       {children ?? (
         <>
-          {action?.label || "Keçid"}
+          {action?.label ||
+            t("runtime.landingRenderer.defaultActionLabel", {
+              lng: navigation.language,
+            })}
           {className.includes("gap-2") && <ArrowRight className="size-4" />}
         </>
       )}
@@ -819,16 +855,20 @@ function mediaSource(assetId, legacyUrl, media) {
   );
 }
 
-function LandingEmpty({ page }) {
+function LandingEmpty({ language, page }) {
+  const { t } = useTranslation();
   return (
     <main className="grid min-h-[60vh] place-items-center px-6 py-20 text-center">
       <div>
         <p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">
-          {page?.name ?? "Landing"}
+          {page?.name ||
+            t("runtime.landingRenderer.emptyPageLabel", { lng: language })}
         </p>
-        <h1 className="mt-3 text-3xl font-black">Bu səhifə hələ boşdur</h1>
+        <h1 className="mt-3 text-3xl font-black">
+          {t("runtime.landingRenderer.emptyTitle", { lng: language })}
+        </h1>
         <p className="mt-3 text-slate-500">
-          Studio-da ilk bölməni əlavə etdikdən sonra burada görünəcək.
+          {t("runtime.landingRenderer.emptyDescription", { lng: language })}
         </p>
       </div>
     </main>

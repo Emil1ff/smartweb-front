@@ -1,5 +1,9 @@
 {
   "common": {
+    "notFound": {
+      "title": "Page not found",
+      "action": "Back to dashboard"
+    },
     "pagination": {
       "empty": "0 results",
       "range": "{{first}}–{{last}} / {{total}} results",
@@ -68,7 +72,9 @@
       "email": "Email",
       "loading": "Loading...",
       "backToLogin": "Back to sign in",
-      "passwordMismatch": "Passwords do not match."
+      "passwordMismatch": "Passwords do not match.",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     },
     "register": {
       "title": "Create an account",
@@ -132,6 +138,28 @@
       "accepting": "Accepting invitation...",
       "accepted": "Invitation accepted. Opening the application...",
       "switchAccount": "Sign in with another account"
+    },
+    "applicationGate": {
+      "eyebrow": "Application access",
+      "fallbackName": "This application",
+      "loginTab": "Sign in",
+      "registerTab": "Create account",
+      "loginTitle": "Sign in to {{name}}",
+      "loginSubtitle": "Sign in to your account to continue.",
+      "loginSuccess": "Signed in. Checking application access...",
+      "qr": "Sign in with QR",
+      "registerTitle": "Create your account for {{name}}",
+      "registerSubtitle": "Create a secure user account.",
+      "registerSubmit": "Create account",
+      "registerSuccess": "Account created. Confirm your address with the link sent to your email.",
+      "gateLoading": "Checking access",
+      "verificationTitle": "Confirm your email",
+      "verificationDescription": "To join {{name}} you need to confirm {{email}}.",
+      "verificationAction": "Go to verification",
+      "deniedTitle": "Access denied",
+      "deniedFallbackMessage": "This application is only open to invited users.",
+      "backToSmartWeb": "Back to SmartWeb",
+      "switchAccount": "Use another account"
     }
   },
   "security": {
@@ -211,6 +239,260 @@
       "sms": "SMS notifications"
     }
   },
+  "runtime": {
+    "app": {
+      "preparing": "Preparing the site",
+      "openFailed": "The site could not be opened",
+      "retry": "Try again",
+      "publishFailed": "Publishing failed.",
+      "defaultPanelName": "Dashboard",
+      "openNotifications": "Go to notifications",
+      "notifications": "Notifications",
+      "unknownUser": "User",
+      "preview": {
+        "badge": "Draft preview · revision {{revision}}",
+        "notLiveYet": "Changes aren't visible on the live site yet.",
+        "backToStudio": "Back to Studio",
+        "publish": "Publish"
+      },
+      "sidebar": {
+        "poweredBy": "Powered by SmartWeb",
+        "closeMenu": "Close menu",
+        "switchPanel": "Switch panel",
+        "selectPanelAria": "Panel you want to use",
+        "panelHint": "Only the panels you're allowed to use appear here.",
+        "account": "Your account",
+        "secureSession": "Secure session"
+      },
+      "content": {
+        "noPage": "There is no visible page in this panel",
+        "livePage": "Live application page",
+        "emptyPageTitle": "Page is still empty",
+        "emptyPageDescription": "Add a component to this page from Studio."
+      },
+      "systemPages": {
+        "profile": {
+          "title": "Profile",
+          "description": "Manage your personal information and account preferences."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "description": "Track system and team notifications here."
+        },
+        "audit": {
+          "title": "Audit log",
+          "description": "Important actions that happened within the application."
+        },
+        "settings": {
+          "title": "Settings",
+          "description": "The site's access, appearance and security parameters."
+        },
+        "users": {
+          "title": "Users",
+          "description": "Manage members, invitations and their application roles."
+        },
+        "roles": {
+          "title": "Roles and permissions",
+          "description": "Manage this application's roles and permission sets."
+        },
+        "fallbackDescription": "System page",
+        "previewHiddenTitle": "System data is hidden in preview",
+        "previewHiddenDescription": "This page's structure is visible; real user data only loads in the live runtime.",
+        "loading": "Loading system data",
+        "loadFailed": "The page failed to load"
+      },
+      "audit": { "empty": "No audit events" },
+      "profileEditor": {
+        "unknownUser": "User",
+        "displayName": "Display name",
+        "jobTitle": "Job title",
+        "avatarUrl": "Avatar URL",
+        "bio": "About",
+        "saving": "Saving...",
+        "save": "Save profile",
+        "saved": "Saved"
+      },
+      "notificationsManager": {
+        "titlePlaceholder": "Notification title",
+        "messagePlaceholder": "Message",
+        "sendToAll": "Send to everyone",
+        "markAllRead": "Mark all as read ({{count}})",
+        "empty": "No notifications",
+        "markRead": "Mark read"
+      },
+      "settingsEditor": {
+        "title": "Application settings",
+        "description": "This section is only available to the Site Root.",
+        "siteRootBadge": "SITE ROOT",
+        "supportEmail": "Support email",
+        "timezone": "Timezone",
+        "dateFormat": "Date format",
+        "timeFormat": "Time format",
+        "currency": "Currency",
+        "retentionDays": "Notification retention (days)",
+        "allowMemberEditing": "Let members edit their own profile",
+        "saving": "Saving...",
+        "save": "Save settings",
+        "saved": "Saved"
+      },
+      "registration": {
+        "audienceRequired": "For public registration, select an audience role linked to exactly one active panel.",
+        "eyebrow": "Access rule",
+        "title": "Registration and audience",
+        "description": "Control who can register on the site and which panel a new account will enter.",
+        "public": "PUBLIC",
+        "closed": "CLOSED",
+        "modeLegend": "Registration mode",
+        "closedLabel": "Invite only",
+        "closedDescription": "New users can only join with an invitation link.",
+        "publicLabel": "Public registration",
+        "publicDescription": "The registration form is open and new accounts get membership automatically.",
+        "audienceRoleLabel": "New user's audience role",
+        "audienceRoleDescription": "This role will be granted openly to anyone who registers and determines the single panel they'll enter. Admin or default roles are never auto-selected.",
+        "selectAudienceRole": "Select an audience role",
+        "roleOption": "{{role}} — {{panel}} panel",
+        "noEligibleRoles": "No eligible role. In the \"Roles and permissions\" section, link a non-owner role to exactly one active panel, then publish the project.",
+        "invalidExistingRole": "The previously selected role is no longer eligible. Choose a new audience role before saving public registration.",
+        "singlePanelNotice": "This is a single-panel system. New users will join that panel directly with the standard application membership.",
+        "saving": "Saving registration...",
+        "save": "Save registration rule",
+        "saved": "Registration rule saved.",
+        "version": "Version {{version}}",
+        "errors": {
+          "versionConflict": "The application was changed by another operation. The page is refreshing; try again.",
+          "audienceRoleRequired": "An audience role must be selected for public registration.",
+          "audienceRoleInvalid": "The selected role must be linked to exactly one active, published panel.",
+          "audienceRoleNotPublished": "The selected role's panel link isn't published yet. Publish the project and try again.",
+          "fallback": "The registration rule could not be saved."
+        }
+      },
+      "members": {
+        "copyFailed": "The link couldn't be copied automatically. Select and copy it manually.",
+        "sending": "Sending...",
+        "invite": "Invite user",
+        "linkReadyTitle": "Invitation link is ready",
+        "linkReadyDescription": "The link can only be used once and is valid for 72 hours.",
+        "copied": "Copied",
+        "copyLink": "Copy link",
+        "empty": "No members",
+        "pendingInvitations": "Pending invitations",
+        "revoke": "Revoke",
+        "noInvitations": "No invitations.",
+        "siteRootBadge": "SITE ROOT",
+        "saveRoles": "Save roles",
+        "suspend": "Suspend",
+        "activate": "Activate",
+        "remove": "Remove"
+      },
+      "roles": {
+        "namePlaceholder": "Role name",
+        "descriptionPlaceholder": "Description",
+        "create": "Create role",
+        "panelAudienceTitle": "Panel audience",
+        "panelAudienceDescription": "Each panel is only visible to users with the roles selected here. A user with multiple roles can switch between the matching panels.",
+        "roleCountBadge": "{{count}} ROLES",
+        "saveAudience": "Save audience",
+        "noDescription": "No description",
+        "systemBadge": "SYSTEM",
+        "usedInComponents": "Used in {{count}} page component(s)",
+        "apiOnlyPermission": "API-only permission; not yet bound to a specific UI component",
+        "uiBadge": "UI {{count}}",
+        "modelScope": "Model scope",
+        "scopeAll": "All records",
+        "scopeOwn": "Own records only",
+        "scopeAssigned": "Assigned to them",
+        "savePermissions": "Save permissions",
+        "delete": "Delete role"
+      },
+      "pageNames": {
+        "audit": "Audit log",
+        "notifications": "Notifications",
+        "profile": "Profile",
+        "roles": "Roles and permissions",
+        "settings": "Settings",
+        "users": "Users"
+      }
+    },
+    "landingRenderer": {
+      "toggleNav": "Open navigation",
+      "mainNav": "Main navigation",
+      "portfolioVisual": "Portfolio visual",
+      "brandVisual": "Brand visual",
+      "imageCaptionFallback": "Choose a matching image from the media library.",
+      "sending": "Sending message...",
+      "messageReceived": "Your message has been received.",
+      "sendFailed": "The message could not be sent.",
+      "send": "Send",
+      "fillRequiredFields": "Fill in the required fields and send the message.",
+      "previewNoSubmit": "Forms don't submit in Studio view; test it from the preview.",
+      "footerNav": "Footer links",
+      "poweredBy": "Powered by SmartWeb",
+      "defaultActionLabel": "Go",
+      "emptyPageLabel": "Landing",
+      "emptyTitle": "This page is still empty",
+      "emptyDescription": "It will appear here once you add the first section in Studio."
+    },
+    "landing": {
+      "disabled": "This site's landing page has been disabled.",
+      "notAvailable": "This site isn't published yet, or has no public landing page.",
+      "openFailed": "The site could not be opened.",
+      "accessChecking": "Checking access to the site",
+      "notReadyTitle": "Site not ready",
+      "opening": "Opening the site",
+      "notFoundTitle": "Site not found",
+      "adminRedirecting": "Redirecting to the admin panel",
+      "formNotReady": "The landing form isn't ready.",
+      "publishFailed": "Publishing failed. Check again from Studio.",
+      "publishSuccess": "Version {{version}} has been published live.",
+      "preparing": "Preparing the landing page",
+      "pageNotFound": "Landing page not found",
+      "pageOpenFailed": "The landing page could not be opened",
+      "noPublishedPage": "There is no published landing page in the live version.",
+      "pageNotReadyTitle": "Page not ready",
+      "previewMode": "Preview mode",
+      "previewSubtitle": "Draft revision {{revision}} · This view isn't live yet",
+      "backToStudio": "Back to Studio",
+      "publishing": "Publishing...",
+      "publishLive": "Publish live",
+      "cookieTitle": "Cookie notice",
+      "cookieBody": "This site may use cookies to provide core functionality and a secure session.",
+      "cookieClose": "Close notice"
+    },
+    "appointments": {
+      "defaultTitle": "Appointments & calendar",
+      "subtitle": "Book a slot within working hours and track your appointments.",
+      "refresh": "Refresh",
+      "newAppointment": "New appointment",
+      "provider": "Provider",
+      "selectProvider": "Select a provider",
+      "dateTime": "Date & time",
+      "note": "Short note",
+      "notePlaceholder": "Briefly describe the reason for the visit",
+      "book": "Book appointment",
+      "providerHours": "Selected provider's working hours",
+      "manageTitle": "Appointments you manage",
+      "yourTitle": "Your appointments",
+      "loading": "Loading appointments…",
+      "empty": "No appointments yet",
+      "confirm": "Confirm",
+      "complete": "Complete",
+      "cancel": "Cancel",
+      "providerAndDateRequired": "Select a provider and a date.",
+      "loadFailed": "Failed to load appointment data.",
+      "actionFailed": "The action could not be completed.",
+      "bookSuccess": "Your appointment request has been created.",
+      "statusUpdated": "Appointment status updated.",
+      "unknownUser": "User",
+      "status": {
+        "PENDING": "Awaiting confirmation",
+        "CONFIRMED": "Confirmed",
+        "CANCELLED": "Cancelled",
+        "COMPLETED": "Completed",
+        "NO_SHOW": "No-show"
+      },
+      "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    }
+  },
   "qrApproval": {
     "eyebrow": "Mobile security",
     "title": "Approve QR sign in",
@@ -220,5 +502,11 @@
     "scan": "Scan code",
     "approve": "Approve sign in",
     "deny": "Deny sign in"
+  },
+  "privacyPolicy": {
+    "title": "Privacy policy",
+    "paragraph1": "SmartWeb processes account, security session and user-created platform data to provide the service and protect the account. Passwords are never stored in plain text.",
+    "paragraph2": "Users can view their active sessions, revoke a chosen session or all sessions, and update their profile information.",
+    "backToSignIn": "Back to sign in"
   }
 }

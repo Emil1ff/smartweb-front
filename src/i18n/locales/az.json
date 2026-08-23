@@ -1,5 +1,9 @@
 {
   "common": {
+    "notFound": {
+      "title": "Səhifə tapılmadı",
+      "action": "Panelə qayıt"
+    },
     "pagination": {
       "empty": "0 nəticə",
       "range": "{{first}}–{{last}} / {{total}} nəticə",
@@ -68,7 +72,9 @@
       "email": "E-poçt",
       "loading": "Yüklənir...",
       "backToLogin": "Giriş səhifəsinə qayıt",
-      "passwordMismatch": "Şifrələr eyni deyil."
+      "passwordMismatch": "Şifrələr eyni deyil.",
+      "showPassword": "Şifrəni göstər",
+      "hidePassword": "Şifrəni gizlət"
     },
     "register": {
       "title": "Hesab yarat",
@@ -132,6 +138,28 @@
       "accepting": "Dəvət qəbul edilir...",
       "accepted": "Dəvət qəbul edildi. Tətbiq açılır...",
       "switchAccount": "Başqa hesabla daxil ol"
+    },
+    "applicationGate": {
+      "eyebrow": "Tətbiq girişi",
+      "fallbackName": "Bu tətbiq",
+      "loginTab": "Daxil ol",
+      "registerTab": "Hesab yarat",
+      "loginTitle": "{{name}}-a daxil olun",
+      "loginSubtitle": "Hesabınıza daxil olaraq davam edin.",
+      "loginSuccess": "Giriş uğurludur. Tətbiq icazəsi yoxlanılır...",
+      "qr": "QR ilə daxil ol",
+      "registerTitle": "{{name}} üçün hesab yaradın",
+      "registerSubtitle": "Təhlükəsiz istifadəçi hesabınızı yaradın.",
+      "registerSubmit": "Hesab yarat",
+      "registerSuccess": "Hesab yaradıldı. E-poçtunuza göndərilən linklə ünvanınızı təsdiqləyin.",
+      "gateLoading": "Giriş yoxlanılır",
+      "verificationTitle": "E-poçtunuzu təsdiqləyin",
+      "verificationDescription": "{{name}} sisteminə qoşulmaq üçün {{email}} ünvanını təsdiqləməlisiniz.",
+      "verificationAction": "Təsdiq səhifəsinə keç",
+      "deniedTitle": "Giriş icazəsi yoxdur",
+      "deniedFallbackMessage": "Bu tətbiq yalnız dəvət olunmuş istifadəçilər üçün açıqdır.",
+      "backToSmartWeb": "SmartWeb-ə qayıt",
+      "switchAccount": "Başqa hesab"
     }
   },
   "security": {
@@ -211,6 +239,260 @@
       "sms": "SMS bildirişləri"
     }
   },
+  "runtime": {
+    "app": {
+      "preparing": "Sayt hazırlanır",
+      "openFailed": "Sayt açıla bilmədi",
+      "retry": "Yenidən yoxla",
+      "publishFailed": "Yayımlama tamamlanmadı.",
+      "defaultPanelName": "Dashboard",
+      "openNotifications": "Bildirişlərə keç",
+      "notifications": "Bildirişlər",
+      "unknownUser": "İstifadəçi",
+      "preview": {
+        "badge": "Draft önizləməsi · revision {{revision}}",
+        "notLiveYet": "Dəyişikliklər hələ canlı saytda görünmür.",
+        "backToStudio": "Studioya qayıt",
+        "publish": "Yayımla"
+      },
+      "sidebar": {
+        "poweredBy": "Powered by SmartWeb",
+        "closeMenu": "Menyunu bağla",
+        "switchPanel": "Panel dəyiş",
+        "selectPanelAria": "İşlətmək istədiyiniz panel",
+        "panelHint": "Yalnız sizə icazə verilən panellər burada görünür.",
+        "account": "Hesabınız",
+        "secureSession": "Təhlükəsiz sessiya"
+      },
+      "content": {
+        "noPage": "Bu paneldə görünən səhifə yoxdur",
+        "livePage": "Canlı tətbiq səhifəsi",
+        "emptyPageTitle": "Səhifə hələ boşdur",
+        "emptyPageDescription": "Studio daxilində bu səhifəyə komponent əlavə edin."
+      },
+      "systemPages": {
+        "profile": {
+          "title": "Profil",
+          "description": "Şəxsi məlumatlarınızı və hesab seçimlərini idarə edin."
+        },
+        "notifications": {
+          "title": "Bildirişlər",
+          "description": "Sistem və komanda bildirişlərini burada izləyin."
+        },
+        "audit": {
+          "title": "Audit jurnalı",
+          "description": "Tətbiq daxilində baş verən vacib əməliyyatlar."
+        },
+        "settings": {
+          "title": "Tənzimləmələr",
+          "description": "Saytın giriş, görünüş və təhlükəsizlik parametrləri."
+        },
+        "users": {
+          "title": "İstifadəçilər",
+          "description": "Üzvləri, dəvətləri və onların tətbiq rollarını idarə edin."
+        },
+        "roles": {
+          "title": "Rol və icazələr",
+          "description": "Bu tətbiqə məxsus rolları və icazə paketlərini idarə edin."
+        },
+        "fallbackDescription": "Sistem səhifəsi",
+        "previewHiddenTitle": "Sistem məlumatları preview-də gizlidir",
+        "previewHiddenDescription": "Bu səhifənin strukturu görünür, real istifadəçi məlumatı yalnız canlı runtime-da yüklənir.",
+        "loading": "Sistem məlumatları yüklənir",
+        "loadFailed": "Səhifə yüklənmədi"
+      },
+      "audit": { "empty": "Audit hadisəsi yoxdur" },
+      "profileEditor": {
+        "unknownUser": "İstifadəçi",
+        "displayName": "Görünən ad",
+        "jobTitle": "Vəzifə",
+        "avatarUrl": "Avatar URL",
+        "bio": "Haqqımda",
+        "saving": "Saxlanılır...",
+        "save": "Profili saxla",
+        "saved": "Saxlanıldı"
+      },
+      "notificationsManager": {
+        "titlePlaceholder": "Bildiriş başlığı",
+        "messagePlaceholder": "Mesaj",
+        "sendToAll": "Hamıya göndər",
+        "markAllRead": "Hamısını oxunmuş et ({{count}})",
+        "empty": "Bildiriş yoxdur",
+        "markRead": "Oxundu"
+      },
+      "settingsEditor": {
+        "title": "Tətbiq tənzimləmələri",
+        "description": "Bu bölmə yalnız Site Root üçün açıqdır.",
+        "siteRootBadge": "SITE ROOT",
+        "supportEmail": "Dəstək e-poçtu",
+        "timezone": "Saat qurşağı",
+        "dateFormat": "Tarix formatı",
+        "timeFormat": "Saat formatı",
+        "currency": "Valyuta",
+        "retentionDays": "Bildiriş saxlama günü",
+        "allowMemberEditing": "Üzvlər profilini redaktə edə bilsin",
+        "saving": "Saxlanılır...",
+        "save": "Tənzimləmələri saxla",
+        "saved": "Saxlanıldı"
+      },
+      "registration": {
+        "audienceRequired": "İctimai qeydiyyat üçün yalnız bir aktiv panelə bağlı auditoriya rolunu seçin.",
+        "eyebrow": "Giriş qaydası",
+        "title": "Qeydiyyat və auditoriya",
+        "description": "Sayta kimin qeydiyyatdan keçə biləcəyini və yeni hesabın hansı panelə daxil olacağını burada idarə edin.",
+        "public": "İCTİMAİ",
+        "closed": "BAĞLI",
+        "modeLegend": "Qeydiyyat rejimi",
+        "closedLabel": "Yalnız dəvətlə",
+        "closedDescription": "Yeni istifadəçilər yalnız dəvət linki ilə üzv ola bilər.",
+        "publicLabel": "İctimai qeydiyyat",
+        "publicDescription": "Qeydiyyat forması açıq olur və yeni hesab avtomatik üzvlük alır.",
+        "audienceRoleLabel": "Yeni istifadəçinin auditoriya rolu",
+        "audienceRoleDescription": "Bu rol qeydiyyatdan keçən şəxsə açıq şəkildə veriləcək və onun daxil olacağı yeganə paneli müəyyən edəcək. Admin və ya standart rol avtomatik seçilmir.",
+        "selectAudienceRole": "Auditoriya rolunu seçin",
+        "roleOption": "{{role}} — {{panel}} paneli",
+        "noEligibleRoles": "Uyğun rol yoxdur. “Rol və icazələr” bölməsində qeyri-owner rolu yalnız bir aktiv panelə bağlayın, sonra layihəni yayımlayın.",
+        "invalidExistingRole": "Əvvəl seçilmiş rol artıq uyğun deyil. İctimai qeydiyyatı saxlamazdan əvvəl yeni auditoriya rolu seçin.",
+        "singlePanelNotice": "Bu tək-panel sistemidir. Yeni istifadəçi standart tətbiq üzvlüyü ilə birbaşa həmin panelə daxil olacaq.",
+        "saving": "Qeydiyyat saxlanılır...",
+        "save": "Qeydiyyat qaydasını saxla",
+        "saved": "Qeydiyyat qaydası saxlanıldı.",
+        "version": "Versiya {{version}}",
+        "errors": {
+          "versionConflict": "Tətbiq başqa əməliyyatla dəyişdirilib. Səhifə yenilənir; yenidən cəhd edin.",
+          "audienceRoleRequired": "İctimai qeydiyyat üçün auditoriya rolu seçilməlidir.",
+          "audienceRoleInvalid": "Seçilmiş rol yalnız bir aktiv və yayımlanmış panelə bağlı olmalıdır.",
+          "audienceRoleNotPublished": "Seçilmiş rolun panel bağlantısı hələ yayımlanmayıb. Layihəni yayımlayın və yenidən cəhd edin.",
+          "fallback": "Qeydiyyat qaydası saxlanmadı."
+        }
+      },
+      "members": {
+        "copyFailed": "Link avtomatik kopyalanmadı. Linki seçib əl ilə kopyalayın.",
+        "sending": "Göndərilir...",
+        "invite": "İstifadəçi dəvət et",
+        "linkReadyTitle": "Dəvət linki hazırdır",
+        "linkReadyDescription": "Link yalnız bir dəfə istifadə olunur və 72 saat qüvvədədir.",
+        "copied": "Kopyalandı",
+        "copyLink": "Linki kopyala",
+        "empty": "Üzv yoxdur",
+        "pendingInvitations": "Gözləyən dəvətlər",
+        "revoke": "Ləğv et",
+        "noInvitations": "Dəvət yoxdur.",
+        "siteRootBadge": "SITE ROOT",
+        "saveRoles": "Rolları saxla",
+        "suspend": "Dayandır",
+        "activate": "Aktiv et",
+        "remove": "Sil"
+      },
+      "roles": {
+        "namePlaceholder": "Rolun adı",
+        "descriptionPlaceholder": "Açıqlama",
+        "create": "Rol yarat",
+        "panelAudienceTitle": "Panel auditoriyası",
+        "panelAudienceDescription": "Hər panel yalnız burada seçilən rollara sahib istifadəçilərə görünür. Bir istifadəçiyə bir neçə rol veriləndə o, uyğun panellər arasında keçə bilər.",
+        "roleCountBadge": "{{count}} ROL",
+        "saveAudience": "Auditoriyanı saxla",
+        "noDescription": "Açıqlama yoxdur",
+        "systemBadge": "SYSTEM",
+        "usedInComponents": "{{count}} səhifə komponentində istifadə olunur",
+        "apiOnlyPermission": "API icazəsidir; hazırda ayrıca UI komponentinə bağlanmayıb",
+        "uiBadge": "UI {{count}}",
+        "modelScope": "Model qaydası",
+        "scopeAll": "Bütün qeydlər",
+        "scopeOwn": "Öz yaratdıqları",
+        "scopeAssigned": "Ona təyin edilənlər",
+        "savePermissions": "İcazələri saxla",
+        "delete": "Rolu sil"
+      },
+      "pageNames": {
+        "audit": "Audit jurnalı",
+        "notifications": "Bildirişlər",
+        "profile": "Profil",
+        "roles": "Rol və icazələr",
+        "settings": "Tənzimləmələr",
+        "users": "İstifadəçilər"
+      }
+    },
+    "landingRenderer": {
+      "toggleNav": "Naviqasiyanı aç",
+      "mainNav": "Əsas naviqasiya",
+      "portfolioVisual": "Portfolio vizualı",
+      "brandVisual": "Brend vizualı",
+      "imageCaptionFallback": "Media kitabxanasından uyğun şəkli seçin.",
+      "sending": "Mesaj göndərilir...",
+      "messageReceived": "Mesajınız qəbul edildi.",
+      "sendFailed": "Mesaj göndərilə bilmədi.",
+      "send": "Göndər",
+      "fillRequiredFields": "Məcburi sahələri doldurub mesajı göndərin.",
+      "previewNoSubmit": "Studio görünüşündə forma göndərilmir; önizləmədə test edin.",
+      "footerNav": "Footer keçidləri",
+      "poweredBy": "SmartWeb ilə güclənib",
+      "defaultActionLabel": "Keçid",
+      "emptyPageLabel": "Landing",
+      "emptyTitle": "Bu səhifə hələ boşdur",
+      "emptyDescription": "Studio-da ilk bölməni əlavə etdikdən sonra burada görünəcək."
+    },
+    "landing": {
+      "disabled": "Bu saytın landing səhifəsi deaktiv edilib.",
+      "notAvailable": "Bu sayt hələ yayımlanmayıb və ya açıq landing mövcud deyil.",
+      "openFailed": "Sayt açıla bilmədi.",
+      "accessChecking": "Sayta giriş yoxlanılır",
+      "notReadyTitle": "Sayt hazır deyil",
+      "opening": "Sayt açılır",
+      "notFoundTitle": "Sayt tapılmadı",
+      "adminRedirecting": "Admin panelinə yönləndirilir",
+      "formNotReady": "Landing forması hazır deyil.",
+      "publishFailed": "Yayım tamamlanmadı. Studio-dan yenidən yoxlayın.",
+      "publishSuccess": "Versiya {{version}} canlıya yayımlandı.",
+      "preparing": "Landing səhifəsi hazırlanır",
+      "pageNotFound": "Landing səhifəsi tapılmadı",
+      "pageOpenFailed": "Landing səhifəsi açıla bilmədi",
+      "noPublishedPage": "Canlı versiyada açıq landing səhifəsi yoxdur.",
+      "pageNotReadyTitle": "Səhifə hazır deyil",
+      "previewMode": "Önizləmə rejimi",
+      "previewSubtitle": "Draft revision {{revision}} · Bu görünüş hələ canlı deyil",
+      "backToStudio": "Studio-ya qayıt",
+      "publishing": "Yayımlanır...",
+      "publishLive": "Canlıya yayımla",
+      "cookieTitle": "Cookie bildirişi",
+      "cookieBody": "Bu sayt əsas funksiyaları və təhlükəsiz sessiyanı təmin etmək üçün cookie-lərdən istifadə edə bilər.",
+      "cookieClose": "Bildirişi bağla"
+    },
+    "appointments": {
+      "defaultTitle": "Randevu və təqvim",
+      "subtitle": "İş saatlarına uyğun rezervasiya edin və randevularınızı izləyin.",
+      "refresh": "Yenilə",
+      "newAppointment": "Yeni randevu",
+      "provider": "Xidmət göstərən",
+      "selectProvider": "Provayder seçin",
+      "dateTime": "Tarix və saat",
+      "note": "Qısa qeyd",
+      "notePlaceholder": "Görüş səbəbini qısa yazın",
+      "book": "Randevu götür",
+      "providerHours": "Seçilmiş provayderin iş saatları",
+      "manageTitle": "İdarə etdiyiniz randevular",
+      "yourTitle": "Randevularınız",
+      "loading": "Randevular yüklənir…",
+      "empty": "Hələ randevu yoxdur",
+      "confirm": "Təsdiqlə",
+      "complete": "Tamamla",
+      "cancel": "Ləğv et",
+      "providerAndDateRequired": "Provayder və tarix seçilməlidir.",
+      "loadFailed": "Randevu məlumatları yüklənmədi.",
+      "actionFailed": "Əməliyyat tamamlanmadı.",
+      "bookSuccess": "Randevu sorğunuz yaradıldı.",
+      "statusUpdated": "Randevu statusu yeniləndi.",
+      "unknownUser": "İstifadəçi",
+      "status": {
+        "PENDING": "Təsdiq gözləyir",
+        "CONFIRMED": "Təsdiqlənib",
+        "CANCELLED": "Ləğv edilib",
+        "COMPLETED": "Tamamlanıb",
+        "NO_SHOW": "Gəlməyib"
+      },
+      "weekdays": ["Bazar", "B.e.", "Ç.a.", "Çərşənbə", "C.a.", "Cümə", "Şənbə"]
+    }
+  },
   "qrApproval": {
     "eyebrow": "Mobil təhlükəsizlik",
     "title": "QR giriş təsdiqi",
@@ -220,5 +502,11 @@
     "scan": "Kodu oxut",
     "approve": "Girişi təsdiqlə",
     "deny": "Girişi rədd et"
+  },
+  "privacyPolicy": {
+    "title": "Məxfilik siyasəti",
+    "paragraph1": "SmartWeb hesab, təhlükəsizlik sessiyası və istifadəçinin yaratdığı platforma məlumatlarını xidməti təqdim etmək və hesabı qorumaq məqsədilə emal edir. Şifrələr açıq formada saxlanılmır.",
+    "paragraph2": "İstifadəçi aktiv sessiyalarını görə, seçilmiş sessiyanı və ya bütün sessiyaları bağlaya, profil məlumatlarını yeniləyə bilər.",
+    "backToSignIn": "Giriş səhifəsinə qayıt"
   }
 }

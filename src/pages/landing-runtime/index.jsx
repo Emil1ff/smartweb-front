@@ -1,5 +1,6 @@
 import { ArrowLeft, Eye, Rocket, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -51,6 +52,7 @@ export function LandingPublishedAccessGate({
   applicationId: explicitApplicationId,
   publicSiteSlug,
 } = {}) {
+  const { t } = useTranslation();
   const { applicationId: routeApplicationId } = useParams();
   const applicationId = explicitApplicationId ?? routeApplicationId;
   const language = useSelector((state) => state.ui.language);
@@ -101,29 +103,31 @@ export function LandingPublishedAccessGate({
             status: "unavailable",
             message:
               code === "LANDING_NOT_ENABLED"
-                ? "Bu saytın landing səhifəsi deaktiv edilib."
-                : "Bu sayt hələ yayımlanmayıb və ya açıq landing mövcud deyil.",
+                ? t("runtime.landing.disabled")
+                : t("runtime.landing.notAvailable"),
           });
           return;
         }
         setResolution({
           key: requestKey,
           status: "unavailable",
-          message: error.message || "Sayt açıla bilmədi.",
+          message: error.message || t("runtime.landing.openFailed"),
         });
       });
     return () => {
       active = false;
     };
-  }, [applicationId, language, requestKey, token]);
+  }, [applicationId, language, requestKey, t, token]);
 
   if (access === "checking")
-    return <RuntimeState title="Sayta giriş yoxlanılır" type="loading" />;
+    return (
+      <RuntimeState title={t("runtime.landing.accessChecking")} type="loading" />
+    );
   if (access === "unavailable")
     return (
       <RuntimeState
         description={accessMessage}
-        title="Sayt hazır deyil"
+        title={t("runtime.landing.notReadyTitle")}
         type="empty"
       />
     );
@@ -145,6 +149,7 @@ export function LandingPublishedAccessGate({
 }
 
 export function PublicSiteEntry() {
+  const { t } = useTranslation();
   const { siteSlug, pageSlug } = useParams();
   const language = useSelector((state) => state.ui.language);
   const [state, setState] = useState({
@@ -173,22 +178,22 @@ export function PublicSiteEntry() {
             status: "failed",
             slug: siteSlug,
             site: null,
-            error: error.message || "Sayt tapılmadı.",
+            error: error.message || t("runtime.landing.notFoundTitle"),
           });
       });
     return () => {
       active = false;
     };
-  }, [language, siteSlug]);
+  }, [language, siteSlug, t]);
 
   const status = state.slug === siteSlug ? state.status : "loading";
   if (status === "loading")
-    return <RuntimeState title="Sayt açılır" type="loading" />;
+    return <RuntimeState title={t("runtime.landing.opening")} type="loading" />;
   if (status === "failed")
     return (
       <RuntimeState
         description={state.error}
-        title="Sayt tapılmadı"
+        title={t("runtime.landing.notFoundTitle")}
         type="error"
       />
     );
@@ -201,7 +206,73 @@ export function PublicSiteEntry() {
   );
 }
 
+export function PublicSiteAdminEntry() {
+  const { t } = useTranslation();
+  const { siteSlug } = useParams();
+  const location = useLocation();
+  const language = useSelector((state) => state.ui.language);
+  const [state, setState] = useState({
+    slug: null,
+    status: "loading",
+    site: null,
+    error: "",
+  });
+
+  useEffect(() => {
+    let active = true;
+    landingApi
+      .resolveSite(language, siteSlug)
+      .then((response) => {
+        if (active)
+          setState({
+            slug: siteSlug,
+            status: "ready",
+            site: response.data,
+            error: "",
+          });
+      })
+      .catch((error) => {
+        if (active)
+          setState({
+            status: "failed",
+            slug: siteSlug,
+            site: null,
+            error: error.message || t("runtime.landing.notFoundTitle"),
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, siteSlug, t]);
+
+  const status = state.slug === siteSlug ? state.status : "loading";
+  if (status === "loading")
+    return (
+      <RuntimeState title={t("runtime.landing.adminRedirecting")} type="loading" />
+    );
+  if (status === "failed")
+    return (
+      <RuntimeState
+        description={state.error}
+        title={t("runtime.landing.notFoundTitle")}
+        type="error"
+      />
+    );
+
+  const authMode =
+    new URLSearchParams(location.search).get("auth") === "register"
+      ? "register"
+      : "login";
+  return (
+    <Navigate
+      replace
+      to={`/app/${encodeURIComponent(state.site.applicationId)}?auth=${authMode}`}
+    />
+  );
+}
+
 export function LegacyPublicSiteEntry() {
+  const { t } = useTranslation();
   const { applicationId, pageSlug } = useParams();
   const location = useLocation();
   const language = useSelector((state) => state.ui.language);
@@ -224,21 +295,21 @@ export function LegacyPublicSiteEntry() {
           setState({
             status: "failed",
             site: null,
-            error: error.message || "Sayt tapılmadı.",
+            error: error.message || t("runtime.landing.notFoundTitle"),
           });
       });
     return () => {
       active = false;
     };
-  }, [applicationId, language]);
+  }, [applicationId, language, t]);
 
   if (state.status === "loading")
-    return <RuntimeState title="Sayt açılır" type="loading" />;
+    return <RuntimeState title={t("runtime.landing.opening")} type="loading" />;
   if (state.status === "failed")
     return (
       <RuntimeState
         description={state.error}
-        title="Sayt tapılmadı"
+        title={t("runtime.landing.notFoundTitle")}
         type="error"
       />
     );
@@ -262,6 +333,7 @@ function LandingRuntime({
   publicSiteSlug,
   routeLanguage,
 }) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
@@ -360,7 +432,7 @@ function LandingRuntime({
 
   async function submitLandingForm(input) {
     if (!applicationId || !runtime.page?.slug)
-      throw new Error("Landing forması hazır deyil.");
+      throw new Error(t("runtime.landing.formNotReady"));
     return landingApi.submit(
       runtime.language ?? language,
       accessToken,
@@ -378,15 +450,15 @@ function LandingRuntime({
     if (result.type.endsWith("/rejected")) {
       setPublishState({
         status: "failed",
-        message:
-          result.payload?.message ??
-          "Yayım tamamlanmadı. Studio-dan yenidən yoxlayın.",
+        message: result.payload?.message ?? t("runtime.landing.publishFailed"),
       });
       return;
     }
     setPublishState({
       status: "succeeded",
-      message: `Versiya ${result.payload.version.version} canlıya yayımlandı.`,
+      message: t("runtime.landing.publishSuccess", {
+        version: result.payload.version.version,
+      }),
     });
     const livePath = `/sites/${encodeURIComponent(runtime.application?.slug ?? applicationId)}${
       runtime.page?.isHome ? "" : `/${runtime.page?.slug ?? ""}`
@@ -395,15 +467,15 @@ function LandingRuntime({
   }
 
   if (runtime.status === "loading" || runtime.mode !== mode)
-    return <RuntimeState title="Landing səhifəsi hazırlanır" type="loading" />;
+    return <RuntimeState title={t("runtime.landing.preparing")} type="loading" />;
   if (runtime.status === "failed") {
     return (
       <RuntimeState
         description={runtime.error?.message}
         title={
           runtime.error?.status === 404
-            ? "Landing səhifəsi tapılmadı"
-            : "Landing səhifəsi açıla bilmədi"
+            ? t("runtime.landing.pageNotFound")
+            : t("runtime.landing.pageOpenFailed")
         }
         type="error"
       />
@@ -414,8 +486,8 @@ function LandingRuntime({
   if (!page)
     return (
       <RuntimeState
-        description="Canlı versiyada açıq landing səhifəsi yoxdur."
-        title="Səhifə hazır deyil"
+        description={t("runtime.landing.noPublishedPage")}
+        title={t("runtime.landing.pageNotReadyTitle")}
         type="empty"
       />
     );
@@ -478,6 +550,7 @@ function PreviewBanner({
   revision,
   status,
 }) {
+  const { t } = useTranslation();
   return (
     <aside className="sticky top-0 z-50 border-b border-indigo-400/30 bg-slate-950 px-4 py-3 text-white shadow-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
@@ -486,9 +559,9 @@ function PreviewBanner({
             <Eye className="size-4" />
           </span>
           <div>
-            <p className="text-sm font-black">Önizləmə rejimi</p>
+            <p className="text-sm font-black">{t("runtime.landing.previewMode")}</p>
             <p className="text-xs text-slate-400">
-              Draft revision {revision ?? "—"} · Bu görünüş hələ canlı deyil
+              {t("runtime.landing.previewSubtitle", { revision: revision ?? "—" })}
             </p>
           </div>
         </div>
@@ -504,12 +577,14 @@ function PreviewBanner({
           )}
           <Button onClick={onBack} variant="secondary">
             <ArrowLeft className="size-4" />
-            Studio-ya qayıt
+            {t("runtime.landing.backToStudio")}
           </Button>
           {canPublish && (
             <Button disabled={publishing} onClick={onPublish}>
               <Rocket className="size-4" />
-              {publishing ? "Yayımlanır..." : "Canlıya yayımla"}
+              {publishing
+                ? t("runtime.landing.publishing")
+                : t("runtime.landing.publishLive")}
             </Button>
           )}
         </div>
@@ -519,18 +594,18 @@ function PreviewBanner({
 }
 
 function CookieNotice({ onClose }) {
+  const { t } = useTranslation();
   return (
     <aside className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-black">Cookie bildirişi</p>
+          <p className="font-black">{t("runtime.landing.cookieTitle")}</p>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Bu sayt əsas funksiyaları və təhlükəsiz sessiyanı təmin etmək üçün
-            cookie-lərdən istifadə edə bilər.
+            {t("runtime.landing.cookieBody")}
           </p>
         </div>
         <button
-          aria-label="Bildirişi bağla"
+          aria-label={t("runtime.landing.cookieClose")}
           className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100"
           onClick={onClose}
           type="button"
