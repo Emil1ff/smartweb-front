@@ -3,7 +3,11 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageState } from "@/components/ui/PageState";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
-import { fetchApplication } from "@/store/slices/applicationsSlice";
+import { isUuid } from "@/utils/isUuid";
+import {
+  fetchApplication,
+  fetchApplicationBySlug,
+} from "@/store/slices/applicationsSlice";
 import { bootstrapBuilder } from "@/store/slices/builderSlice";
 import { bootstrapLanding } from "@/store/slices/landingSlice";
 import { bootstrapCapabilities } from "@/store/slices/capabilitiesSlice";
@@ -32,7 +36,7 @@ import { DomainsSection } from "./components/DomainsSection";
 import { AiBuilderSection } from "./components/AiBuilderSection";
 
 export function ApplicationStudioPage() {
-  const { applicationId, section = "overview" } = useParams();
+  const { applicationId: routeRef, section = "overview" } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
@@ -44,16 +48,35 @@ export function ApplicationStudioPage() {
   const [sqlExportOpen, setSqlExportOpen] = useState(false);
   const [domainsTick, setDomainsTick] = useState(0);
 
+  const applicationRefScoped = applications.currentApplicationRef === routeRef;
+  const applicationId = applicationRefScoped
+    ? applications.currentApplicationId
+    : null;
+  const resolvedApplication = applicationRefScoped ? applications.current : null;
+
   useEffect(() => {
-    dispatch(fetchApplication(applicationId));
+    if (isUuid(routeRef)) dispatch(fetchApplication(routeRef));
+    else dispatch(fetchApplicationBySlug(routeRef));
+  }, [routeRef, dispatch, language]);
+  useEffect(() => {
+    if (!applicationId) return;
     dispatch(bootstrapBuilder(applicationId));
   }, [applicationId, dispatch, language]);
   useEffect(() => {
     if (!studioNavigation.some(([key]) => key === section))
-      navigate(`/studio/applications/${applicationId}/overview`, {
+      navigate(`/studio/applications/${routeRef}/overview`, {
         replace: true,
       });
-  }, [applicationId, navigate, section]);
+  }, [routeRef, navigate, section]);
+  // Legacy `/studio/applications/<uuid>/...` links resolve fine above, but
+  // once the application (and its slug) is known, canonicalize the address
+  // bar to the clean `/studio/applications/<slug>/...` form.
+  useEffect(() => {
+    if (!resolvedApplication || resolvedApplication.slug === routeRef) return;
+    navigate(`/studio/applications/${resolvedApplication.slug}/${section}`, {
+      replace: true,
+    });
+  }, [navigate, resolvedApplication, routeRef, section]);
 
   useLiveDomainEvent(
     (event) => isStudioApplicationEvent(event, applicationId),
@@ -97,10 +120,9 @@ export function ApplicationStudioPage() {
     250,
   );
 
-  const applicationScoped = applications.currentApplicationId === applicationId;
-  const builderScoped = builder.applicationId === applicationId;
+  const builderScoped = Boolean(applicationId) && builder.applicationId === applicationId;
   if (
-    (applicationScoped && applications.status === "failed") ||
+    (applicationRefScoped && applications.status === "failed") ||
     (builderScoped && builder.status === "failed")
   )
     return (
@@ -109,16 +131,14 @@ export function ApplicationStudioPage() {
         title="Studio açıla bilmədi"
         description={applications.error?.message ?? builder.error?.message}
         onAction={() => {
-          dispatch(fetchApplication(applicationId));
-          dispatch(bootstrapBuilder(applicationId));
+          if (isUuid(routeRef)) dispatch(fetchApplication(routeRef));
+          else dispatch(fetchApplicationBySlug(routeRef));
+          if (applicationId) dispatch(bootstrapBuilder(applicationId));
         }}
         actionLabel="Yenidən yoxla"
       />
     );
-  if (
-    applications.current?.id !== applicationId ||
-    builder.loadedApplicationId !== applicationId
-  )
+  if (!applicationId || builder.loadedApplicationId !== applicationId)
     return <PageState type="loading" title="Studio hazırlanır" />;
   const application = applications.current;
   if (!application) return null;
@@ -137,11 +157,11 @@ export function ApplicationStudioPage() {
           setSqlExportOpen(true);
         }}
         onNavigateSection={(target) =>
-          navigate(`/studio/applications/${applicationId}/${target}`)
+          navigate(`/studio/applications/${application.slug}/${target}`)
         }
         onOpenPanelPages={(panelId) =>
           navigate(
-            `/studio/applications/${applicationId}/pages?panel=${panelId}`,
+            `/studio/applications/${application.slug}/pages?panel=${panelId}`,
           )
         }
         section={section}
@@ -243,6 +263,7 @@ function StudioContent({
         builder={builder}
         dispatch={dispatch}
         onCreate={onCreate}
+        onNavigateSection={onNavigateSection}
       />
     );
   if (section === "files")
