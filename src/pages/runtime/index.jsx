@@ -686,6 +686,7 @@ function SystemPageContent({
   if (page.slug === "users" || page.slug === "members")
     return (
       <MembersManager
+        access={access}
         applicationId={applicationId}
         data={data}
         language={language}
@@ -696,6 +697,7 @@ function SystemPageContent({
   if (page.slug === "roles" || page.slug === "access")
     return (
       <RolesManager
+        access={access}
         applicationId={applicationId}
         data={data}
         language={language}
@@ -705,6 +707,7 @@ function SystemPageContent({
     );
   return (
     <SettingsEditor
+      access={access}
       applicationId={applicationId}
       data={data}
       language={language}
@@ -959,7 +962,7 @@ function NotificationsManager({
   );
 }
 
-function SettingsEditor({ applicationId, data, language, token, onChanged }) {
+function SettingsEditor({ access, applicationId, data, language, token, onChanged }) {
   const { t } = useTranslation();
   const settings = data.settings ?? {};
   const [form, setForm] = useState({
@@ -998,6 +1001,14 @@ function SettingsEditor({ applicationId, data, language, token, onChanged }) {
       setError(requestError.message);
     }
   }
+  if (!access?.isOwner)
+    return (
+      <PageState
+        description={t("runtime.app.settingsEditor.description", { lng: language })}
+        title={t("runtime.app.settingsEditor.siteRootBadge", { lng: language })}
+        type="empty"
+      />
+    );
   return (
     <div className="space-y-6">
       <RegistrationSettingsCard
@@ -1398,8 +1409,9 @@ function RuntimeTextInput({ label, onChange, ...props }) {
   );
 }
 
-function MembersManager({ applicationId, data, language, token, onChanged }) {
+function MembersManager({ access, applicationId, data, language, token, onChanged }) {
   const { t } = useTranslation();
+  const canManage = Boolean(access?.isOwner);
   const memberships = data.memberships ?? [];
   const invitations = data.invitations ?? [];
   const roles = data.roles ?? [];
@@ -1464,6 +1476,7 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
 
   return (
     <div className="space-y-6">
+      {canManage && (
       <form
         className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row"
         onSubmit={invite}
@@ -1482,6 +1495,7 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
             : t("runtime.app.members.invite", { lng: language })}
         </Button>
       </form>
+      )}
       {inviteLink && (
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <p className="font-black text-emerald-950">
@@ -1514,6 +1528,7 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
           <MemberCard
             applicationId={applicationId}
             busy={busy}
+            canManage={canManage}
             key={membership.id}
             language={language}
             membership={membership}
@@ -1546,7 +1561,7 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
                   {formatDate(invitation.expiresAt, language)}
                 </p>
               </div>
-              {(invitation.effectiveStatus ?? invitation.status) ===
+              {canManage && (invitation.effectiveStatus ?? invitation.status) ===
                 "PENDING" && (
                 <Button
                   disabled={busy === invitation.id}
@@ -1580,6 +1595,7 @@ function MembersManager({ applicationId, data, language, token, onChanged }) {
 
 function MemberCard({
   applicationId,
+  canManage,
   membership,
   roles,
   language,
@@ -1620,7 +1636,7 @@ function MemberCard({
             : membership.status}
         </span>
       </div>
-      {!owner && (
+      {!owner && canManage && (
         <>
           <div className="mt-5 flex flex-wrap gap-2">
             {roles
@@ -1703,8 +1719,9 @@ function MemberCard({
   );
 }
 
-function RolesManager({ applicationId, data, language, token, onChanged }) {
+function RolesManager({ access, applicationId, data, language, token, onChanged }) {
   const { t } = useTranslation();
+  const canManage = Boolean(access?.isOwner);
   const roles = data.roles ?? [];
   const permissions = data.permissions ?? [];
   const panels = data.panels ?? [];
@@ -1742,6 +1759,7 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
   }
   return (
     <div className="space-y-6">
+      {canManage && (
       <form
         className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-[1fr_2fr_auto]"
         onSubmit={create}
@@ -1765,6 +1783,7 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
           {t("runtime.app.roles.create", { lng: language })}
         </Button>
       </form>
+      )}
       {error && (
         <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">
           {error}
@@ -1774,6 +1793,7 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
         <PanelAudienceManager
           applicationId={applicationId}
           busy={busy}
+          canManage={canManage}
           language={language}
           mutate={mutate}
           panels={panels}
@@ -1786,6 +1806,7 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
           <RoleCard
             applicationId={applicationId}
             busy={busy}
+            canManage={canManage}
             key={role.id}
             language={language}
             mutate={mutate}
@@ -1802,6 +1823,7 @@ function RolesManager({ applicationId, data, language, token, onChanged }) {
 function PanelAudienceManager({
   applicationId,
   busy,
+  canManage,
   panels,
   roles,
   language,
@@ -1827,6 +1849,7 @@ function PanelAudienceManager({
           <PanelAudienceCard
             applicationId={applicationId}
             busy={busy}
+            canManage={canManage}
             key={`${panel.id}:${panel.version}`}
             language={language}
             mutate={mutate}
@@ -1843,6 +1866,7 @@ function PanelAudienceManager({
 function PanelAudienceCard({
   applicationId,
   busy,
+  canManage,
   panel,
   roles,
   language,
@@ -1876,12 +1900,13 @@ function PanelAudienceCard({
       <div className="mt-4 flex flex-wrap gap-2">
         {roles.map((role) => (
           <label
-            className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-bold ${selected.includes(role.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
+            className={`${canManage ? "cursor-pointer" : "cursor-default opacity-60"} rounded-lg border px-3 py-2 text-xs font-bold ${selected.includes(role.id) ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
             key={role.id}
           >
             <input
               checked={selected.includes(role.id)}
               className="sr-only"
+              disabled={!canManage}
               onChange={() => toggle(role.id)}
               type="checkbox"
             />
@@ -1889,6 +1914,7 @@ function PanelAudienceCard({
           </label>
         ))}
       </div>
+      {canManage && (
       <Button
         className="mt-4"
         disabled={
@@ -1908,12 +1934,14 @@ function PanelAudienceCard({
       >
         {t("runtime.app.roles.saveAudience", { lng: language })}
       </Button>
+      )}
     </div>
   );
 }
 
 function RoleCard({
   applicationId,
+  canManage,
   role,
   permissions,
   language,
@@ -1923,6 +1951,7 @@ function RoleCard({
 }) {
   const { t } = useTranslation();
   const immutable = role.isSystem || role.isOwner || role.isDefault;
+  const readOnly = immutable || !canManage;
   const [selected, setSelected] = useState(
     () => role.permissions?.map((permission) => permission.id) ?? [],
   );
@@ -1964,7 +1993,7 @@ function RoleCard({
           const modelPermission = permission.resource?.type === "MODEL";
           return (
             <div
-              className={`rounded-lg border p-2 text-xs font-bold ${immutable ? "opacity-60" : ""} ${checked ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
+              className={`rounded-lg border p-2 text-xs font-bold ${readOnly ? "opacity-60" : ""} ${checked ? "border-[var(--runtime-primary)] bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-500"}`}
               key={permission.id}
               title={
                 permission.uiUsages?.length
@@ -1975,11 +2004,11 @@ function RoleCard({
                   : t("runtime.app.roles.apiOnlyPermission", { lng: language })
               }
             >
-              <label className={immutable ? "cursor-not-allowed" : "cursor-pointer"}>
+              <label className={readOnly ? "cursor-not-allowed" : "cursor-pointer"}>
                 <input
                   checked={checked}
                   className="mr-2 accent-indigo-600"
-                  disabled={immutable}
+                  disabled={readOnly}
                   onChange={() => toggle(permission.id)}
                   type="checkbox"
                 />
@@ -1993,7 +2022,7 @@ function RoleCard({
                   </span>
                 )}
               </label>
-              {checked && modelPermission && !immutable && (
+              {checked && modelPermission && !readOnly && (
                 <select
                   className="mt-2 block w-full rounded-md border border-indigo-200 bg-white px-2 py-1.5 text-[11px] text-slate-700"
                   onChange={(event) =>
@@ -2022,7 +2051,7 @@ function RoleCard({
           );
         })}
       </div>
-      {!immutable && (
+      {!readOnly && (
         <div className="mt-5 flex gap-2">
           <Button
             disabled={busy === `${role.id}:permissions`}
