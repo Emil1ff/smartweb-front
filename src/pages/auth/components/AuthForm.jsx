@@ -207,6 +207,7 @@ export function FormField({
 }
 
 export function PasswordField({ label, hint, className = "", ...props }) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   return (
     <label className={`block space-y-2 ${className}`}>
@@ -220,7 +221,11 @@ export function PasswordField({ label, hint, className = "", ...props }) {
           {...props}
         />
         <button
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={
+            visible
+              ? t("auth.common.hidePassword")
+              : t("auth.common.showPassword")
+          }
           className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           onClick={() => setVisible(!visible)}
           type="button"

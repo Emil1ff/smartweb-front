@@ -1,15 +1,17 @@
-import {
-  AtSign,
-  CheckCircle2,
-  KeyRound,
-  Layers3,
-  LoaderCircle,
-  LockKeyhole,
-  UserPlus,
-} from "lucide-react";
+import { AtSign, KeyRound, LockKeyhole, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
+import {
+  AuthFormPage,
+  Feedback,
+  FormField,
+  PasswordField,
+  SubmitButton,
+} from "@/pages/auth/components/AuthForm";
 import { env } from "@/configs";
 import { applicationAccessApi, authApi } from "@/services/api";
 import {
@@ -37,6 +39,7 @@ export function ApplicationAuthGate({
   applicationId: explicitApplicationId,
   application: initialApplication = null,
 }) {
+  const { t } = useTranslation();
   const { applicationId: routeApplicationId } = useParams();
   const applicationId = explicitApplicationId ?? routeApplicationId;
   const location = useLocation();
@@ -114,7 +117,7 @@ export function ApplicationAuthGate({
             if (active)
               setAccess({
                 status: "verification",
-                message: "Tətbiqə qoşulmaq üçün e-poçt ünvanınızı təsdiqləyin.",
+                message: "",
                 userId: user.id,
               });
             return;
@@ -155,7 +158,11 @@ export function ApplicationAuthGate({
       ? access.status
       : "checking";
   if (!isInitialized || loading || status === "checking")
-    return <GateState title="Giriş yoxlanılır" />;
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50">
+        <PageState type="loading" title={t("auth.applicationGate.gateLoading")} />
+      </main>
+    );
   if (status === "ready") return children;
   if (status === "anonymous")
     return (
@@ -195,6 +202,7 @@ function ApplicationAuth({
   returnLocation,
   initialMode = "login",
 }) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
@@ -207,7 +215,7 @@ function ApplicationAuth({
     error: "",
     success: "",
   });
-  const name = application?.name ?? "Bu tətbiq";
+  const name = application?.name ?? t("auth.applicationGate.fallbackName");
 
   useEffect(() => {
     let active = true;
@@ -234,7 +242,7 @@ function ApplicationAuth({
     setState({
       loading: false,
       error: "",
-      success: "Giriş uğurludur. Tətbiq icazəsi yoxlanılır...",
+      success: t("auth.applicationGate.loginSuccess"),
     });
   }
 
@@ -244,7 +252,7 @@ function ApplicationAuth({
     if (register.password !== register.confirmPassword)
       return setState({
         loading: false,
-        error: "Şifrələr eyni deyil.",
+        error: t("auth.common.passwordMismatch"),
         success: "",
       });
     const body = Object.fromEntries(
@@ -263,212 +271,187 @@ function ApplicationAuth({
     setState({
       loading: false,
       error: "",
-      success:
-        "Hesab yaradıldı. E-poçtunuza göndərilən linklə ünvanınızı təsdiqləyin.",
+      success: t("auth.applicationGate.registerSuccess"),
     });
   }
 
   const updateRegister = (key) => (event) =>
     setRegister((current) => ({ ...current, [key]: event.target.value }));
+
   return (
-    <main className="grid min-h-screen bg-slate-950 lg:grid-cols-[1.05fr_.95fr]">
-      <section className="relative hidden overflow-hidden p-14 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(79,70,229,.42),transparent_34%),radial-gradient(circle_at_80%_70%,rgba(6,182,212,.25),transparent_30%)]" />
-        <div className="relative flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-            <Layers3 className="size-5" />
-          </span>
-          <div>
-            <p className="font-black">{name}</p>
-            <p className="text-xs text-slate-400">Powered by SmartWeb</p>
-          </div>
-        </div>
-        <div className="relative max-w-xl">
-          <p className="text-xs font-black uppercase tracking-[.24em] text-cyan-300">
-            Təhlükəsiz tətbiq girişi
-          </p>
-          <h1 className="mt-5 text-6xl font-black tracking-[-.06em]">
-            İş məkanınıza daxil olun.
-          </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-slate-400">
-            Bu hesab yalnız icazə verilmiş tətbiq məlumatlarına və sizə təyin
-            edilmiş funksiyalara çıxış verir.
-          </p>
-        </div>
-        <p className="relative text-xs text-slate-500">
-          Mərkəzi identity · Application-scoped access · RBAC
-        </p>
-      </section>
-      <section className="flex min-h-screen items-center bg-white px-5 py-10 sm:px-10">
-        <div className="mx-auto w-full max-w-lg">
-          <div className="mb-9 lg:hidden">
-            <p className="text-xl font-black">{name}</p>
-            <p className="text-sm text-slate-500">Tətbiq hesabı</p>
-          </div>
-          <div className="mb-8 flex rounded-2xl bg-slate-100 p-1.5">
-            <Tab active={mode === "login"} onClick={() => setMode("login")}>
-              <KeyRound className="size-4" /> Daxil ol
-            </Tab>
-            {registrationPublic && (
-              <Tab
-                active={mode === "register"}
-                onClick={() => setMode("register")}
-              >
-                <UserPlus className="size-4" /> Hesab yarat
-              </Tab>
-            )}
-          </div>
-          {mode === "login" ? (
-            <form className="space-y-5" onSubmit={submitLogin}>
-              <Heading
-                title="Xoş gəlmisiniz"
-                text={`${name} sisteminə davam etmək üçün hesabınıza daxil olun.`}
-              />
-              <Field
-                icon={AtSign}
-                label="E-poçt, istifadəçi adı və ya telefon"
-                onChange={(event) =>
-                  setLogin((current) => ({
-                    ...current,
-                    identifier: event.target.value,
-                  }))
-                }
-                required
-                value={login.identifier}
-              />
-              <Field
-                icon={LockKeyhole}
-                label="Şifrə"
-                minLength={12}
-                onChange={(event) =>
-                  setLogin((current) => ({
-                    ...current,
-                    password: event.target.value,
-                  }))
-                }
-                required
-                type="password"
-                value={login.password}
-              />
-              <Feedback state={state} />
-              <Submit loading={state.loading}>Daxil ol</Submit>
-              <div className="flex justify-between text-sm">
-                <Link
-                  className="font-bold text-indigo-600"
-                  state={{ from: returnLocation }}
-                  to="/auth/forgot-password"
-                >
-                  Şifrəni unutmusunuz?
-                </Link>
-                <Link
-                  className="font-bold text-slate-500"
-                  state={{ from: returnLocation }}
-                  to="/auth/verify-email"
-                >
-                  E-poçtu təsdiqlə
-                </Link>
-              </div>
-              <button
-                className="h-12 w-full rounded-xl border border-slate-200 text-sm font-black text-slate-700 disabled:opacity-40"
-                disabled={!googleEnabled}
-                onClick={() =>
-                  window.location.assign(
-                    `${env.apiUrl}/${language}/auth/google`,
-                  )
-                }
-                type="button"
-              >
-                Google ilə davam et
-              </button>
-              <Link
-                className="flex h-12 w-full items-center justify-center rounded-xl bg-slate-100 text-sm font-black text-slate-700"
-                state={{ from: returnLocation }}
-                to="/auth/sign-in"
-              >
-                QR ilə daxil ol
-              </Link>
-            </form>
-          ) : (
-            <form
-              className="grid gap-4 sm:grid-cols-2"
-              onSubmit={submitRegister}
+    <AuthFormPage
+      eyebrow={t("auth.applicationGate.eyebrow")}
+      title={
+        mode === "login"
+          ? t("auth.applicationGate.loginTitle", { name })
+          : t("auth.applicationGate.registerTitle", { name })
+      }
+      subtitle={
+        mode === "login"
+          ? t("auth.applicationGate.loginSubtitle")
+          : t("auth.applicationGate.registerSubtitle")
+      }
+    >
+      <div className="mb-8 flex rounded-2xl bg-slate-100 p-1.5">
+        <Tab active={mode === "login"} onClick={() => setMode("login")}>
+          <KeyRound className="size-4" /> {t("auth.applicationGate.loginTab")}
+        </Tab>
+        {registrationPublic && (
+          <Tab
+            active={mode === "register"}
+            onClick={() => setMode("register")}
+          >
+            <UserPlus className="size-4" /> {t("auth.applicationGate.registerTab")}
+          </Tab>
+        )}
+      </div>
+      {mode === "login" ? (
+        <form className="space-y-5" onSubmit={submitLogin}>
+          <FormField
+            icon={AtSign}
+            label={t("auth.signIn.identifierLabel")}
+            onChange={(event) =>
+              setLogin((current) => ({
+                ...current,
+                identifier: event.target.value,
+              }))
+            }
+            required
+            value={login.identifier}
+          />
+          <PasswordField
+            label={t("auth.signIn.passwordLabel")}
+            minLength={12}
+            onChange={(event) =>
+              setLogin((current) => ({
+                ...current,
+                password: event.target.value,
+              }))
+            }
+            required
+            value={login.password}
+          />
+          <Feedback error={state.error} success={state.success} />
+          <SubmitButton loading={state.loading}>
+            {t("auth.applicationGate.loginTab")}
+          </SubmitButton>
+          <div className="flex justify-between text-sm">
+            <Link
+              className="font-bold text-indigo-600"
+              state={{ from: returnLocation }}
+              to="/auth/forgot-password"
             >
-              <div className="sm:col-span-2">
-                <Heading
-                  title="Yeni hesab"
-                  text={`${name} üçün təhlükəsiz istifadəçi hesabı yaradın.`}
-                />
-              </div>
-              <Field
-                label="Ad"
-                onChange={updateRegister("firstName")}
-                value={register.firstName}
-              />
-              <Field
-                label="Soyad"
-                onChange={updateRegister("lastName")}
-                value={register.lastName}
-              />
-              <Field
-                label="İstifadəçi adı"
-                minLength={3}
-                onChange={updateRegister("username")}
-                required
-                value={register.username}
-              />
-              <Field
-                label="E-poçt"
-                onChange={updateRegister("email")}
-                required
-                type="email"
-                value={register.email}
-              />
-              <Field
-                label="Şifrə"
-                minLength={12}
-                onChange={updateRegister("password")}
-                required
-                type="password"
-                value={register.password}
-              />
-              <Field
-                label="Şifrənin təkrarı"
-                minLength={12}
-                onChange={updateRegister("confirmPassword")}
-                required
-                type="password"
-                value={register.confirmPassword}
-              />
-              <div className="sm:col-span-2">
-                <Feedback state={state} />
-                <Submit loading={state.loading}>Hesab yarat</Submit>
-              </div>
-            </form>
-          )}
-        </div>
-      </section>
-    </main>
+              {t("auth.signIn.forgot")}
+            </Link>
+            <Link
+              className="font-bold text-slate-500"
+              state={{ from: returnLocation }}
+              to="/auth/verify-email"
+            >
+              {t("auth.signIn.verify")}
+            </Link>
+          </div>
+          <Button
+            className="w-full"
+            disabled={!googleEnabled}
+            onClick={() =>
+              window.location.assign(`${env.apiUrl}/${language}/auth/google`)
+            }
+            type="button"
+            variant="secondary"
+          >
+            {t("auth.signIn.google")}
+          </Button>
+          <Link
+            className="flex h-12 w-full items-center justify-center rounded-xl bg-slate-100 text-sm font-black text-slate-700"
+            state={{ from: returnLocation }}
+            to="/auth/sign-in"
+          >
+            {t("auth.applicationGate.qr")}
+          </Link>
+        </form>
+      ) : (
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitRegister}>
+          <FormField
+            className="sm:col-span-1"
+            label={t("auth.register.firstName")}
+            onChange={updateRegister("firstName")}
+            value={register.firstName}
+          />
+          <FormField
+            className="sm:col-span-1"
+            label={t("auth.register.lastName")}
+            onChange={updateRegister("lastName")}
+            value={register.lastName}
+          />
+          <FormField
+            className="sm:col-span-1"
+            label={t("auth.register.username")}
+            minLength={3}
+            onChange={updateRegister("username")}
+            required
+            value={register.username}
+          />
+          <FormField
+            className="sm:col-span-1"
+            label={t("auth.register.email")}
+            onChange={updateRegister("email")}
+            required
+            type="email"
+            value={register.email}
+          />
+          <PasswordField
+            className="sm:col-span-1"
+            label={t("auth.register.password")}
+            minLength={12}
+            onChange={updateRegister("password")}
+            required
+            value={register.password}
+          />
+          <PasswordField
+            className="sm:col-span-1"
+            label={t("auth.register.confirmPassword")}
+            minLength={12}
+            onChange={updateRegister("confirmPassword")}
+            required
+            value={register.confirmPassword}
+          />
+          <div className="sm:col-span-2 space-y-4">
+            <Feedback error={state.error} success={state.success} />
+            <SubmitButton loading={state.loading}>
+              {t("auth.applicationGate.registerSubmit")}
+            </SubmitButton>
+          </div>
+        </form>
+      )}
+    </AuthFormPage>
   );
 }
 
 function VerificationState({ application, email, returnLocation }) {
+  const { t } = useTranslation();
+  const name = application?.name ?? t("auth.applicationGate.fallbackName");
   return (
     <main className="grid min-h-screen place-items-center bg-slate-950 p-6">
       <section className="w-full max-w-lg rounded-3xl bg-white p-8 text-center shadow-2xl">
         <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-amber-100 text-amber-700">
           <AtSign className="size-7" />
         </span>
-        <h1 className="mt-6 text-2xl font-black">E-poçtunuzu təsdiqləyin</h1>
+        <h1 className="mt-6 text-2xl font-black">
+          {t("auth.applicationGate.verificationTitle")}
+        </h1>
         <p className="mt-3 text-sm leading-6 text-slate-500">
-          {application?.name ?? "Tətbiq"} sisteminə qoşulmaq üçün{" "}
-          <strong>{email}</strong> ünvanını təsdiqləməlisiniz.
+          {t("auth.applicationGate.verificationDescription", {
+            name,
+            email,
+          })}
         </p>
         <Link
           className="mt-7 inline-flex h-12 items-center justify-center rounded-xl bg-indigo-600 px-6 text-sm font-black text-white"
           state={{ from: returnLocation }}
           to="/auth/verify-email"
         >
-          Təsdiq səhifəsinə keç
+          {t("auth.applicationGate.verificationAction")}
         </Link>
       </section>
     </main>
@@ -476,58 +459,36 @@ function VerificationState({ application, email, returnLocation }) {
 }
 
 function DeniedState({ application, message, onLogout }) {
+  const { t } = useTranslation();
   return (
     <main className="grid min-h-screen place-items-center bg-slate-100 p-6">
       <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
         <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-rose-100 text-rose-700">
           <LockKeyhole className="size-7" />
         </span>
-        <h1 className="mt-6 text-2xl font-black">Giriş icazəsi yoxdur</h1>
+        <h1 className="mt-6 text-2xl font-black">
+          {t("auth.applicationGate.deniedTitle")}
+        </h1>
         <p className="mt-3 text-sm leading-6 text-slate-500">
           {application?.name ? `${application.name}: ` : ""}
-          {message ||
-            "Bu tətbiq yalnız dəvət olunmuş istifadəçilər üçün açıqdır."}
+          {message || t("auth.applicationGate.deniedFallbackMessage")}
         </p>
         <div className="mt-7 flex justify-center gap-3">
           <Link
             className="inline-flex h-11 items-center rounded-xl border border-slate-200 px-5 text-sm font-black"
             to="/"
           >
-            SmartWeb-ə qayıt
+            {t("auth.applicationGate.backToSmartWeb")}
           </Link>
-          <button
-            className="h-11 rounded-xl bg-slate-950 px-5 text-sm font-black text-white"
-            onClick={onLogout}
-            type="button"
-          >
-            Başqa hesab
-          </button>
+          <Button onClick={onLogout} type="button" variant="primary">
+            {t("auth.applicationGate.switchAccount")}
+          </Button>
         </div>
       </section>
     </main>
   );
 }
 
-function GateState({ title }) {
-  return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 text-white">
-      <div className="text-center">
-        <LoaderCircle className="mx-auto size-9 animate-spin text-cyan-300" />
-        <p className="mt-4 text-sm font-bold">{title}</p>
-      </div>
-    </main>
-  );
-}
-function Heading({ title, text }) {
-  return (
-    <div className="mb-7">
-      <h1 className="text-3xl font-black tracking-tight text-slate-950">
-        {title}
-      </h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">{text}</p>
-    </div>
-  );
-}
 function Tab({ active, children, ...props }) {
   return (
     <button
@@ -537,48 +498,6 @@ function Tab({ active, children, ...props }) {
     >
       {children}
     </button>
-  );
-}
-function Field({ icon: Icon, label, ...props }) {
-  return (
-    <label className="block text-sm font-bold text-slate-700">
-      <span>{label}</span>
-      <span className="relative mt-2 block">
-        {Icon && (
-          <Icon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-        )}
-        <input
-          className={`h-12 w-full rounded-xl border border-slate-200 px-4 outline-none transition focus:border-indigo-500 ${Icon ? "pl-10" : ""}`}
-          {...props}
-        />
-      </span>
-    </label>
-  );
-}
-function Submit({ loading, children }) {
-  return (
-    <button
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-black text-white shadow-lg shadow-indigo-200 disabled:opacity-60"
-      disabled={loading}
-      type="submit"
-    >
-      {loading ? (
-        <LoaderCircle className="size-4 animate-spin" />
-      ) : (
-        <CheckCircle2 className="size-4" />
-      )}
-      {children}
-    </button>
-  );
-}
-function Feedback({ state }) {
-  if (!state.error && !state.success) return null;
-  return (
-    <p
-      className={`mb-4 rounded-xl p-3 text-sm font-bold ${state.error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}
-    >
-      {state.error || state.success}
-    </p>
   );
 }
 
