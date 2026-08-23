@@ -1,15 +1,29 @@
-import { KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  KeyRound,
+  Pencil,
+  PlusCircle,
+  PowerOff,
+  Power,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageState } from "@/components/ui/PageState";
 import {
+  deleteRole,
   fetchModules,
   fetchPermissions,
   fetchRolePermissions,
   fetchRoles,
   replaceRolePermissions,
+  setIamStatus,
 } from "@/store/slices/iamSlice";
+import { RoleFormModal } from "./RoleFormModal";
 
 export default function AccessControlPage() {
   const dispatch = useDispatch();
@@ -18,6 +32,10 @@ export default function AccessControlPage() {
     useSelector((state) => state.iam);
   const [selectedRoleId, setSelectedRoleId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [permissionSearch, setPermissionSearch] = useState("");
+  const [formRole, setFormRole] = useState(undefined);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [rowError, setRowError] = useState("");
   const selectedRole = roles.find((role) => role.id === selectedRoleId);
 
   function load() {
@@ -33,6 +51,7 @@ export default function AccessControlPage() {
 
   async function selectRole(role) {
     setSelectedRoleId(role.id);
+    setRowError("");
     if (role.isRoot) {
       setSelectedIds([]);
       return;
@@ -43,36 +62,98 @@ export default function AccessControlPage() {
     setSelectedIds(rolePermissions.map((permission) => permission.id));
   }
 
-  const grouped = useMemo(
-    () =>
-      modules.map((module) => ({
+  const grouped = useMemo(() => {
+    const query = permissionSearch.trim().toLowerCase();
+    return modules
+      .map((module) => ({
         ...module,
         permissions: permissions.filter(
           (permission) =>
             permission.moduleId === module.id ||
             permission.module?.id === module.id,
         ),
-      })),
-    [modules, permissions],
+      }))
+      .map((module) => ({
+        ...module,
+        permissions: query
+          ? module.permissions.filter(
+              (permission) =>
+                permission.name.toLowerCase().includes(query) ||
+                permission.code.toLowerCase().includes(query) ||
+                module.name.toLowerCase().includes(query),
+            )
+          : module.permissions,
+      }))
+      .filter((module) => module.permissions.length > 0 || !query);
+  }, [modules, permissions, permissionSearch]);
+
+  const allPermissionIds = useMemo(
+    () => permissions.map((permission) => permission.id),
+    [permissions],
   );
 
   async function save() {
     if (!selectedRole || selectedRole.isRoot) return;
-    await dispatch(
-      replaceRolePermissions({
-        id: selectedRole.id,
-        version: selectedRole.version,
-        permissionIds: selectedIds,
-        reason: "Admin panel permission update",
-      }),
-    ).unwrap();
-    dispatch(fetchRoles());
-    dispatch(fetchRolePermissions(selectedRole.id));
+    setRowError("");
+    try {
+      await dispatch(
+        replaceRolePermissions({
+          id: selectedRole.id,
+          version: selectedRole.version,
+          permissionIds: selectedIds,
+          reason: "Admin panel permission update",
+        }),
+      ).unwrap();
+      dispatch(fetchRoles());
+      dispatch(fetchRolePermissions(selectedRole.id));
+    } catch (requestError) {
+      setRowError(requestError?.message ?? "İcazələr yadda saxlanmadı.");
+    }
+  }
+
+  async function toggleStatus() {
+    if (!selectedRole) return;
+    setRowError("");
+    try {
+      await dispatch(
+        setIamStatus({
+          resource: "roles",
+          id: selectedRole.id,
+          active: !selectedRole.isActive,
+        }),
+      ).unwrap();
+      dispatch(fetchRoles());
+    } catch (requestError) {
+      setRowError(requestError?.message ?? "Rolun statusu dəyişdirilmədi.");
+    }
+  }
+
+  async function removeRole() {
+    if (!selectedRole) return;
+    setRowError("");
+    try {
+      await dispatch(deleteRole(selectedRole.id)).unwrap();
+      setConfirmRemove(false);
+      setSelectedRoleId(null);
+      setSelectedIds([]);
+      dispatch(fetchRoles());
+    } catch (requestError) {
+      setConfirmRemove(false);
+      setRowError(requestError?.message ?? "Rol silinmədi.");
+    }
+  }
+
+  function toggleModulePermissions(modulePermissionIds, checked) {
+    setSelectedIds((current) =>
+      checked
+        ? [...new Set([...current, ...modulePermissionIds])]
+        : current.filter((id) => !modulePermissionIds.includes(id)),
+    );
   }
 
   return (
     <div className="dashboard-page">
-      <header className="mb-7 flex items-end justify-between gap-4">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-bold text-indigo-600">
             Identity & Access Management
@@ -85,10 +166,16 @@ export default function AccessControlPage() {
             idarə edin.
           </p>
         </div>
-        <Button onClick={load} variant="secondary">
-          <RefreshCw className="size-4" />
-          Yenilə
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={load} variant="secondary">
+            <RefreshCw className="size-4" />
+            Yenilə
+          </Button>
+          <Button onClick={() => setFormRole(null)}>
+            <PlusCircle className="size-4" />
+            Yeni rol
+          </Button>
+        </div>
       </header>
       {status === "loading" && roles.length === 0 ? (
         <PageState title="IAM kataloqu yüklənir" type="loading" />
@@ -165,71 +252,177 @@ export default function AccessControlPage() {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div>
                     <h2 className="font-bold text-slate-950">
                       {selectedRole.name} icazələri
                     </h2>
                     <p className="text-sm text-slate-400">
-                      {selectedIds.length} icazə seçilib
+                      {selectedIds.length} icazə seçilib ·{" "}
+                      {selectedRole.userCount ?? 0} istifadəçi
                     </p>
                   </div>
-                  <Button
-                    disabled={mutationStatus === "loading"}
-                    onClick={save}
-                  >
-                    Yadda saxla
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      onClick={() => setFormRole(selectedRole)}
+                      variant="secondary"
+                    >
+                      <Pencil className="size-4" />
+                      Redaktə et
+                    </Button>
+                    <Button
+                      disabled={
+                        mutationStatus === "loading" ||
+                        (selectedRole.isActive && selectedRole.isDefault)
+                      }
+                      onClick={toggleStatus}
+                      title={
+                        selectedRole.isActive && selectedRole.isDefault
+                          ? "Default rol deaktiv edilə bilməz"
+                          : undefined
+                      }
+                      variant="secondary"
+                    >
+                      {selectedRole.isActive ? (
+                        <PowerOff className="size-4" />
+                      ) : (
+                        <Power className="size-4" />
+                      )}
+                      {selectedRole.isActive ? "Deaktiv et" : "Aktiv et"}
+                    </Button>
+                    <Button
+                      disabled={
+                        mutationStatus === "loading" || selectedRole.isDefault
+                      }
+                      onClick={() => setConfirmRemove(true)}
+                      title={
+                        selectedRole.isDefault
+                          ? "Default rol silinə bilməz"
+                          : undefined
+                      }
+                      variant="danger"
+                    >
+                      <Trash2 className="size-4" />
+                      Sil
+                    </Button>
+                    <Button disabled={mutationStatus === "loading"} onClick={save}>
+                      Yadda saxla
+                    </Button>
+                  </div>
                 </div>
-                {error && (
+                {(error || rowError) && (
                   <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                    {error.message}
+                    {rowError || error.message}
                   </p>
                 )}
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <span className="relative min-w-55 flex-1">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      className="h-10 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-500"
+                      onChange={(event) =>
+                        setPermissionSearch(event.target.value)
+                      }
+                      placeholder="İcazə və ya modul axtar"
+                      value={permissionSearch}
+                    />
+                  </span>
+                  <button
+                    className="text-sm font-bold text-indigo-600 hover:underline"
+                    onClick={() => setSelectedIds(allPermissionIds)}
+                    type="button"
+                  >
+                    Bütün icazələr
+                  </button>
+                  <button
+                    className="text-sm font-bold text-slate-500 hover:underline"
+                    onClick={() => setSelectedIds([])}
+                    type="button"
+                  >
+                    Heç biri
+                  </button>
+                </div>
                 <div className="mt-5 space-y-5">
-                  {grouped.map((module) => (
-                    <fieldset key={module.id}>
-                      <legend className="mb-2 text-sm font-bold text-slate-800">
-                        {module.name}
-                      </legend>
-                      <div className="grid gap-2 md:grid-cols-2">
-                        {module.permissions.map((permission) => (
-                          <label
-                            className="flex items-start gap-3 rounded-xl border border-slate-100 p-3 hover:bg-slate-50"
-                            key={permission.id}
-                          >
-                            <input
-                              checked={selectedIds.includes(permission.id)}
-                              className="mt-1 size-4 accent-indigo-600"
-                              onChange={() =>
-                                setSelectedIds((current) =>
-                                  current.includes(permission.id)
-                                    ? current.filter(
-                                        (id) => id !== permission.id,
-                                      )
-                                    : [...current, permission.id],
+                  {grouped.map((module) => {
+                    const moduleIds = module.permissions.map((p) => p.id);
+                    const allSelected =
+                      moduleIds.length > 0 &&
+                      moduleIds.every((id) => selectedIds.includes(id));
+                    return (
+                      <fieldset key={module.id}>
+                        <legend className="mb-2 flex w-full items-center justify-between gap-3 text-sm font-bold text-slate-800">
+                          <span>{module.name}</span>
+                          {moduleIds.length > 0 && (
+                            <button
+                              className="text-xs font-bold text-indigo-600 hover:underline"
+                              onClick={() =>
+                                toggleModulePermissions(
+                                  moduleIds,
+                                  !allSelected,
                                 )
                               }
-                              type="checkbox"
-                            />
-                            <span>
-                              <strong className="block text-sm text-slate-800">
-                                {permission.name}
-                              </strong>
-                              <small className="text-slate-400">
-                                {permission.code}
-                              </small>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
+                              type="button"
+                            >
+                              {allSelected ? "Hamısını sil" : "Hamısını seç"}
+                            </button>
+                          )}
+                        </legend>
+                        <div className="grid gap-2 md:grid-cols-2">
+                          {module.permissions.map((permission) => (
+                            <label
+                              className="flex items-start gap-3 rounded-xl border border-slate-100 p-3 hover:bg-slate-50"
+                              key={permission.id}
+                            >
+                              <input
+                                checked={selectedIds.includes(permission.id)}
+                                className="mt-1 size-4 accent-indigo-600"
+                                onChange={() =>
+                                  setSelectedIds((current) =>
+                                    current.includes(permission.id)
+                                      ? current.filter(
+                                          (id) => id !== permission.id,
+                                        )
+                                      : [...current, permission.id],
+                                  )
+                                }
+                                type="checkbox"
+                              />
+                              <span>
+                                <strong className="block text-sm text-slate-800">
+                                  {permission.name}
+                                </strong>
+                                <small className="text-slate-400">
+                                  {permission.code}
+                                </small>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    );
+                  })}
                 </div>
               </>
             )}
           </section>
         </div>
+      )}
+      {formRole !== undefined && (
+        <RoleFormModal
+          onClose={() => setFormRole(undefined)}
+          onSaved={load}
+          role={formRole}
+        />
+      )}
+      {confirmRemove && selectedRole && (
+        <ConfirmDialog
+          busy={mutationStatus === "loading"}
+          confirmLabel="Sil"
+          description={`"${selectedRole.name}" rolunu silmək istədiyinizə əminsiniz?`}
+          onClose={() => setConfirmRemove(false)}
+          onConfirm={removeRole}
+          title="Rolu sil"
+        />
       )}
     </div>
   );

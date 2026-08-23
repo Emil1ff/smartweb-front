@@ -117,12 +117,45 @@ export const fetchRolePermissions = createAsyncThunk(
   },
 );
 
+export const updateRole = createAsyncThunk(
+  "iam/updateRole",
+  async ({ id, ...body }, { getState, rejectWithValue }) => {
+    const { language, token } = context(getState);
+    try {
+      return await http(`/${language}/roles/${id}`, {
+        method: "PATCH",
+        token,
+        body,
+      });
+    } catch (error) {
+      return failure(error, rejectWithValue);
+    }
+  },
+);
+
+export const deleteRole = createAsyncThunk(
+  "iam/deleteRole",
+  async (id, { getState, rejectWithValue }) => {
+    const { language, token } = context(getState);
+    try {
+      return await http(`/${language}/roles/${id}`, {
+        method: "DELETE",
+        token,
+      });
+    } catch (error) {
+      return failure(error, rejectWithValue);
+    }
+  },
+);
+
 const mutationThunks = [
   createRole,
   createModule,
   createPermission,
   setIamStatus,
   replaceRolePermissions,
+  updateRole,
+  deleteRole,
 ];
 const iamSlice = createSlice({
   name: "iam",
