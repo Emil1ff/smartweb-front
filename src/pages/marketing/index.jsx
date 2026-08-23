@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { platformMarketingApi } from "@/services/api";
+import { setLanguage } from "@/store/slices/uiSlice";
 import { fallbackMarketingContent } from "./fallbackContent";
 import "./marketing.css";
 
@@ -41,12 +43,9 @@ const featureIcons = {
 };
 
 export default function MarketingPage() {
+  const dispatch = useDispatch();
+  const language = useSelector((state) => state.ui.language);
   const [content, setContent] = useState(fallbackMarketingContent);
-  const [language, setLanguage] = useState(() =>
-    ["az", "en", "ru"].includes(localStorage.getItem("smartweb-language"))
-      ? localStorage.getItem("smartweb-language")
-      : "az",
-  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [yearly, setYearly] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
@@ -59,7 +58,6 @@ export default function MarketingPage() {
         if (response?.data?.content) setContent(response.data.content);
       })
       .catch(() => setContent(fallbackMarketingContent));
-    localStorage.setItem("smartweb-language", language);
     return () => controller.abort();
   }, [language]);
 
@@ -87,7 +85,7 @@ export default function MarketingPage() {
             ))}
           </div>
           <div className="marketing-actions">
-            <select aria-label="Dil" value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <select aria-label="Dil" value={language} onChange={(event) => dispatch(setLanguage(event.target.value))}>
               <option value="az">AZ</option><option value="en">EN</option><option value="ru">RU</option>
             </select>
             <Link className="marketing-login" to="/auth/sign-in">{content.auth?.loginLabel}</Link>
