@@ -91,12 +91,14 @@ export const routes = [
         name: "Bütün iş sahələri",
         path: "/workspaces",
         element: <WorkspacesPage adminMode />,
+        permissions: ["Workspaces.View"],
       },
       {
         icon: <Globe2 {...icon} />,
         name: "Saytlar",
         path: "/sites",
         element: <SitesPage />,
+        permissions: ["Sites.View"],
         rootOnly: true,
       },
       {
@@ -110,6 +112,7 @@ export const routes = [
         name: "Ödəniş və domenlər",
         path: "/commercial",
         element: <CommercialCenterPage />,
+        permissions: ["Billing.View"],
         rootOnly: true,
       },
       {
@@ -117,6 +120,7 @@ export const routes = [
         name: "Funksiya siyasəti",
         path: "/capabilities",
         element: <CapabilitiesGovernancePage />,
+        permissions: ["Capabilities.View"],
         rootOnly: true,
       },
       {
@@ -124,6 +128,7 @@ export const routes = [
         name: "Sistem inteqrasiyaları",
         path: "/integrations",
         element: <IntegrationsCenterPage />,
+        permissions: ["Integrations.View"],
         rootOnly: true,
       },
       {
@@ -131,6 +136,7 @@ export const routes = [
         name: "Tanıtım saytı",
         path: "/marketing",
         element: <PlatformMarketingEditorPage />,
+        permissions: ["Marketing.View"],
         rootOnly: true,
       },
       {

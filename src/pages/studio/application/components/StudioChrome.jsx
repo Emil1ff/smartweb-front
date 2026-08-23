@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { LiveUpdates } from "@/components/live/LiveUpdates";
 import { publishingApi } from "@/services/api";
 import {
   studioNavigation,
@@ -63,6 +64,7 @@ export function StudioChrome({ application, builder, section, children }) {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-950 dark:bg-slate-950 dark:text-white lg:grid lg:grid-cols-[272px_1fr]">
+      <LiveUpdates area="studio" />
       <aside className="hidden h-screen flex-col border-r border-slate-800 bg-slate-950 text-white lg:sticky lg:top-0 lg:flex">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
           <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500">

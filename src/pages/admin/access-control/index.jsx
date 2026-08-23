@@ -8,6 +8,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -37,6 +38,14 @@ export default function AccessControlPage() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [rowError, setRowError] = useState("");
   const selectedRole = roles.find((role) => role.id === selectedRoleId);
+  const platformRoles = useMemo(
+    () => roles.filter((role) => role.normalizedName !== "CUSTOMER"),
+    [roles],
+  );
+  const customerRoles = useMemo(
+    () => roles.filter((role) => role.normalizedName === "CUSTOMER"),
+    [roles],
+  );
 
   function load() {
     dispatch(fetchRoles());
@@ -189,48 +198,52 @@ export default function AccessControlPage() {
         />
       ) : (
         <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
-          <aside className="dashboard-surface p-4">
-            <div className="mb-3 flex items-center gap-2 px-2">
-              <ShieldCheck className="size-5 text-indigo-600" />
-              <h2 className="font-bold text-slate-950">Sistem rolları</h2>
-            </div>
-            <div className="space-y-2">
-              {roles.map((role) => {
-                const customer = role.normalizedName === "CUSTOMER";
-                return (
-                  <button
-                    className={`w-full rounded-xl border p-4 text-left transition ${selectedRoleId === role.id ? (customer ? "border-cyan-300 bg-cyan-50" : "border-indigo-300 bg-indigo-50") : customer ? "border-cyan-100 bg-cyan-50/40 hover:border-cyan-300" : "border-slate-100 hover:border-slate-300"}`}
+          <aside className="dashboard-surface space-y-6 p-4">
+            <div>
+              <div className="mb-3 flex items-center gap-2 px-2">
+                <ShieldCheck className="size-5 text-indigo-600" />
+                <h2 className="font-bold text-slate-950">Platform rolları</h2>
+              </div>
+              <p className="mb-3 px-2 text-xs text-slate-400">
+                Root panelinə giriş verən rollar. Aşağıdakı Owner Studio rolu
+                ilə qarışdırmayın — onlar fərqli panellərə aiddir.
+              </p>
+              <div className="space-y-2">
+                {platformRoles.map((role) => (
+                  <RoleListItem
                     key={role.id}
-                    onClick={() => selectRole(role)}
-                    type="button"
-                  >
-                    <span className="flex items-center justify-between">
-                      <strong className="text-sm text-slate-900">
-                        {role.name}
-                      </strong>
-                      <span
-                        className={`size-2 rounded-full ${role.isActive ? "bg-emerald-500" : "bg-slate-300"}`}
-                      />
-                    </span>
-                    <small className="mt-1 block text-slate-400">
-                      {role.normalizedName} · prioritet {role.priority}
-                    </small>
-                    {customer && (
-                      <span className="mt-2 inline-flex rounded-full bg-cyan-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cyan-800">
-                        Owner Studio paneli
-                      </span>
-                    )}
-                    <small
-                      className={`mt-2 block font-semibold ${customer ? "text-cyan-700" : "text-indigo-600"}`}
-                    >
-                      {role.isRoot
-                        ? "Bütün icazələr (*)"
-                        : `${role.permissionCount ?? 0} icazə`}
-                    </small>
-                  </button>
-                );
-              })}
+                    onSelect={selectRole}
+                    role={role}
+                    selected={selectedRoleId === role.id}
+                  />
+                ))}
+              </div>
             </div>
+            {customerRoles.length > 0 && (
+              <div className="border-t border-slate-100 pt-5">
+                <div className="mb-3 flex items-center gap-2 px-2">
+                  <Users className="size-5 text-cyan-600" />
+                  <h2 className="font-bold text-slate-950">
+                    Owner Studio rolu
+                  </h2>
+                </div>
+                <p className="mb-3 px-2 text-xs text-slate-400">
+                  Bu, Root paneli deyil — layihə sahiblərinin öz Studio-sunu
+                  açan ayrıca roldur.
+                </p>
+                <div className="space-y-2">
+                  {customerRoles.map((role) => (
+                    <RoleListItem
+                      accent="cyan"
+                      key={role.id}
+                      onSelect={selectRole}
+                      role={role}
+                      selected={selectedRoleId === role.id}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </aside>
           <section className="dashboard-surface p-5">
             {!selectedRole ? (
@@ -425,5 +438,36 @@ export default function AccessControlPage() {
         />
       )}
     </div>
+  );
+}
+
+function RoleListItem({ accent = "indigo", onSelect, role, selected }) {
+  const cyan = accent === "cyan";
+  return (
+    <button
+      className={`w-full rounded-xl border p-4 text-left transition ${selected ? (cyan ? "border-cyan-300 bg-cyan-50" : "border-indigo-300 bg-indigo-50") : cyan ? "border-cyan-100 bg-cyan-50/40 hover:border-cyan-300" : "border-slate-100 hover:border-slate-300"}`}
+      onClick={() => onSelect(role)}
+      type="button"
+    >
+      <span className="flex items-center justify-between">
+        <strong className="text-sm text-slate-900">{role.name}</strong>
+        <span
+          className={`size-2 rounded-full ${role.isActive ? "bg-emerald-500" : "bg-slate-300"}`}
+        />
+      </span>
+      <small className="mt-1 block text-slate-400">
+        {role.normalizedName} · prioritet {role.priority}
+      </small>
+      {cyan && (
+        <span className="mt-2 inline-flex rounded-full bg-cyan-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cyan-800">
+          Owner Studio paneli
+        </span>
+      )}
+      <small
+        className={`mt-2 block font-semibold ${cyan ? "text-cyan-700" : "text-indigo-600"}`}
+      >
+        {role.isRoot ? "Bütün icazələr (*)" : `${role.permissionCount ?? 0} icazə`}
+      </small>
+    </button>
   );
 }
