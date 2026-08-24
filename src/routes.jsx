@@ -99,7 +99,6 @@ export const routes = [
         path: "/sites",
         element: <SitesPage />,
         permissions: ["Sites.View"],
-        rootOnly: true,
       },
       {
         icon: <CreditCard {...icon} />,
@@ -113,7 +112,6 @@ export const routes = [
         path: "/commercial",
         element: <CommercialCenterPage />,
         permissions: ["Billing.View"],
-        rootOnly: true,
       },
       {
         icon: <Puzzle {...icon} />,
@@ -121,7 +119,6 @@ export const routes = [
         path: "/capabilities",
         element: <CapabilitiesGovernancePage />,
         permissions: ["Capabilities.View"],
-        rootOnly: true,
       },
       {
         icon: <PlugZap {...icon} />,
@@ -129,7 +126,6 @@ export const routes = [
         path: "/integrations",
         element: <IntegrationsCenterPage />,
         permissions: ["Integrations.View"],
-        rootOnly: true,
       },
       {
         icon: <PanelsTopLeft {...icon} />,
@@ -137,7 +133,6 @@ export const routes = [
         path: "/marketing",
         element: <PlatformMarketingEditorPage />,
         permissions: ["Marketing.View"],
-        rootOnly: true,
       },
       {
         name: "Profil",

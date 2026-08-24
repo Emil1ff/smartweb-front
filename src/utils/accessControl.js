@@ -5,11 +5,15 @@ export function isRootUser(user) {
 }
 
 export function isPlatformAdmin(user) {
-  return Boolean(
-    user?.roles?.some(
-      (role) => role.isRoot || ["ROOT", "ADMIN"].includes(role.code),
-    ),
-  );
+  // The platform Role table only ever holds the three seeded system roles
+  // (ROOT, ADMIN, CUSTOMER) plus whatever custom roles Root creates in
+  // Access Control. Every one of those, except CUSTOMER, is a Root-panel
+  // role — so "platform admin" means "holds any non-Customer role", not
+  // just the two hardcoded system codes. Hardcoding ROOT/ADMIN here meant a
+  // freshly created custom role (e.g. "Dəstək") was recognized by neither
+  // isRootUser nor this check, so a user moved onto it kept landing back in
+  // the Customer/Studio panel instead of the Root panel.
+  return Boolean(user?.roles?.some((role) => role.code !== "CUSTOMER"));
 }
 
 export function isCustomerUser(user) {
