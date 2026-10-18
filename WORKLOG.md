@@ -52,6 +52,29 @@ Yoxlama:
 - AZ/EN/RU locale parse və açar pariteti — hər dildə 708 açar, fərq 0.
 - `npm audit --omit=dev` — 0 vulnerability; `git diff --check` — təmiz.
 
+Buraxılış vəziyyəti:
+
+- Frontend release commit-i
+  `3b926644bd24517758dcbaac47cab8b6806c58e0` `main` və `origin/main`
+  üzərindədir.
+- Lokal production build-in giriş asset-i `assets/index-dXO-sOjd.js`, workspace
+  invitation route chunk-u isə `assets/workspace-invitation-DgkqrBqV.js`-dir.
+- Netlify deploy `6ad50694a53347afb9971bdf` production `main@3b92664` üçün
+  **Published** oldu. Production build mühitinə görə canlı asset hash-ları lokal
+  build-dən fərqlidir: giriş asset-i `assets/index-BXhBnHJc.js`, invitation route
+  chunk-u `assets/workspace-invitation-CJnomBXs.js`, Workspace UI və state
+  chunk-ları isə `assets/workspaces-Dk3vefYJ.js` və
+  `assets/workspacesSlice-DdJbkYJB.js`-dir. Bu üç lazy chunk `200` və
+  `application/javascript` qaytardı; Workspace chunk-larında
+  `currentMembership` contract-ı təsdiqləndi.
+- Canlı `/auth/workspace-invitation?token=invalid` SPA route-u və edge üzərindən
+  `/api/health/live`, `/api/health/ready`, `/api/docs-json` probe-ları `200`
+  qaytardı.
+- GitHub Actions hər iki repo üçün billing lock səbəbilə release commit-də
+  startup-dan əvvəl dayandı. Buna görə remote CI yaşıl kimi təqdim edilmir;
+  release sübutu yuxarıdakı lokal gate-lər və ayrıca Netlify production
+  deploy/probe nəticələridir.
+
 ## 2026-10-18 — Generic release-safe sxem dəyişikliyi UX-i
 
 - SmartWeb-in generic multi-tenant application builder məlumat modeli üçün real

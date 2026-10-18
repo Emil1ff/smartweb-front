@@ -10,6 +10,11 @@ məhsul daxilində saxlayır:
 - layihə sahibinin no-code Builder Studio-su;
 - yaradılmış sistemlərin panel və rol əsaslı canlı runtime-ı.
 
+SmartCare platformanın öz kimliyi deyil; ehtiyac olduqda application-a quraşdırılan
+optional domain capability paketidir. SmartWeb-in nüvəsi hospital və ya klinika
+məhsuluna bağlanmır və fərqli biznes sahələri üçün eyni generic builder,
+tenant-authority və runtime qatlarını təqdim edir.
+
 ## Lokal başlatma
 
 Backend `http://127.0.0.1:3000` ünvanında işlədikdən sonra:
