@@ -61,6 +61,16 @@ Yoxlama:
   barədə qeyri-bloklayıcı xəbərdarlıq qaldı.
 - `npm audit --omit=dev` — `0` zəiflik.
 - AZ/EN/RU JSON parse və `521` açarlı locale parity — uğurlu.
+- Release code commit-i `362f666` frontend `main` branch-inə push edildi və
+  Netlify auto-deploy ilə `https://smartwebaz.netlify.app` üzərində canlıya
+  çıxdı. Yeni deploy əsas `index-BYf4vSwv.js` asset-i ilə xidmət olunur.
+- Root, sign-in, admin, Studio və account-billing SPA route-ları `200` qaytardı.
+  Netlify live/ready proxy-ləri və yeni exact `/api/docs-json` qaydası da `200`
+  oldu; edge OpenAPI `312 operation / 147 schema` və altı SmartCare yolu verdi.
+- Yayımlanmış application/runtime chunk-larında SmartCare, strict
+  `requireCareRelationship` və `CHECK_IN` lifecycle kodu təsdiqləndi. Token-siz
+  SmartCare sorğusu həm origin, həm Netlify proxy üzərindən gözlənildiyi kimi
+  `401` qaytardı.
 
 ## 2026-10-18 — Root Resend idarəetmə səthinin hazırlanması
 
