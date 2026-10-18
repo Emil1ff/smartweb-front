@@ -33,6 +33,27 @@ Yoxlama:
 - Source və production bundle üzrə SmartCare/klinik termin contract scan-i —
   təmiz; `npm audit --omit=dev` — 0 vulnerability; `git diff --check` — təmiz.
 
+Buraxılış vəziyyəti:
+
+- Code commit-i `c436b05f1be95523cdbf1b5c49e504b48f738c41` frontend
+  `main` branch-inə push edildi. Netlify production deploy
+  `6ad515ea1fa06ec443150a59` exact həmin commit-i `main@c436b05` kimi “Published
+  deploy” statusunda `https://smartwebaz.netlify.app` ünvanına çıxardı.
+- Canlı root, ready və OpenAPI endpoint-ləri `200` qaytardı. Edge OpenAPI-si
+  `313 operation / 147 schema`, SmartCare yolu `0` və generic appointment
+  provider yolu mövcud nəticə verdi. Dummy application üçün generic route
+  auth-sız `401`, retired SmartCare route-u isə `404` qaytardı.
+- Canlı HTML-in istinad etdiyi `46` JavaScript asset-i ayrıca scan edildi:
+  case-insensitive `smartcare` hit-i `0`, `requireCareRelationship` hit-i `0`,
+  generic `scheduling.appointments` hit-i `1` oldu. Beləliklə Netlify-dəki
+  artefaktın retired vertical UI/client daşımadığı və generic scheduling-i
+  saxladığı təsdiqləndi.
+- GitHub Actions run `39156317683` account-level startup/billing blokuna görə heç
+  bir job başlamadan `startup_failure` ilə bitdi. Remote CI yaşıl sayılmır;
+  frontend release sübutu lokal lint/test/build gate-i, Netlify exact-commit
+  metadata-sı və canlı artefakt/probe nəticələridir. Netlify edge-to-origin hop-u
+  hələ HTTP olduğundan origin `443` TLS ayrıca açıq transport-hardening işidir.
+
 ## 2026-10-18 — Generic workspace komanda və sahiblik lifecycle UX-i
 
 - SmartWeb-in məhsul sərhədi generic multi-tenant application builder kimi
