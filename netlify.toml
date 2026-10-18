@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build"
+  command = "npm run check"
   publish = "dist"
 
 [build.environment]
@@ -11,6 +11,12 @@
   VITE_PLATFORM_HOSTS = "localhost,127.0.0.1,smartwebaz.netlify.app"
 
 # Keep browser requests same-origin and let Netlify proxy them to the demo API.
+[[redirects]]
+  from = "/api/docs-json"
+  to = "http://20.204.252.231/docs-json"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/api/*"
   to = "http://20.204.252.231/api/:splat"

@@ -13,19 +13,40 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  APPOINTMENT_STATUS_VALUES,
+  APPOINTMENT_VIEW_VALUES,
+  addCalendarDays,
+  appointmentActions,
+  appointmentDisplayMember,
+  appointmentErrorMessage,
+  appointmentListQuery,
+  appointmentParticipantAccess,
+  calendarDateInTimeZone,
+  canBookAppointments,
+  isAppointmentVersionConflict,
+} from "@/features/appointments/appointmentWorkflow";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { capabilitiesApi } from "@/services/api";
 import { liveMatchesApplication, liveTypeStartsWith } from "@/utils/liveEvents";
 
 const dateFnsLocale = { az: "az-AZ", en: "en-US", ru: "ru-RU" };
 
-export function RuntimeAppointments({ applicationId, capability, panelId }) {
+export function RuntimeAppointments({
+  access,
+  applicationId,
+  capability,
+  panelId,
+}) {
   const { t } = useTranslation();
   const language = useSelector((state) => state.ui.language);
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const capabilityTimezone = capability.manifest?.timezone || "UTC";
   const [providers, setProviders] = useState([]);
   const [appointments, setAppointments] = useState([]);
+  const [appointmentStatus, setAppointmentStatus] = useState("");
+  const [appointmentView, setAppointmentView] = useState("UPCOMING");
   const [providerMembershipId, setProviderMembershipId] = useState("");
   const [slotDate, setSlotDate] = useState(() =>
     calendarDateInTimeZone(new Date(), capabilityTimezone),
@@ -48,18 +69,24 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [currentTime, setCurrentTime] = useState(() => Date.now());
-  const scopes = useMemo(
-    () => new Set(capability.audienceScopes ?? []),
-    [capability.audienceScopes],
+  const [pendingTransition, setPendingTransition] = useState(null);
+  const appointmentPrincipal = useMemo(
+    () => ({
+      membershipId: access?.membership?.id,
+      isOwner: access?.isOwner === true,
+      audienceScopes: capability.audienceScopes ?? [],
+    }),
+    [access?.isOwner, access?.membership?.id, capability.audienceScopes],
   );
-  const canBook = scopes.has("PARTICIPANT");
-  const canManage =
-    scopes.has("INITIATOR") || scopes.has("MODERATOR");
+  const canBook = canBookAppointments(appointmentPrincipal);
+  const canModerate =
+    appointmentPrincipal.isOwner ||
+    appointmentPrincipal.audienceScopes.includes("MODERATOR");
   const bookingMinimumDate = calendarDateInTimeZone(
     new Date(currentTime),
     capabilityTimezone,
   );
-  const bookingMaximumDate = addCalendarDaysFrom(bookingMinimumDate, 366);
+  const bookingMaximumDate = addCalendarDays(bookingMinimumDate, 366);
   const bookingSlotDate =
     slotDate < bookingMinimumDate
       ? bookingMinimumDate
@@ -89,7 +116,12 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
             language,
             token,
             applicationId,
-            { panelId, limit: 100 },
+            appointmentListQuery({
+              panelId,
+              timezone: capabilityTimezone,
+              status: appointmentStatus,
+              view: appointmentView,
+            }),
             signal,
           ),
         ]);
@@ -114,7 +146,16 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
         setStatus("failed");
       }
     },
-    [applicationId, language, panelId, t, token],
+    [
+      applicationId,
+      appointmentStatus,
+      appointmentView,
+      capabilityTimezone,
+      language,
+      panelId,
+      t,
+      token,
+    ],
   );
 
   useEffect(() => {
@@ -250,7 +291,13 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
       setMessage(successMessage);
       await Promise.all([load(), loadSlots()]);
     } catch (requestError) {
-      setError(requestError.message || t("runtime.appointments.actionFailed"));
+      if (isAppointmentVersionConflict(requestError)) await load();
+      setError(
+        appointmentErrorMessage(requestError, {
+          fallback: t("runtime.appointments.actionFailed"),
+          versionConflict: t("runtime.appointments.versionConflict"),
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -262,9 +309,9 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
       setError(t("runtime.appointments.providerAndSlotRequired"));
       return;
     }
-    mutate(
-      () =>
-        capabilitiesApi.appointmentBook(
+    void mutate(
+      async () => {
+        await capabilitiesApi.appointmentBook(
           language,
           token,
           applicationId,
@@ -274,18 +321,26 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
             startAt,
             ...(reason.trim() ? { reason: reason.trim() } : {}),
           },
-        ),
+        );
+        setReason("");
+      },
       t("runtime.appointments.bookSuccess"),
     );
   };
 
+  const resetReschedule = () => {
+    setRescheduleAppointmentId("");
+    setRescheduleDate("");
+    setRescheduleSlots([]);
+    setRescheduleSlotsStatus("idle");
+    setRescheduleStartAt("");
+    setRescheduleTimezone("");
+    setRescheduleError("");
+  };
+
   const toggleReschedule = (appointment) => {
     if (rescheduleAppointmentId === appointment.id) {
-      setRescheduleAppointmentId("");
-      setRescheduleDate("");
-      setRescheduleSlots([]);
-      setRescheduleStartAt("");
-      setRescheduleError("");
+      resetReschedule();
       return;
     }
     const appointmentDate = calendarDateInTimeZone(
@@ -306,7 +361,7 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
       setRescheduleError(t("runtime.appointments.rescheduleSlotRequired"));
       return;
     }
-    mutate(
+    void mutate(
       async () => {
         await capabilitiesApi.appointmentReschedule(
           language,
@@ -319,10 +374,7 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
             startAt: rescheduleStartAt,
           },
         );
-        setRescheduleAppointmentId("");
-        setRescheduleDate("");
-        setRescheduleSlots([]);
-        setRescheduleStartAt("");
+        resetReschedule();
       },
       t("runtime.appointments.rescheduleSuccess"),
     );
@@ -341,6 +393,24 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
         ),
       t("runtime.appointments.statusUpdated"),
     );
+
+  const requestTransition = (appointment, action) => {
+    if (["CANCEL", "COMPLETE", "NO_SHOW"].includes(action)) {
+      setPendingTransition({ appointment, action });
+      return;
+    }
+    void transition(appointment, action);
+  };
+
+  const confirmTransition = async () => {
+    if (!pendingTransition) return;
+    const { appointment, action } = pendingTransition;
+    try {
+      await transition(appointment, action);
+    } finally {
+      setPendingTransition(null);
+    }
+  };
 
   const statusLabels = t("runtime.appointments.status", { returnObjects: true });
   const weekdays = t("runtime.appointments.weekdays", { returnObjects: true });
@@ -369,7 +439,7 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
       <div className={`grid gap-6 p-5 sm:p-6 ${canBook ? "xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : ""}`}>
         {canBook && (
           <form className="rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={book}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Stethoscope className="size-5 text-indigo-600" />
               <h4 className="font-black text-slate-950">
                 {t("runtime.appointments.newAppointment")}
@@ -484,15 +554,59 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
         )}
 
         <div className="min-w-0">
-          <div className="flex items-center justify-between gap-3">
-            <h4 className="font-black text-slate-950">
-              {canManage
-                ? t("runtime.appointments.manageTitle")
-                : t("runtime.appointments.yourTitle")}
-            </h4>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-600">
-              {appointments.length}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="font-black text-slate-950">
+                {canModerate
+                  ? t("runtime.appointments.manageTitle")
+                  : t("runtime.appointments.yourTitle")}
+              </h4>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t("runtime.appointments.upcomingWindow")}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="sr-only" htmlFor={`appointment-view-${panelId}`}>
+                {t("runtime.appointments.viewFilter")}
+              </label>
+              <select
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600"
+                id={`appointment-view-${panelId}`}
+                onChange={(event) => {
+                  resetReschedule();
+                  setAppointmentView(event.target.value);
+                }}
+                value={appointmentView}
+              >
+                {APPOINTMENT_VIEW_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`runtime.appointments.views.${value}`)}
+                  </option>
+                ))}
+              </select>
+              <label className="sr-only" htmlFor={`appointment-status-${panelId}`}>
+                {t("runtime.appointments.statusFilter")}
+              </label>
+              <select
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600"
+                id={`appointment-status-${panelId}`}
+                onChange={(event) => {
+                  resetReschedule();
+                  setAppointmentStatus(event.target.value);
+                }}
+                value={appointmentStatus}
+              >
+                <option value="">{t("runtime.appointments.allStatuses")}</option>
+                {APPOINTMENT_STATUS_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {statusLabels[value] ?? value}
+                  </option>
+                ))}
+              </select>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-600">
+                {appointments.length}
+              </span>
+            </div>
           </div>
           {message && (
             <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-700" role="status">
@@ -508,9 +622,11 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
             {appointments.map((appointment) => (
               <RuntimeAppointmentRow
                 appointment={appointment}
+                appointmentPrincipal={appointmentPrincipal}
                 busy={busy}
-                canManage={canManage}
-                canReschedule={canBook || canManage}
+                cancellationWindowMinutes={capability.manifest?.cancellationWindowMinutes}
+                checkInEarlyMinutes={capability.manifest?.checkInEarlyMinutes}
+                checkInLateMinutes={capability.manifest?.checkInLateMinutes}
                 currentTime={currentTime}
                 key={appointment.id}
                 locale={dateFnsLocale[language] ?? "az-AZ"}
@@ -522,7 +638,9 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
                 onRescheduleSubmit={(event) =>
                   submitReschedule(event, appointment)
                 }
-                onTransition={(action) => transition(appointment, action)}
+                onTransition={(action) =>
+                  requestTransition(appointment, action)
+                }
                 onToggleReschedule={() => toggleReschedule(appointment)}
                 rescheduleDate={rescheduleDate}
                 rescheduleError={rescheduleError}
@@ -550,18 +668,43 @@ export function RuntimeAppointments({ applicationId, capability, panelId }) {
                 </div>
               </div>
             )}
+            {status === "ready" && appointments.length === 100 && (
+              <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800">
+                {t("runtime.appointments.resultLimitNotice")}
+              </p>
+            )}
           </div>
         </div>
       </div>
+      {pendingTransition && (
+        <ConfirmDialog
+          busy={busy}
+          cancelLabel={t("runtime.appointments.confirmation.dismiss")}
+          confirmLabel={t(
+            `runtime.appointments.confirmation.${pendingTransition.action}.confirm`,
+          )}
+          description={t(
+            `runtime.appointments.confirmation.${pendingTransition.action}.description`,
+          )}
+          danger={pendingTransition.action !== "COMPLETE"}
+          onClose={() => setPendingTransition(null)}
+          onConfirm={confirmTransition}
+          title={t(
+            `runtime.appointments.confirmation.${pendingTransition.action}.title`,
+          )}
+        />
+      )}
     </section>
   );
 }
 
 function RuntimeAppointmentRow({
   appointment,
+  appointmentPrincipal,
   busy,
-  canManage,
-  canReschedule,
+  cancellationWindowMinutes,
+  checkInEarlyMinutes,
+  checkInLateMinutes,
   currentTime,
   locale,
   onRescheduleDateChange,
@@ -579,46 +722,71 @@ function RuntimeAppointmentRow({
   statusLabels,
   t,
 }) {
-  const pending = appointment.status === "PENDING";
-  const confirmed = appointment.status === "CONFIRMED";
-  const checkedIn = appointment.status === "CHECKED_IN";
-  const active = pending || confirmed;
-  const started = new Date(appointment.startAt).getTime() <= currentTime;
+  const participantAccess = appointmentParticipantAccess(
+    appointment,
+    appointmentPrincipal,
+  );
+  const actions = appointmentActions({
+    appointment,
+    canManage: participantAccess.canManage,
+    canReschedule: participantAccess.canReschedule,
+    now: currentTime,
+    cancellationWindowMinutes,
+    checkInEarlyMinutes,
+    checkInLateMinutes,
+  });
+  const active = appointment.status === "PENDING" || appointment.status === "CONFIRMED";
+  const displayMember = appointmentDisplayMember(
+    appointment,
+    participantAccess.managesWorklist,
+  );
+  const appointmentTimezone = appointment.timezone || "UTC";
   const minimumDate = calendarDateInTimeZone(
     new Date(currentTime),
-    appointment.timezone,
+    appointmentTimezone,
   );
   return (
     <article className="rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <strong className="text-sm text-slate-950">
-            {memberName(appointment.provider, t)}
+            {memberName(displayMember, t)}
           </strong>
           <p className="mt-1 text-sm text-slate-500">
             {new Intl.DateTimeFormat(locale, {
               dateStyle: "medium",
               timeStyle: "short",
+              timeZone: appointmentTimezone,
             }).format(new Date(appointment.startAt))}
           </p>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {t("runtime.appointments.timezone", {
+              timezone: appointmentTimezone,
+            })}
+          </p>
+          {appointment.reason && (
+            <p className="mt-1 break-words text-xs text-slate-500">
+              {t("runtime.appointments.reason")}: {appointment.reason}
+            </p>
+          )}
         </div>
         <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-700">
           {statusLabels[appointment.status] ?? appointment.status}
         </span>
       </div>
-      {(active || checkedIn) && (
+      {Object.values(actions).some(Boolean) && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-          {canManage && pending && (
+          {actions.confirm && (
             <Button disabled={busy} onClick={() => onTransition("CONFIRM")}>
               <Check className="size-4" /> {t("runtime.appointments.confirm")}
             </Button>
           )}
-          {canManage && confirmed && (
+          {actions.checkIn && (
             <Button disabled={busy} onClick={() => onTransition("CHECK_IN")}>
               <UserCheck className="size-4" /> {t("runtime.appointments.checkIn")}
             </Button>
           )}
-          {canManage && checkedIn && started && (
+          {actions.complete && (
             <Button
               disabled={busy}
               onClick={() => onTransition("COMPLETE")}
@@ -627,7 +795,7 @@ function RuntimeAppointmentRow({
               {t("runtime.appointments.complete")}
             </Button>
           )}
-          {canManage && confirmed && started && (
+          {actions.noShow && (
             <Button
               disabled={busy}
               onClick={() => onTransition("NO_SHOW")}
@@ -636,8 +804,10 @@ function RuntimeAppointmentRow({
               <UserX className="size-4" /> {t("runtime.appointments.noShow")}
             </Button>
           )}
-          {canReschedule && active && (
+          {actions.reschedule && (
             <Button
+              aria-controls={`runtime-reschedule-${appointment.id}`}
+              aria-expanded={rescheduleOpen}
               disabled={busy}
               onClick={onToggleReschedule}
               variant="secondary"
@@ -646,7 +816,7 @@ function RuntimeAppointmentRow({
               {t("runtime.appointments.reschedule")}
             </Button>
           )}
-          {active && (
+          {actions.cancel && (
             <Button
               disabled={busy}
               onClick={() => onTransition("CANCEL")}
@@ -657,9 +827,10 @@ function RuntimeAppointmentRow({
           )}
         </div>
       )}
-      {rescheduleOpen && active && (
+      {rescheduleOpen && active && actions.reschedule && (
         <form
           className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3"
+          id={`runtime-reschedule-${appointment.id}`}
           onSubmit={onRescheduleSubmit}
         >
           <p className="text-sm font-black text-slate-900">
@@ -670,11 +841,12 @@ function RuntimeAppointmentRow({
               {t("runtime.appointments.date")}
               <input
                 className={inputClass}
-                max={addCalendarDaysFrom(minimumDate, 366)}
+                max={addCalendarDays(minimumDate, 366)}
                 min={minimumDate}
                 onChange={(event) =>
                   onRescheduleDateChange(event.target.value)
                 }
+                required
                 type="date"
                 value={rescheduleDate}
               />
@@ -690,6 +862,7 @@ function RuntimeAppointmentRow({
                 onChange={(event) =>
                   onRescheduleStartChange(event.target.value)
                 }
+                required
                 value={rescheduleStartAt}
               >
                 <option value="">
@@ -759,28 +932,6 @@ function memberName(member, t) {
 
 function minuteToTime(value) {
   return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
-}
-
-function calendarDateInTimeZone(date, timezone) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone || "UTC",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(date);
-    const value = (type) =>
-      parts.find((part) => part.type === type)?.value ?? "";
-    return `${value("year")}-${value("month")}-${value("day")}`;
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-function addCalendarDaysFrom(value, days) {
-  const date = new Date(`${value}T12:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 const inputClass =

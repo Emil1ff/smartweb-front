@@ -11,7 +11,11 @@ import {
 import { bootstrapBuilder } from "@/store/slices/builderSlice";
 import { bootstrapLanding } from "@/store/slices/landingSlice";
 import { bootstrapCapabilities } from "@/store/slices/capabilitiesSlice";
-import { fetchAssets } from "@/store/slices/applicationResourcesSlice";
+import {
+  fetchAssets,
+  fetchApplicationAccess,
+  resetApplicationResources,
+} from "@/store/slices/applicationResourcesSlice";
 import {
   isStudioApplicationEvent,
   liveTypeStartsWith,
@@ -47,6 +51,10 @@ export function ApplicationStudioPage() {
   const [sqlExportRelationId, setSqlExportRelationId] = useState(undefined);
   const [sqlExportOpen, setSqlExportOpen] = useState(false);
   const [domainsTick, setDomainsTick] = useState(0);
+
+  useEffect(() => {
+    dispatch(resetApplicationResources());
+  }, [dispatch, routeRef]);
 
   const applicationRefScoped = applications.currentApplicationRef === routeRef;
   const applicationId = applicationRefScoped
@@ -102,6 +110,21 @@ export function ApplicationStudioPage() {
         dispatch(bootstrapLanding(applicationId));
       if (liveTypeStartsWith(event, "application.capability."))
         dispatch(bootstrapCapabilities(applicationId));
+      if (
+        liveTypeStartsWith(
+          event,
+          "application.membership.",
+          "application.rbac.",
+          "application.invitation.",
+          "application.access-mode.",
+        )
+      )
+        dispatch(
+          fetchApplicationAccess({
+            applicationId,
+            includeRbac: resolvedApplication?.accessMode === "RBAC",
+          }),
+        );
       if (liveTypeStartsWith(event, "application.file."))
         dispatch(fetchAssets(applicationId));
       if (liveTypeStartsWith(event, "application.domain."))
@@ -166,6 +189,7 @@ export function ApplicationStudioPage() {
         }
         section={section}
         domainsTick={domainsTick}
+        workspaceMembershipRole={applications.currentMembershipRole}
       />
       {dialog && (
         <CreateResourceDialog
@@ -213,6 +237,7 @@ function StudioContent({
   onNavigateSection,
   onOpenPanelPages,
   domainsTick,
+  workspaceMembershipRole,
 }) {
   if (section === "overview")
     return (
@@ -274,6 +299,8 @@ function StudioContent({
         application={application}
         applicationId={applicationId}
         builder={builder}
+        key={applicationId}
+        workspaceMembershipRole={workspaceMembershipRole}
       />
     );
   if (section === "publish")

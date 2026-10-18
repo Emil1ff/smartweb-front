@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -39,20 +40,40 @@ const categoryLabels = {
   SECURITY: "Təhlükəsizlik",
 };
 
-export function CapabilitiesSection({ application, applicationId, builder }) {
+export function CapabilitiesSection({
+  application,
+  applicationId,
+  builder,
+  workspaceMembershipRole,
+}) {
   const dispatch = useDispatch();
   const capabilities = useSelector((state) => state.capabilities);
-  const roles = useSelector((state) => state.applicationResources.roles);
+  const resources = useSelector((state) => state.applicationResources);
   const [selected, setSelected] = useState(null);
-  const [managedAppointment, setManagedAppointment] = useState(null);
+  const [managedAppointmentId, setManagedAppointmentId] = useState(null);
   const [confirmUninstall, setConfirmUninstall] = useState(null);
 
   useEffect(() => {
     dispatch(bootstrapCapabilities(applicationId));
-    if (application.accessMode === "RBAC") {
-      dispatch(fetchApplicationAccess({ applicationId, includeRbac: true }));
-    }
+    const request = dispatch(
+      fetchApplicationAccess({
+        applicationId,
+        includeRbac: application.accessMode === "RBAC",
+      }),
+    );
+    return () => request.abort();
   }, [application.accessMode, applicationId, dispatch]);
+
+  const resourcesAreScoped = resources.applicationId === applicationId;
+  const access = resourcesAreScoped ? resources.access : null;
+  const roles = resourcesAreScoped ? resources.roles : [];
+  const members = resourcesAreScoped ? resources.members : [];
+  const accessReady = resourcesAreScoped && resources.status === "succeeded";
+  const isApplicationOwner = accessReady && access?.isOwner === true;
+  const canManageLifecycle = ["ROOT", "OWNER", "ADMIN"].includes(
+    workspaceMembershipRole,
+  );
+  const accessRoleIds = new Set((access?.roles ?? []).map(({ id }) => id));
 
   const installedByKey = useMemo(
     () =>
@@ -70,6 +91,20 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
   const optional = capabilities.catalog.filter(
     (item) => item.availability !== "CORE",
   );
+  const managedAppointment = capabilities.installations.find(
+    (item) => item.id === managedAppointmentId,
+  );
+  const canManageAppointment = (installation) =>
+    Boolean(
+      accessReady &&
+        (isApplicationOwner ||
+          (installation?.status === "ACTIVE" &&
+            (installation?.roleBindings ?? []).some(
+              ({ roleId, scope }) =>
+                accessRoleIds.has(roleId) &&
+                ["INITIATOR", "MODERATOR"].includes(scope),
+            ))),
+    );
 
   if (
     capabilities.status === "loading" &&
@@ -130,6 +165,21 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
           {capabilities.error.message}
         </p>
       )}
+      {!canManageLifecycle && (
+        <p className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">
+          Capability quraşdırma və status dəyişiklikləri yalnız workspace owner
+          və admin üçün açıqdır.
+        </p>
+      )}
+      {resourcesAreScoped && resources.status === "failed" && (
+        <p
+          className="mb-5 rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700"
+          role="alert"
+        >
+          Tətbiq səlahiyyətləri yoxlanmadı. İdarəetmə alətləri təhlükəsizlik
+          üçün gizlədildi.
+        </p>
+      )}
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -145,18 +195,44 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
           </span>
         </div>
         <div className="mt-5 grid gap-4 xl:grid-cols-2">
-          {optional.map((item) => (
-            <CapabilityCard
+          {optional.map((item) => {
+            const installation = installedByKey.get(item.key);
+            const rbacBlocked =
+              item.requiresRbac === true && application.accessMode !== "RBAC";
+            const roleAccessBlocked =
+              !installation &&
+              application.accessMode === "RBAC" &&
+              item.roleBinding === "REQUIRED" &&
+              !isApplicationOwner;
+            const installDisabledReason = !canManageLifecycle
+              ? "Workspace owner və ya admin rolu tələb olunur."
+              : rbacBlocked
+                ? "Bu funksiya üçün əvvəlcə tətbiqi RBAC giriş rejiminə keçirin."
+                : roleAccessBlocked
+                  ? "Rol bağlantılarını seçmək üçün application owner girişi tələb olunur."
+                  : "";
+            return (
+              <CapabilityCard
               busy={capabilities.mutationStatus === "loading"}
+              canManage={
+                item.key === "scheduling.appointments" &&
+                canManageAppointment(installation)
+              }
+              canMutate={canManageLifecycle}
               capability={item}
-              installation={installedByKey.get(item.key)}
+              installDisabledReason={installDisabledReason}
+              installation={installation}
               key={item.key}
-              onInstall={() => setSelected(item)}
+              onInstall={() => {
+                if (!installDisabledReason) setSelected(item);
+              }}
               onManage={() =>
                 item.key === "scheduling.appointments" &&
-                setManagedAppointment(installedByKey.get(item.key))
+                canManageAppointment(installation) &&
+                setManagedAppointmentId(installation?.id)
               }
               onStatus={(installation, action) => {
+                if (!canManageLifecycle) return;
                 if (action === "uninstall") {
                   setConfirmUninstall(installation);
                   return;
@@ -169,8 +245,9 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
                   }),
                 );
               }}
-            />
-          ))}
+              />
+            );
+          })}
         </div>
       </section>
 
@@ -212,9 +289,7 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
           roles={roles.filter(
             (role) => role.isActive && !role.isOwner && !role.deletedAt,
           )}
-          requiresRbac={
-            application.accessMode === "RBAC" && selected.roleBinding !== "NONE"
-          }
+          requiresRbac={selected.roleBinding !== "NONE"}
           busy={capabilities.mutationStatus === "loading"}
           onClose={() => setSelected(null)}
           onSubmit={async (input) => {
@@ -227,9 +302,15 @@ export function CapabilitiesSection({ application, applicationId, builder }) {
       )}
       {managedAppointment && (
         <AppointmentCapabilityManager
+          access={access}
+          application={application}
           applicationId={applicationId}
           installation={managedAppointment}
-          onClose={() => setManagedAppointment(null)}
+          members={isApplicationOwner ? members : []}
+          onClose={() => setManagedAppointmentId(null)}
+          onInstallationUpdated={() =>
+            dispatch(bootstrapCapabilities(applicationId)).unwrap()
+          }
         />
       )}
       {confirmUninstall && (
@@ -278,6 +359,9 @@ function CapabilityCard({
   capability,
   installation,
   busy,
+  canManage,
+  canMutate,
+  installDisabledReason,
   onInstall,
   onManage,
   onStatus,
@@ -317,15 +401,14 @@ function CapabilityCard({
               {installation.status}
             </span>
             <div className="flex flex-wrap gap-2">
-              {capability.key === "scheduling.appointments" &&
-                installation.status === "ACTIVE" && (
-                  <Button disabled={busy} onClick={onManage} variant="secondary">
-                    <CalendarClock className="size-4" /> İdarə et
-                  </Button>
-                )}
+              {capability.key === "scheduling.appointments" && canManage && (
+                <Button disabled={busy} onClick={onManage} variant="secondary">
+                  <CalendarClock className="size-4" /> İdarə et
+                </Button>
+              )}
               {installation.status !== "ACTIVE" && (
                 <Button
-                  disabled={busy}
+                  disabled={busy || !canMutate}
                   onClick={() => onStatus(installation, "activate")}
                 >
                   <PlugZap className="size-4" /> Aktiv et
@@ -333,7 +416,7 @@ function CapabilityCard({
               )}
               {installation.status === "ACTIVE" && (
                 <Button
-                  disabled={busy}
+                  disabled={busy || !canMutate}
                   variant="secondary"
                   onClick={() => onStatus(installation, "suspend")}
                 >
@@ -341,7 +424,7 @@ function CapabilityCard({
                 </Button>
               )}
               <Button
-                disabled={busy}
+                disabled={busy || !canMutate}
                 variant="danger"
                 onClick={() => onStatus(installation, "uninstall")}
               >
@@ -351,13 +434,28 @@ function CapabilityCard({
           </>
         ) : (
           <Button
-            disabled={!capability.installable || busy}
+            disabled={
+              !capability.installable || busy || Boolean(installDisabledReason)
+            }
             onClick={onInstall}
+            title={installDisabledReason || undefined}
           >
-            {capability.installable ? "Quraşdır" : "Hələ əlçatan deyil"}
+            {installDisabledReason
+              ? capability.requiresRbac &&
+                installDisabledReason.includes("RBAC")
+                ? "RBAC-a keçin"
+                : "İcazə tələb olunur"
+              : capability.installable
+                ? "Quraşdır"
+                : "Hələ əlçatan deyil"}
           </Button>
         )}
       </div>
+      {!installation && installDisabledReason && (
+        <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900">
+          {installDisabledReason}
+        </p>
+      )}
     </article>
   );
 }
@@ -372,6 +470,7 @@ function InstallCapabilityModal({
   onClose,
   onSubmit,
 }) {
+  const { t } = useTranslation();
   const [panelIds, setPanelIds] = useState([]);
   const [roleIds, setRoleIds] = useState([]);
   const [defaultFormat, setDefaultFormat] = useState("CSV");
@@ -387,6 +486,7 @@ function InstallCapabilityModal({
   const [slotMinutes, setSlotMinutes] = useState(30);
   const [cancellationWindowMinutes, setCancellationWindowMinutes] =
     useState(120);
+  const [requireCareRelationship, setRequireCareRelationship] = useState(false);
   const reportsExport = capability.key === "analytics.reports-export";
   const applicationSearch = capability.key === "search.application-search";
   const appointments = capability.key === "scheduling.appointments";
@@ -458,6 +558,7 @@ function InstallCapabilityModal({
                     cancellationWindowMinutes: Number(
                       cancellationWindowMinutes,
                     ),
+                    requireCareRelationship,
                   },
                 }
               : {}),
@@ -582,6 +683,24 @@ function InstallCapabilityModal({
                 />
               </label>
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
+              <input
+                checked={requireCareRelationship}
+                className="mt-1"
+                onChange={(event) =>
+                  setRequireCareRelationship(event.target.checked)
+                }
+                type="checkbox"
+              />
+              <span>
+                <strong className="block text-sm text-slate-950">
+                  {t("smartCare.protection.installLabel")}
+                </strong>
+                <small className="mt-1 block leading-5 text-slate-600">
+                  {t("smartCare.protection.installHelp")}
+                </small>
+              </span>
+            </label>
           </fieldset>
         )}
         {reportsExport && (

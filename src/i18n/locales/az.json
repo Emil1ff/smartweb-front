@@ -480,6 +480,12 @@
       "providerHours": "Seçilmiş provayderin iş saatları",
       "manageTitle": "İdarə etdiyiniz randevular",
       "yourTitle": "Randevularınız",
+      "upcomingWindow": "Bu gün və qarşıdakı randevular",
+      "viewFilter": "Tarix aralığı",
+      "views": { "TODAY": "Bu gün", "UPCOMING": "Qarşıdakı" },
+      "statusFilter": "Status filtri",
+      "allStatuses": "Bütün statuslar",
+      "resultLimitNotice": "İlk 100 nəticə göstərilir. Daha dar status və tarix filtri seçin.",
       "loading": "Randevular yüklənir…",
       "empty": "Hələ randevu yoxdur",
       "confirm": "Təsdiqlə",
@@ -497,8 +503,28 @@
       "providerAndSlotRequired": "Provayder, tarix və boş saat seçilməlidir.",
       "loadFailed": "Randevu məlumatları yüklənmədi.",
       "actionFailed": "Əməliyyat tamamlanmadı.",
+      "versionConflict": "Randevu başqa pəncərədə dəyişdirilib. Son vəziyyət yükləndi; əməliyyatı yenidən yoxlayın.",
       "bookSuccess": "Randevu sorğunuz yaradıldı.",
       "statusUpdated": "Randevu statusu yeniləndi.",
+      "confirmation": {
+        "dismiss": "Geri qayıt",
+        "CANCEL": {
+          "title": "Randevunu ləğv et",
+          "description": "Bu randevu ləğv edilmiş kimi qalacaq və əvvəlki statusuna qaytarılmayacaq.",
+          "confirm": "Randevunu ləğv et"
+        },
+        "COMPLETE": {
+          "title": "Randevunu tamamla",
+          "description": "Pasiyent qəbulunun həqiqətən tamamlandığını təsdiqləyin.",
+          "confirm": "Tamamlandı kimi saxla"
+        },
+        "NO_SHOW": {
+          "title": "Gəlmədi kimi işarələ",
+          "description": "Pasiyentin bu randevuya gəlmədiyini təsdiqləyin.",
+          "confirm": "Gəlmədi kimi saxla"
+        }
+      },
+      "reason": "Görüş səbəbi",
       "unknownUser": "İstifadəçi",
       "status": {
         "PENDING": "Təsdiq gözləyir",
@@ -509,6 +535,106 @@
         "NO_SHOW": "Gəlməyib"
       },
       "weekdays": ["Bazar", "B.e.", "Ç.a.", "Çərşənbə", "C.a.", "Cümə", "Şənbə"]
+    }
+  },
+  "smartCare": {
+    "tabs": {
+      "label": "Randevu idarəetmə bölmələri",
+      "appointments": "Randevular",
+      "identities": "SmartCare profilləri"
+    },
+    "runtimeGate": {
+      "title": "Yayımlanmış randevu versiyası tələb olunur",
+      "loading": "Yayımlanmış runtime sazlamaları yoxlanılır…",
+      "unavailable": "Yayımlanmış runtime məlumatı yoxlanmadı. İdarəetmə əməliyyatları təhlükəsizlik üçün bloklandı.",
+      "unpublished": "Tətbiqi ən azı bir dəfə yayımlayın; randevu runtime əməliyyatları qaralama sazlamaları ilə işləmir.",
+      "inactive": "Tətbiq və randevu capability-si aktiv olmalıdır. Aktiv etdikdən sonra son qaralamanı yenidən yayımlayın.",
+      "accessRequired": "Randevuları idarə etmək üçün application owner, moderator və ya provayder rolu tələb olunur.",
+      "publishChanges": "Cari randevu sazlamaları yayımlanmış versiya ilə uyğun deyil. Son qaralamanı yayımladıqdan sonra idarəetmə açılacaq."
+    },
+    "refresh": "Yenilə",
+    "loading": "SmartCare kataloqu yüklənir…",
+    "member": "Tətbiq üzvü",
+    "profileStatus": "Profil statusu",
+    "generatedIfEmpty": "Boş saxlanılsa avtomatik yaradılacaq",
+    "protection": {
+      "title": "Klinik əlaqə qoruması",
+      "description": "Bu rejim ümumi randevu imkanını SmartCare pasiyent, həkim və care-team sərhədləri ilə qoruyur.",
+      "installLabel": "SmartCare care-team əlaqəsini məcburi et",
+      "installHelp": "Aktiv olduqda yalnız aktiv pasiyent və həkim profili, həmçinin görüş vaxtını əhatə edən care-team təyinatı olan rezervasiya və klinik status keçidləri qəbul edilir. Profilləri və təyinatları aktivləşdirməzdən əvvəl hazırlayın.",
+      "requireRelationship": "Randevu axını üçün aktiv care-team əlaqəsi tələb et",
+      "editableHelp": "Dəyişiklik qaralama və ya dayandırılmış capability-də saxlanır; hazır olduqda kartdan aktiv edin.",
+      "suspendHelp": "Aktiv capability sazlaması dəyişdirilmir. Kartdan dayandırın, burada yeniləyin və yenidən aktiv edin.",
+      "save": "Qorumanı saxla",
+      "remoteChanged": "Bu sazlama siz redaktə edərkən başqa yerdə dəyişdirilib. Köhnə qaralama yeni versiyanın üzərinə yazılmayacaq.",
+      "loadLatest": "Son versiyanı yüklə"
+    },
+    "directory": {
+      "title": "Klinik şəxsiyyət kataloqu",
+      "description": "Tətbiq üzvlərini tenant daxilində pasiyent və həkim profillərinə bağlayın. Tarixi qeydlər silinmir."
+    },
+    "patient": {
+      "title": "Pasiyent profili",
+      "description": "Üzv üçün MRN və klinik status yaradın və ya versiyalı şəkildə yeniləyin.",
+      "number": "Tibbi qeyd nömrəsi (MRN)",
+      "label": "Pasiyent",
+      "select": "Pasiyent seçin"
+    },
+    "practitioner": {
+      "title": "Həkim profili",
+      "description": "Provayder nömrəsi, lisenziya və ixtisas məlumatını üzvə bağlayın.",
+      "number": "Həkim nömrəsi",
+      "license": "Lisenziya nömrəsi",
+      "specialty": "İxtisas",
+      "label": "Həkim",
+      "select": "Həkim seçin"
+    },
+    "careTeam": {
+      "title": "Care-team təyinatları",
+      "description": "Pasiyent və həkim arasında vaxtla məhdud, audit olunan xidmət əlaqəsi yaradın.",
+      "role": "Komandadakı rol",
+      "startsAt": "Başlanğıc — yerli vaxt (boşdursa indi)",
+      "selfCareBlocked": "Eyni tətbiq üzvü özünə care-team həkimi kimi təyin edilə bilməz.",
+      "duplicateBlocked": "Bu pasiyent və həkim arasında artıq aktiv care-team təyinatı var.",
+      "empty": "Hələ care-team təyinatı yoxdur.",
+      "endTitle": "Care-team təyinatını bitir",
+      "endDescription": "Təyinat tarixi qeyd kimi qalacaq, lakin yeni görüşlər üçün aktiv əlaqə sayılmayacaq. Gələcək təyinat başlanmadan ləğv ediləcək."
+    },
+    "roles": {
+      "PRIMARY": "Əsas həkim",
+      "CONSULTING": "Konsultant",
+      "COVERING": "Əvəz edən"
+    },
+    "status": {
+      "ACTIVE": "Aktiv",
+      "SUSPENDED": "Dayandırılıb",
+      "ENDED": "Bitib"
+    },
+    "actions": {
+      "createProfile": "Profil yarat",
+      "updateProfile": "Profili yenilə",
+      "assign": "Care-team-ə təyin et",
+      "end": "Bitir"
+    },
+    "messages": {
+      "patientSaved": "Pasiyent profili saxlanıldı.",
+      "practitionerSaved": "Həkim profili saxlanıldı.",
+      "assignmentCreated": "Care-team təyinatı yaradıldı.",
+      "assignmentEnded": "Care-team təyinatı bitirildi.",
+      "protectionSaved": "Klinik əlaqə qoruması saxlanıldı. Hazır olduqda capability-ni aktiv edin."
+    },
+    "errors": {
+      "loadFailed": "SmartCare kataloqu yüklənmədi.",
+      "actionFailed": "SmartCare əməliyyatı tamamlanmadı.",
+      "versionConflict": "Məlumat başqa pəncərədə dəyişdirilib. Son vəziyyət yükləndi; əməliyyatı yenidən yoxlayın.",
+      "identifierConflict": "Bu klinik identifikator artıq istifadə olunur.",
+      "duplicateAssignment": "Bu care-team təyinatı artıq aktivdir.",
+      "selfCare": "Üzv özünə care-team həkimi kimi təyin edilə bilməz.",
+      "inactiveMember": "Seçilmiş tətbiq üzvü artıq aktiv deyil.",
+      "inactiveProfile": "Hər iki klinik profil aktiv olmalı və bu tətbiqə aid olmalıdır.",
+      "invalidEnd": "Təyinatın bitmə vaxtı onun başlanğıcından əvvəl və ya indiki vaxtdan sonra ola bilməz.",
+      "assignmentNotFound": "Care-team təyinatı tapılmadı.",
+      "protectionChangedRemotely": "Klinik əlaqə qoruması başqa yerdə dəyişdirilib. Son versiyanı yükləyib yenidən yoxlayın."
     }
   },
   "qrApproval": {

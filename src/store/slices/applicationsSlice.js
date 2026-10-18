@@ -53,6 +53,7 @@ export const fetchApplication = createAsyncThunk(
       ]);
       return {
         application: application.data.application,
+        membershipRole: application.data.membershipRole ?? null,
         domains: domains.data.domains,
       };
     } catch (error) {
@@ -78,6 +79,7 @@ export const fetchApplicationBySlug = createAsyncThunk(
       );
       return {
         application: application.data.application,
+        membershipRole: application.data.membershipRole ?? null,
         domains: domains.data.domains,
       };
     } catch (error) {
@@ -121,6 +123,7 @@ const initialState = {
   currentApplicationRef: null,
   currentApplicationId: null,
   current: null,
+  currentMembershipRole: null,
   domains: [],
   status: "idle",
   mutationStatus: "idle",
@@ -220,6 +223,9 @@ function loading(state) {
 function applicationPending(state, action) {
   loading(state);
   state.currentApplicationRef = action.meta.arg;
+  // Never keep authorisation from an older/failed application-detail read.
+  // The controls stay fail-closed until this exact request succeeds.
+  state.currentMembershipRole = null;
   if (
     state.current?.id !== action.meta.arg &&
     state.current?.slug !== action.meta.arg
@@ -235,6 +241,7 @@ function applicationFulfilled(state, action) {
   state.status = "succeeded";
   state.current = action.payload.application;
   state.currentApplicationId = action.payload.application.id;
+  state.currentMembershipRole = action.payload.membershipRole;
   state.domains = action.payload.domains;
 }
 

@@ -528,6 +528,7 @@ function RuntimeContent({
         </div>
         {appointmentCapability && (
           <RuntimeAppointments
+            access={access}
             applicationId={applicationId}
             capability={appointmentCapability}
             panelId={panelId}
@@ -566,6 +567,7 @@ function RuntimeContent({
         ))}
         {appointmentCapability && (
           <RuntimeAppointments
+            access={access}
             applicationId={applicationId}
             capability={appointmentCapability}
             panelId={panelId}

@@ -76,8 +76,11 @@ export const publishingApi = {
     http(`/${language}/preview/${previewToken}/bootstrap`),
   previewPage: (language, previewToken, panelSlug, pageSlug) =>
     http(`/${language}/preview/${previewToken}/panels/${panelSlug}/pages/${pageSlug}`),
-  runtimeBootstrap: (language, token, applicationId) =>
-    http(`${base(language, applicationId)}/runtime/bootstrap`, { token }),
+  runtimeBootstrap: (language, token, applicationId, signal) =>
+    http(`${base(language, applicationId)}/runtime/bootstrap`, {
+      token,
+      signal,
+    }),
   runtimePage: (language, token, applicationId, panelSlug, pageSlug) =>
     http(`${base(language, applicationId)}/runtime/panels/${panelSlug}/pages/${pageSlug}`, { token }),
   hostedContext: (language) => http(`/${language}/runtime/context`),

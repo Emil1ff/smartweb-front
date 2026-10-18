@@ -1,5 +1,67 @@
 # Smart Front iş jurnalı
 
+## 2026-10-18 — SmartCare randevu əməliyyat axınının sərtləşdirilməsi
+
+- Runtime və Studio randevu səthlərinin fərqli lifecycle qaydaları istifadə etməsi
+  aradan qaldırıldı. Ortaq pure workflow helper-i backend state machine-ni tətbiq
+  edir: `PENDING → CONFIRMED → CHECKED_IN → COMPLETED`; `NO_SHOW` yalnız başlamış
+  `CONFIRMED` görüş, `COMPLETE` yalnız başlamış `CHECKED_IN` görüş üçün göstərilir.
+- Provider/moderator worklist-i artıq pasiyentin kimliyini və görüş səbəbini,
+  pasiyent görünüşü isə xidmət göstərənin kimliyini göstərir. Studio manager-də
+  əvvəlki səhv `CONFIRMED → COMPLETE` əməliyyatı çıxarıldı.
+- Hər iki siyahı capability saat qurşağına görə bu günün əvvəlindən qarşıdakı
+  rezervasiya pəncərəsini `from`/`to` ilə serverdən soruşur; `Bu gün`/
+  `Qarşıdakı` və status filtrləri backend query-sinə ötürülür. Beləliklə köhnə
+  ilk 100 qeyd bugünkü aktiv işi gizlətmir; 100 nəticəyə çatdıqda dar filtr
+  seçilməsi üçün açıq xəbərdarlıq göstərilir.
+- Check-in düyməsi capability-nin early/late pəncərəsini, pasiyentin cancel
+  əməliyyatı isə cancellation window-u nəzərə alır; provider/moderator üçün
+  backend authority qaydası saxlanılır.
+- Stale optimistic version ayrıca aydın mesajla göstərilir və UI son server
+  vəziyyətini yenidən yükləyir. Çoxpanelli capability üçün Studio manager-də
+  panel seçimi əlavə edildi.
+- Studio manager-də serverin eyni boş-slot endpoint-i və optimistic version-u ilə
+  randevu vaxtını dəyişmə axını tamamlandı. Panel və filtr dəyişəndə köhnə
+  reschedule seçimi təmizlənir; tarix və saatlar randevunun capability timezone-u
+  ilə göstərilir.
+- Ləğv, tamamlanma və `NO_SHOW` kimi terminal əməliyyatlara lokallaşdırılmış
+  təsdiq dialoqu əlavə edildi. Reschedule panelləri tab/expanded semantikası və
+  required form nəzarətləri ilə accessibility baxımından sərtləşdirildi.
+- Studio daxilində tenant-scoped SmartCare pasiyent və həkim profilləri, care-team
+  təyinatı/bitirmə axını və `requireCareRelationship` qoruması üçün real API
+  idarəetmə səthi qoşuldu. Deaktiv üzvlər yeni təyinatdan çıxarılır, eyni aktiv
+  care-team cütlüyü UI-da qabaqcadan bloklanır və stale profil versiyasından sonra
+  forma server snapshot-u ilə sinxronlaşır.
+- SmartCare protection draft-ı açıldığı server `version` və config snapshot-ını
+  saxlayır. Pristine form uzaq dəyişikliklə sinxronlaşır, dirty form isə stale
+  save etmədən konflikti göstərir. Application scope dəyişəndə və access request
+  rədd olunanda köhnə member/role state-i təmizlənir.
+- Capability lifecycle əməliyyatları workspace `ROOT/OWNER/ADMIN`, SmartCare
+  idarəsi isə authoritative application Owner/Root access-i ilə ayrıldı. Runtime
+  appointment action-ları hər sətirdə provider/customer/moderator roluna görə
+  hesablanır və application membership-i olmayan platform root booking edə bilmir.
+- Studio appointment manager yalnız yayımlanmış və cari installation config-i
+  ilə uyğun runtime manifest-i üzərində işləyir. Published access-in vermədiyi
+  panel seçilə bilmir, access itəndə açıq reschedule form-u bağlanır.
+- Netlify-də exact `/api/docs-json` proxy-si wildcard `/api/*` qaydasından əvvəl
+  əlavə edildi ki, Swagger JSON frontend HTTPS origin-i üzərindən doğru backend
+  `/docs-json` endpoint-inə çatsın.
+- Əlavə dependency gətirmədən Node-un built-in test runner-i qoşuldu və Netlify
+  build gate-i `npm run check`-ə keçirildi. Pure helper üçün Baku/New York DST
+  query sərhədləri, lifecycle və zaman pəncərələri, terminal state-lər, actor-a
+  uyğun display tərəfi, care-protection draft staleness-i və version-conflict
+  mesajını əhatə edən 17 fokuslu test
+  əlavə edildi.
+
+Yoxlama:
+
+- `npm run test` — 17/17 keçdi.
+- `npm run lint` — uğurlu.
+- `npm run build` — 2646 modul ilə uğurlu; yalnız mövcud `AuthScene` chunk ölçüsü
+  barədə qeyri-bloklayıcı xəbərdarlıq qaldı.
+- `npm audit --omit=dev` — `0` zəiflik.
+- AZ/EN/RU JSON parse və `521` açarlı locale parity — uğurlu.
+
 ## 2026-10-18 — Root Resend idarəetmə səthinin hazırlanması
 
 - Root **Sistem inteqrasiyaları** səhifəsinə production transactional mail üçün
@@ -361,3 +423,20 @@ Yoxlama:
 - Lokal development-də `*.localhost:3001`, real custom domen olduqda isə `https://domain` davranışı
   saxlanıldı.
 - Frontend production build uğurla tamamlandı.
+
+## 2026-10-18 — SmartCare və appointment frontend buraxılış sərtləşdirməsi
+
+- SmartCare qoruma parametrinin redaktəsi installation versiyasına bağlandı; paralel uzaq
+  dəyişiklik olduqda köhnə draft yeni versiya ilə saxlanmır və istifadəçidən son vəziyyəti
+  yükləmək tələb olunur.
+- Application access məlumatı tətbiq dəyişəndə və access sorğusu uğursuz olduqda dərhal
+  təmizlənir; capability lifecycle əməliyyatları workspace `ROOT/OWNER/ADMIN`, SmartCare
+  idarəetməsi isə authoritative application owner icazəsi ilə məhdudlaşdırıldı.
+- Runtime appointment əməliyyatları hər sətir üzrə real iştirakçı/provider/moderator
+  münasibətindən hesablanır; aktiv application membership-i olmayan root booking edə bilmir.
+- Studio appointment idarəetməsi yalnız yayımlanmış release və cari installation manifesti
+  uyğun olduqda runtime konfiqurasiyası ilə işləyir; uyğunluq sübut olunmadıqda əməliyyatlar
+  izahlı şəkildə bloklanır.
+- Appointment capability üçün RBAC tələbi install ekranında izah edilir və RBAC-dan kənarda
+  quraşdırma deaktivdir.
+- Netlify proxy qaydalarına wildcard-dan əvvəl dəqiq `/api/docs-json` yönləndirməsi əlavə edildi.

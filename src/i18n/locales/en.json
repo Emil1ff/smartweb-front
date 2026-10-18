@@ -480,6 +480,12 @@
       "providerHours": "Selected provider's working hours",
       "manageTitle": "Appointments you manage",
       "yourTitle": "Your appointments",
+      "upcomingWindow": "Today and upcoming appointments",
+      "viewFilter": "Date range",
+      "views": { "TODAY": "Today", "UPCOMING": "Upcoming" },
+      "statusFilter": "Status filter",
+      "allStatuses": "All statuses",
+      "resultLimitNotice": "The first 100 results are shown. Choose a narrower status or date filter.",
       "loading": "Loading appointments…",
       "empty": "No appointments yet",
       "confirm": "Confirm",
@@ -497,8 +503,28 @@
       "providerAndSlotRequired": "Select a provider, date, and open time.",
       "loadFailed": "Failed to load appointment data.",
       "actionFailed": "The action could not be completed.",
+      "versionConflict": "This appointment changed in another window. The latest state was loaded; review it and try again.",
       "bookSuccess": "Your appointment request has been created.",
       "statusUpdated": "Appointment status updated.",
+      "confirmation": {
+        "dismiss": "Go back",
+        "CANCEL": {
+          "title": "Cancel appointment",
+          "description": "This appointment will remain cancelled and cannot return to its previous status.",
+          "confirm": "Cancel appointment"
+        },
+        "COMPLETE": {
+          "title": "Complete appointment",
+          "description": "Confirm that the patient visit has actually been completed.",
+          "confirm": "Mark completed"
+        },
+        "NO_SHOW": {
+          "title": "Mark as no-show",
+          "description": "Confirm that the patient did not attend this appointment.",
+          "confirm": "Mark no-show"
+        }
+      },
+      "reason": "Visit reason",
       "unknownUser": "User",
       "status": {
         "PENDING": "Awaiting confirmation",
@@ -509,6 +535,106 @@
         "NO_SHOW": "No-show"
       },
       "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    }
+  },
+  "smartCare": {
+    "tabs": {
+      "label": "Appointment management sections",
+      "appointments": "Appointments",
+      "identities": "SmartCare profiles"
+    },
+    "runtimeGate": {
+      "title": "A published appointment version is required",
+      "loading": "Checking the published runtime configuration…",
+      "unavailable": "The published runtime could not be verified. Management actions are blocked for safety.",
+      "unpublished": "Publish the application at least once; appointment runtime actions do not run against draft configuration.",
+      "inactive": "The application and appointment capability must be active. Publish the latest draft after activation.",
+      "accessRequired": "Application owner, moderator, or provider access is required to manage appointments.",
+      "publishChanges": "The current appointment configuration does not match the published version. Publish the latest draft to unlock management."
+    },
+    "refresh": "Refresh",
+    "loading": "Loading the SmartCare directory…",
+    "member": "Application member",
+    "profileStatus": "Profile status",
+    "generatedIfEmpty": "Generated automatically when left empty",
+    "protection": {
+      "title": "Clinical relationship protection",
+      "description": "This mode protects the general appointment capability with SmartCare patient, practitioner, and care-team boundaries.",
+      "installLabel": "Require a SmartCare care-team relationship",
+      "installHelp": "When enabled, booking and clinical status transitions require active patient and practitioner profiles plus a care-team assignment covering the visit time. Prepare the profiles and assignments before activation.",
+      "requireRelationship": "Require an active care-team relationship for the appointment workflow",
+      "editableHelp": "Changes can be saved while the capability is in draft or suspended; activate it from the card when ready.",
+      "suspendHelp": "An active capability cannot be reconfigured. Suspend it from the card, update it here, then reactivate it.",
+      "save": "Save protection",
+      "remoteChanged": "This setting changed elsewhere while you were editing. The stale draft will not overwrite the newer version.",
+      "loadLatest": "Load latest version"
+    },
+    "directory": {
+      "title": "Clinical identity directory",
+      "description": "Map application members to tenant-scoped patient and practitioner profiles. Historical records are retained."
+    },
+    "patient": {
+      "title": "Patient profile",
+      "description": "Create or version-update the member's MRN and clinical status.",
+      "number": "Medical record number (MRN)",
+      "label": "Patient",
+      "select": "Select a patient"
+    },
+    "practitioner": {
+      "title": "Practitioner profile",
+      "description": "Map a provider number, licence, and specialty to the member.",
+      "number": "Practitioner number",
+      "license": "Licence number",
+      "specialty": "Specialty",
+      "label": "Practitioner",
+      "select": "Select a practitioner"
+    },
+    "careTeam": {
+      "title": "Care-team assignments",
+      "description": "Create a time-bounded, audited service relationship between a patient and practitioner.",
+      "role": "Team role",
+      "startsAt": "Starts at — local time (now when empty)",
+      "selfCareBlocked": "The same application member cannot be assigned as their own care-team practitioner.",
+      "duplicateBlocked": "An active care-team assignment already exists between this patient and practitioner.",
+      "empty": "There are no care-team assignments yet.",
+      "endTitle": "End care-team assignment",
+      "endDescription": "The assignment remains in history but no longer grants a relationship for new visits. A future assignment is cancelled before it begins."
+    },
+    "roles": {
+      "PRIMARY": "Primary practitioner",
+      "CONSULTING": "Consulting",
+      "COVERING": "Covering"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "ENDED": "Ended"
+    },
+    "actions": {
+      "createProfile": "Create profile",
+      "updateProfile": "Update profile",
+      "assign": "Assign to care team",
+      "end": "End"
+    },
+    "messages": {
+      "patientSaved": "Patient profile saved.",
+      "practitionerSaved": "Practitioner profile saved.",
+      "assignmentCreated": "Care-team assignment created.",
+      "assignmentEnded": "Care-team assignment ended.",
+      "protectionSaved": "Clinical relationship protection saved. Activate the capability when ready."
+    },
+    "errors": {
+      "loadFailed": "The SmartCare directory could not be loaded.",
+      "actionFailed": "The SmartCare operation could not be completed.",
+      "versionConflict": "The record changed in another window. The latest state was loaded; review and try again.",
+      "identifierConflict": "This clinical identifier is already in use.",
+      "duplicateAssignment": "This care-team assignment is already active.",
+      "selfCare": "A member cannot be assigned as their own care-team practitioner.",
+      "inactiveMember": "The selected application member is no longer active.",
+      "inactiveProfile": "Both clinical profiles must be active and belong to this application.",
+      "invalidEnd": "The assignment end cannot be before its start or after the current time.",
+      "assignmentNotFound": "The care-team assignment was not found.",
+      "protectionChangedRemotely": "Clinical relationship protection changed elsewhere. Load the latest version and review it again."
     }
   },
   "qrApproval": {
