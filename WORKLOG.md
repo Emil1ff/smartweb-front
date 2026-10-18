@@ -71,8 +71,22 @@ Yoxlama:
   mövcud 500 kB chunk ölçüsü barədə qeyri-bloklayıcı warning qaldı.
 - AZ/EN/RU JSON parse və locale parity — uğurlu, missing/extra `0`.
 - `git diff --check` — təmiz.
-- Bu bölmədəki source yoxlamaları commit/push və production deployment faktı
-  sayılmır; əməliyyat nəticələri ayrıca release qeydi ilə yazılmalıdır.
+- Feature commit-i `0e269da3c97846aa138b8ead6eeee106bd85c59b`
+  frontend `main` branch-inə push edildi və Netlify auto-deploy ilə
+  `https://smartwebaz.netlify.app` üzərində canlıya çıxdı. Canlı HTML yeni
+  `index-CyGxQbas.js`, schema-plan API contract-ı `api-vdGVCf9z.js`, Studio UX-i
+  isə `application-CVjoB__K.js` asset-ləri ilə xidmət edir.
+- Netlify edge live/ready/docs-json probe-ları `200`, OpenAPI `319 operation /
+  151 schema` və `7` schema-change yolu qaytardı; schema-plan list token-siz
+  gözlənildiyi kimi `401` oldu. Backend əvvəl deploy edildi, sonra frontend
+  aktivləşdiyi üçün müvəqqəti DELETE/version compatibility pəncərəsi bağlandı.
+- GitHub Actions frontend run-u `39146402837` workflow xətasına görə deyil,
+  hesabın uğursuz ödəniş/spending-limit billing lock-u səbəbilə job başlamadan
+  dayandı. Buna görə remote CI green kimi qeyd edilmir; yuxarıdakı lokal gate-lər
+  və canlı Netlify probe-ları faktiki release sübutudur.
+- Netlify browser edge HTTPS olsa da onun VM origin-ə proxy hop-u hələ HTTP-dir.
+  Origin `443` TLS və ya ekvivalent secured path qurulana qədər bu rollout tam
+  transport-hardened/production-ready kimi təqdim edilmir.
 
 ## 2026-10-18 — SmartCare randevu əməliyyat axınının sərtləşdirilməsi
 
