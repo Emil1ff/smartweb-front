@@ -356,6 +356,7 @@ export function RuntimeDataComponent({
         applicationId,
         model.key,
         record.id,
+        record.version,
       );
       setDialog(null);
       if (selected?.id === record.id) setSelected(null);
@@ -363,7 +364,7 @@ export function RuntimeDataComponent({
       else notifyMutation();
       setStatus("ready");
     } catch (requestError) {
-      setError(requestError.message);
+      setError(recordRequestError(requestError, copy));
       setStatus("error");
     }
   }

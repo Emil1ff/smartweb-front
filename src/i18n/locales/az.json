@@ -647,6 +647,129 @@
     "approve": "Girişi təsdiqlə",
     "deny": "Girişi rədd et"
   },
+  "schemaChange": {
+    "dialog": {
+      "title": "Təhlükəsiz sxem dəyişikliyi",
+      "description": "{{model}} cədvəlində {{field}} sahəsinin məhdudiyyətlərini mərhələli tətbiq edin."
+    },
+    "field": {
+      "title": "{{field}} sahəsini redaktə et",
+      "description": "{{model}} cədvəlinin sahə qaydalarını dəyişin.",
+      "label": "Görünən ad",
+      "editAria": "{{field}} sahəsini redaktə et",
+      "immutableType": "Sahənin tipi bu axında dəyişmir: {{type}}",
+      "constraints": "Məhdudiyyətlər və sorğu imkanları",
+      "safetyHint": "Mövcud qeydlərə daha sərt qayda tətbiq olunarsa dəyişiklik planla yoxlanacaq və hissələrlə icra ediləcək.",
+      "systemConstraintsImmutable": "Sistem sahəsinin qaydaları platforma tərəfindən qorunur; burada yalnız görünən adı dəyişmək olar.",
+      "planUnsupported": "{{type}} tipli və ya sistem sahəsi üçün məlumat miqrasiyası planı hələ dəstəklənmir. Mövcud qaydalar dəyişdirilmədi.",
+      "saveLabelSeparately": "Ad dəyişikliyi ilə sərt qayda dəyişikliyini eyni dəfə göndərmək olmaz. Əvvəl yalnız adı saxlayın, sonra qaydanı ayrıca dəyişin.",
+      "weakeningUnsupported": "Yayımlanmış və ya qeydləri olan sahədə bu qaydaları zəiflətmək hələ dəstəklənmir: {{constraints}}. Bu əməliyyat gələcək dual-schema miqrasiya axını tələb edir.",
+      "versionConflict": "Sahə başqa pəncərədə dəyişib. Son sxem yükləndi; bu dialoqu bağlayıb sahəni yenidən açın."
+    },
+    "constraint": {
+      "required": "Məcburi",
+      "unique": "Unikal",
+      "indexed": "İndekslənmiş",
+      "searchable": "Axtarıla bilən",
+      "sortable": "Sıralana bilən"
+    },
+    "status": {
+      "proposed": "Təklif",
+      "validated": "Yoxlanıb",
+      "backfilling": "Tamamlanır",
+      "ready": "Hazır",
+      "active": "Aktiv",
+      "failed": "Xəta",
+      "rolled_back": "Geri qaytarılıb",
+      "cancelled": "Ləğv edilib"
+    },
+    "progressLabel": "Sxem dəyişikliyinin mərhələləri",
+    "loading": "Dəyişiklik planı yüklənir...",
+    "serverAuthority": "Ekrandakı ilkin yoxlama yalnız məlumat üçündür. Unikallıq və digər qaydaların son nəticəsini server hər batch-dən sonra yenidən yoxlayır; yalnız ACTIVE statusu dəyişikliyin tətbiq olunduğunu bildirir.",
+    "targetTitle": "Gücləndirilən qaydalar",
+    "targetExisting": "Bu planın hədəf qaydaları serverdə saxlanılıb.",
+    "impact": {
+      "title": "Təsir xülasəsi",
+      "total": "Ümumi qeyd",
+      "affected": "Təsirlənən",
+      "duplicates": "Dublikat",
+      "processed": "İşlənən",
+      "remaining": "Qalan"
+    },
+    "preflight": {
+      "boundedTitle": "İlkin yoxlama bütün məlumatları əhatə etmir",
+      "boundedDescription": "Server {{total}} qeyddən {{scanned}}-ni yoxladı (limit {{limit}}). Bu yalnız ilkin yoxlamadır; yekun authority resumable backfill və serverin dataset yoxlamasıdır."
+    },
+    "freeze": {
+      "title": "Təsirlənən cədvəllərin sxemi dondurulub",
+      "description": "{{count}} cədvəldə tamamlanmamış sxem planı var. PROPOSED-dan READY/FAILED-a qədər yalnız həmin cədvəllərin sahə, cədvəl və əlaqə dəyişiklikləri plan tamamlanana, yayımlanana və ya geri qaytarılana qədər bağlıdır.",
+      "modelHint": "{{model}} üçün {{status}} sxem planı var. Bu cədvəlin sahə, cədvəl və əlaqə dəyişiklikləri plan həll olunana qədər bağlıdır.",
+      "badge": "Sxem dondurulub"
+    },
+    "blockers": "Server bloklayıcıları",
+    "blocker": {
+      "MISSING_REQUIRED": "Məcburi dəyəri olmayan qeydlər var",
+      "UNSUPPORTED_VALUES": "Sahə tipinə uyğun olmayan dəyərlər var",
+      "DUPLICATE_VALUES": "Unikal qaydanı pozan dublikatlar var"
+    },
+    "failedTitle": "Plan uğursuz olub",
+    "failedFallback": "Server bu mərhələni tamamlaya bilmədi.",
+    "failedResolution": "Yeni plan yaratmazdan əvvəl bu planı təkrar başladın və ya geri qaytarın.",
+    "batchSize": "Bir əməliyyatda qeyd sayı",
+    "batchHint": "1–500 qeyd işlədilir. Növbəti batch yalnız sizin açıq əməliyyatınızla başlayır.",
+    "backfill": {
+      "title": "Mövcud qeydlər üçün açıq default",
+      "description": "Default göndərməmək icazəlidir: mövcud qeydlər artıq doludursa server yoxlaması keçəcək, çatışmayan dəyər varsa plan FAILED olacaq. Default-un göndərilməməsi ilə JSON null fərqli seçimlərdir.",
+      "mode": "Default rejimi",
+      "none": "Default göndərmə",
+      "value": "Tipli dəyər göndər",
+      "null": "Açıq JSON null göndər",
+      "input": "Default dəyər ({{type}})",
+      "arrayHint": "JSON string massivi yazın, məsələn: [\"bir\",\"iki\"]",
+      "nullWarning": "JSON null açıq dəyər kimi göndəriləcək. Məcburi hədəfdə bu seçim server yoxlamasından keçməyəcək."
+    },
+    "rollbackConfirm": "Bu sxem dəyişikliyi planını geri qaytarmaq istəyirsiniz? Artıq yazılmış backfill dəyərləri etibarlı optional məlumat kimi qala bilər, amma hədəf qaydalar və release aktivləşməyəcək.",
+    "action": {
+      "cancel": "Ləğv et",
+      "close": "Bağla",
+      "saving": "Saxlanılır...",
+      "review": "Dəyişikliyi yoxla",
+      "creating": "Plan yaradılır...",
+      "createPlan": "Planı yarat",
+      "validate": "Serverdə yoxla",
+      "startBackfill": "Backfill-i başlat",
+      "continueBackfill": "Növbəti batch-i işlə",
+      "retry": "Təkrar yoxla",
+      "rollback": "Geri qaytar",
+      "reload": "Yenidən yüklə"
+    },
+    "message": {
+      "created": "Dəyişiklik planı yaradıldı.",
+      "reloaded": "Serverdəki son versiya yükləndi.",
+      "conflict": "Plan başqa əməliyyatla dəyişib. Son versiya yükləndi; davam etməzdən əvvəl yenidən yoxlayın.",
+      "sourceConflict": "Sxemin mənbə versiyası dəyişib. Son məlumatlar yükləndi; bu dialoqu bağlayıb sahəni yenidən açın.",
+      "backfillInvalid": "Default {{type}} tipinə çevrilə bilmir. Server yenə də son yoxlamanı aparacaq.",
+      "batchInvalid": "Batch ölçüsü 1–500 aralığında tam ədəd olmalıdır.",
+      "releaseVersionMissing": "Yayım, draft, model və ya sahə versiyası çatışmır. Studio-nu yenidən yükləyin.",
+      "modelPlanExists": "Bu cədvəl üçün artıq tamamlanmamış plan var. Əvvəl həmin planı tamamlayın və ya geri qaytarın.",
+      "validateDone": "Server yoxlaması tamamlandı.",
+      "backfillDone": "Bu batch serverdə işlənib; son status yükləndi.",
+      "retryDone": "Plan serverdə yenidən başladıldı.",
+      "rollbackDone": "Plan geri qaytarıldı."
+    },
+    "publish": {
+      "blockedTitle": "Yayım sxem dəyişikliyi ilə bloklanıb",
+      "blockedDescription": "{{count}} tamamlanmamış və ya uyğun olmayan sxem planı var. Plan READY/ACTIVE olmalı, yaxud geri qaytarılmalıdır.",
+      "readyTitle": "Sxem dəyişikliyi yayıma hazırdır",
+      "readyDescription": "{{count}} plan READY statusundadır və növbəti uğurlu yayımda ACTIVE olacaq.",
+      "unknownTitle": "Sxemin yayım hazırlığı təsdiqlənmədi",
+      "unknownDescription": "Dəyişiklik planları serverdən yoxlanmadan yayım təhlükəsiz sayılmır. Yenidən yükləyin.",
+      "checkingTitle": "Sxemin yayım hazırlığı yoxlanılır",
+      "checking": "Dəyişiklik planları serverdə yoxlanılır...",
+      "openSchema": "Məlumat modelinə keç",
+      "planFallback": "Sxem planı"
+    }
+  },
   "privacyPolicy": {
     "title": "Məxfilik siyasəti",
     "paragraph1": "SmartWeb hesab, təhlükəsizlik sessiyası və istifadəçinin yaratdığı platforma məlumatlarını xidməti təqdim etmək və hesabı qorumaq məqsədilə emal edir. Şifrələr açıq formada saxlanılmır.",

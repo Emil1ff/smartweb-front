@@ -9,8 +9,11 @@ import {
   Rocket,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { blockingSchemaChangePlans } from "@/features/schemaChanges/schemaChangeWorkflow";
+import { useSchemaChangePlans } from "@/hooks/useSchemaChangePlans";
 import { fetchApplication } from "@/store/slices/applicationsSlice";
 import { bootstrapBuilder, publishApplication } from "@/store/slices/builderSlice";
 import { SectionHeading } from "./DesignSection";
@@ -162,14 +165,35 @@ export function OverviewSection({
   </div>;
 }
 
-export function PublishSection({ applicationId, builder, dispatch, onPreview }) {
+export function PublishSection({ applicationId, builder, dispatch, onNavigateSchema, onPreview }) {
+  const { t } = useTranslation();
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const schemaChanges = useSchemaChangePlans(applicationId);
+  const schemaBlockers = blockingSchemaChangePlans(schemaChanges.plans);
+  const readySchemaPlans = schemaChanges.plans.filter(
+    (plan) => plan.status === "READY" && !plan.rolledBackAt,
+  );
+  const schemaPlansChecking = ["idle", "loading"].includes(schemaChanges.status);
+  const schemaReadinessBlocked = schemaChanges.status !== "ready" || schemaBlockers.length > 0;
 
   async function publish() {
     setConfirmPublish(false);
     setMessage("");
+    const latestPlans = await schemaChanges.refresh({ silent: true });
+    if (!latestPlans) {
+      setError(true);
+      setMessage(t("schemaChange.publish.unknownDescription"));
+      return;
+    }
+    if (blockingSchemaChangePlans(latestPlans).length > 0) {
+      setError(true);
+      setMessage(t("schemaChange.publish.blockedDescription", {
+        count: blockingSchemaChangePlans(latestPlans).length,
+      }));
+      return;
+    }
     const result = await dispatch(publishApplication({ applicationId }));
     if (result.type.endsWith("/rejected")) {
       setError(true);
@@ -183,6 +207,7 @@ export function PublishSection({ applicationId, builder, dispatch, onPreview }) 
     await Promise.all([
       dispatch(fetchApplication(applicationId)),
       dispatch(bootstrapBuilder(applicationId)),
+      schemaChanges.refresh({ silent: true }),
     ]);
   }
 
@@ -192,6 +217,44 @@ export function PublishSection({ applicationId, builder, dispatch, onPreview }) 
       title="Önizləmə və yayım"
       text="Dəyişiklikləri əvvəl istifadəçi kimi yoxlayın. Hər şey hazırdırsa, yeni versiyanı canlı sayta göndərin."
     />
+    {schemaReadinessBlocked && (
+      <section className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950" role="alert">
+        <h3 className="text-sm font-black">
+          {schemaChanges.status === "error"
+            ? t("schemaChange.publish.unknownTitle")
+            : schemaPlansChecking
+              ? t("schemaChange.publish.checkingTitle")
+              : t("schemaChange.publish.blockedTitle")}
+        </h3>
+        <p className="mt-1 text-xs leading-5 text-amber-800">
+          {schemaChanges.status === "error"
+            ? t("schemaChange.publish.unknownDescription")
+            : schemaPlansChecking
+              ? t("schemaChange.publish.checking")
+              : t("schemaChange.publish.blockedDescription", { count: schemaBlockers.length })}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {schemaChanges.status === "error" && (
+            <Button onClick={() => schemaChanges.refresh()} variant="secondary">
+              {t("schemaChange.action.reload")}
+            </Button>
+          )}
+          {schemaBlockers.length > 0 && (
+            <Button onClick={onNavigateSchema} variant="secondary">
+              {t("schemaChange.publish.openSchema")}
+            </Button>
+          )}
+        </div>
+      </section>
+    )}
+    {!schemaReadinessBlocked && readySchemaPlans.length > 0 && (
+      <section className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950" role="status">
+        <h3 className="text-sm font-black">{t("schemaChange.publish.readyTitle")}</h3>
+        <p className="mt-1 text-xs leading-5 text-emerald-800">
+          {t("schemaChange.publish.readyDescription", { count: readySchemaPlans.length })}
+        </p>
+      </section>
+    )}
     <div className="grid gap-5 lg:grid-cols-2">
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
         <span className="grid size-12 place-items-center rounded-2xl bg-cyan-50 text-cyan-600"><Eye className="size-5" /></span>
@@ -203,7 +266,7 @@ export function PublishSection({ applicationId, builder, dispatch, onPreview }) 
         <span className="grid size-12 place-items-center rounded-2xl bg-indigo-500"><Rocket className="size-5" /></span>
         <h3 className="mt-5 text-xl font-black">Canlıya yayımla</h3>
         <p className="mt-2 text-sm leading-6 text-slate-400">Hazırkı dəyişikliklər yoxlanacaq və uğurlu olduqda canlı saytın yeni versiyası olacaq.</p>
-        <Button className="mt-6" disabled={builder.mutationStatus === "loading"} onClick={() => setConfirmPublish(true)}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
+        <Button className="mt-6" disabled={builder.mutationStatus === "loading" || schemaReadinessBlocked} onClick={() => setConfirmPublish(true)}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
       </section>
     </div>
     {message && <p className={`mt-5 rounded-xl p-4 text-sm font-bold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{message}</p>}

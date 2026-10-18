@@ -176,7 +176,7 @@ export const platformSitesApi = {
 
 export { http };
 export { applicationsApi, builderApi, publishingApi } from "./api/applications";
-export { filesApi, recordsApi, schemaApi } from "./api/data";
+export { filesApi, recordsApi, schemaApi, schemaChangeApi } from "./api/data";
 export { applicationAccessApi } from "./api/access";
 export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";

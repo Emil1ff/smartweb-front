@@ -273,12 +273,17 @@ function StudioContent({
   if (section === "schema")
     return (
       <SchemaDesigner
+        application={application}
+        applicationId={applicationId}
         builder={builder}
         onCreateModel={() => onCreate("model")}
         onCreateField={(modelId) => onCreate({ type: "field", modelId })}
-        onCreateRelation={(modelId) => onCreate({ type: "relation", modelId })}
+        onCreateRelation={(modelId, blockedModelIds = []) =>
+          onCreate({ type: "relation", modelId, blockedModelIds })
+        }
         onDelete={onDelete}
         onExportSql={onExportSql}
+        onRefresh={() => dispatch(bootstrapBuilder(applicationId))}
       />
     );
   if (section === "pages")
@@ -309,6 +314,7 @@ function StudioContent({
         applicationId={applicationId}
         builder={builder}
         dispatch={dispatch}
+        onNavigateSchema={() => onNavigateSection("schema")}
         onPreview={() =>
           window.dispatchEvent(new Event("smartweb:open-preview"))
         }

@@ -1,5 +1,79 @@
 # Smart Front iş jurnalı
 
+## 2026-10-18 — Generic release-safe sxem dəyişikliyi UX-i
+
+- SmartWeb-in generic multi-tenant application builder məlumat modeli üçün real
+  field redaktə səthi əlavə edildi. `required`, `unique`, `indexed`, `searchable`
+  və `sortable` qaydalarının gücləndirilməsi yayımlanmış və ya qeydləri olan
+  modeldə release-safe dəyişiklik planına yönəlir. Client record sayını authority
+  saymır: əvvəl optimistic `PATCH` sınanır, yalnız backend-in
+  `SCHEMA_CHANGE_PLAN_REQUIRED` cavabı plan dialoqunu açır. Buna görə yayımlanmış
+  application daxilindəki boş, draft-only model lazımsız yerə bloklanmır.
+- Propose request backend contract-ına tam versiya bağlıdır:
+  `expectedPublishedVersion`, `expectedDraftRevision`, `expectedModelVersion` və
+  `expectedFieldVersion` flat target constraint-lərlə göndərilir. Backfill
+  default-u üçün “göndərilməyib”, tipli dəyər və explicit JSON `null` fərqləndirilir;
+  default təqdim etmək `required` gücləndirməsində qabaqcadan məcburi deyil —
+  mövcud dəyərlərin kifayət edib-etmədiyinə server validation qərar verir —,
+  ancaq `required` hədəfində explicit `null` UI-dan bloklanır. Dəstəklənən
+  `MULTI_SELECT` default-u yalnız string-lərdən ibarət JSON array kimi parse
+  olunur. System, `RELATION`, `FILE`, `IMAGE` və `MULTIPLE_FILES` sahələri üçün
+  v1 migration planı açılmır; label-only save qorunur. Label və breaking
+  constraint dəyişikliyi eyni request-də qarışdırılmır.
+- `SchemaChangeDialog` serverin authoritative impact, blocker və
+  `allowedActions` nəticələrini göstərir. UI
+  `PROPOSED → VALIDATED → BACKFILLING → READY → ACTIVE/FAILED` gedişini,
+  1–500-lük explicit backfill batch-lərini, retry və non-destructive rollback-u
+  idarə edir. Rollback target constraint/release activation-u dayandırır, daha
+  əvvəl yazılmış etibarlı optional dəyərləri isə məcburi şəkildə silmir.
+- Bir model üçün yalnız bir unresolved plan UX-də qorunur. `FAILED` plan yeni
+  təkliflə üstələnmir; retry və ya rollback tələb olunur. Backend-in active
+  release/populated kimi təsdiqləyib plan tələb etdiyi sahədə constraint
+  zəiflətməsi gələcək dual-schema migration işi kimi açıq bloklanır; draft-only
+  model barədə client özü qərar vermir.
+- Plan state-i `builder.schema_change_plan.*` live event-ləri ilə yenilənir;
+  avtomatik sonsuz polling yoxdur. Plan/source optimistic conflict-i son server
+  snapshot-unu yükləyir və stale əməliyyatın təkrar göndərilməsinə imkan vermir.
+- `VALIDATED` dataset-wide zəmanət kimi göstərilmir. Server
+  `validationComplete=false` qaytardıqda scanned/total və limit ilə bounded
+  preflight xəbərdarlığı görünür; resumable backfill dataset üzrə final authority
+  kimi təqdim edilir. Action xətasının body-si planı daşımadıqda GET ilə son plan
+  yenidən yüklənir, HTTP 200 özü unresolved `FAILED` qaytarsa yaşıl uğur mesajı
+  əvəzinə server failure-i göstərilir.
+- Bütün unresolved statuslarda yalnız affected model-in field/model/relation
+  schema control-ları disable edilir; unrelated modellər və digər Studio
+  bölmələri açıq qalır. Runtime record-write freeze ayrıca və daha dardır:
+  `BACKFILLING`, `READY` və unresolved `FAILED`. Builder-də model/field artıq
+  görünməsə belə plan listindəki identity snapshot-u rollback dialoqunu açır.
+- Publish səthi plan siyahısını serverdən yenidən yoxlamadan publish etmir.
+  `PROPOSED`, `VALIDATED`, `BACKFILLING` və unresolved `FAILED` statusları
+  publish blocker-dir; refresh xətası da fail-closed davranır. `READY` isə blocker
+  deyil və uğurlu publish zamanı backend tərəfindən atomik `ACTIVE` edilir.
+- Plan-list HTTP 200 cavabında canonical `data.plans` array-i yoxdursa payload
+  boş siyahıya çevrilmir; hook error vəziyyətinə keçir, builder və publish
+  fail-closed qalır.
+- Runtime record DELETE çağırışı backend-in concurrency contract-ına uyğun
+  `{ expectedVersion: record.version }` göndərir; stale delete ayrıca aydın
+  version-conflict mesajı göstərir. Mövcud record PATCH contract-ı geriyə
+  uyğun olaraq `{ version }` saxlanılıb.
+- Yeni workflow helper-i strengthening/weakening təsnifatı, plan/publish
+  guard-ları, exact propose body, typed backfill UX parsing-i, impact projection-u
+  və conflict təsnifatını UI-dan ayrı pure funksiyalarla saxlayır. String default-
+  lar trim edilmir və boş TEXT qorunur; numeric/boolean yalnız parse üçün trim
+  edilir, batch ölçüsü yalnız 1–500 aralığında tam ədəd qəbul edir. Yeni səthlər
+  AZ/EN/RU parity və keyboard/screen-reader label-ları ilə tamamlandı.
+
+Yoxlama:
+
+- `npm run test` — 36/36 keçdi.
+- `npm run lint` — uğurlu, 0 xəta.
+- `npm run build` — Vite `8.1.5` ilə 2650 modul uğurla build edildi; yalnız
+  mövcud 500 kB chunk ölçüsü barədə qeyri-bloklayıcı warning qaldı.
+- AZ/EN/RU JSON parse və locale parity — uğurlu, missing/extra `0`.
+- `git diff --check` — təmiz.
+- Bu bölmədəki source yoxlamaları commit/push və production deployment faktı
+  sayılmır; əməliyyat nəticələri ayrıca release qeydi ilə yazılmalıdır.
+
 ## 2026-10-18 — SmartCare randevu əməliyyat axınının sərtləşdirilməsi
 
 - Runtime və Studio randevu səthlərinin fərqli lifecycle qaydaları istifadə etməsi

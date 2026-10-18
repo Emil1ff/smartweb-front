@@ -1,0 +1,91 @@
+name: Frontend CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, tests, locale parity, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run all tests
+        run: npm test
+
+      - name: Verify locale JSON and key parity
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+
+          const locales = ['az', 'en', 'ru'];
+          const collectKeys = (value, locale, path = '') => {
+            if (typeof value === 'string') return [path];
+            if (Array.isArray(value)) {
+              return value.flatMap((child, index) =>
+                collectKeys(child, locale, `${path}.${index}`),
+              );
+            }
+            assert.ok(
+              value && typeof value === 'object',
+              `${locale}:${path || '<root>'} must be an object, array, or string`,
+            );
+            return Object.entries(value).flatMap(([key, child]) =>
+              collectKeys(child, locale, path ? `${path}.${key}` : key),
+            );
+          };
+
+          const keySets = new Map();
+          for (const locale of locales) {
+            const raw = await readFile(`src/i18n/locales/${locale}.json`, 'utf8');
+            const parsed = JSON.parse(raw);
+            const keys = collectKeys(parsed, locale).sort();
+            assert.ok(keys.length > 0, `${locale} locale must not be empty`);
+            assert.equal(new Set(keys).size, keys.length, `${locale} has duplicate leaf keys`);
+            keySets.set(locale, keys);
+          }
+
+          const canonical = keySets.get('az');
+          for (const locale of locales.slice(1)) {
+            assert.deepEqual(
+              keySets.get(locale),
+              canonical,
+              `${locale} locale keys differ from az`,
+            );
+          }
+          console.log(`Locale parity passed for ${locales.join(', ')} (${canonical.length} keys each).`);
+          NODE
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev

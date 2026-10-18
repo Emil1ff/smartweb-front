@@ -5,16 +5,26 @@ import { Modal } from "@/components/ui/Modal";
 import { bootstrapBuilder, createField, createModel, createPage, createPageFromTemplate, createPanel, createRelation } from "@/store/slices/builderSlice";
 import { findRelationForPair } from "../schemaRelations";
 
+const EMPTY_MODEL_IDS = [];
+
 export function CreateResourceDialog({ dialog, applicationId, builder, dispatch, onClose, workspaceId }) {
-  const { type, modelId, panelId: preferredPanelId } = typeof dialog === "string" ? { type: dialog } : dialog;
+  const { type, modelId, panelId: preferredPanelId, blockedModelIds = EMPTY_MODEL_IDS } = typeof dialog === "string" ? { type: dialog } : dialog;
   const sourceModel = builder.models.find((model) => model.id === modelId);
-  const [form, setForm] = useState(() => initialForm(type, builder, sourceModel, preferredPanelId));
+  const [form, setForm] = useState(() => initialForm(type, builder, sourceModel, preferredPanelId, blockedModelIds));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const selectedTemplate = builder.templates.find((item) => item.key === form.templateKey);
   const missingRequiredModel = type === "page" && selectedTemplate?.requiresModel && !form.modelId;
   const missingPanel = type === "page" && !form.panelId;
-  const availableTargets = useMemo(() => builder.models.filter((model) => model.id !== sourceModel?.id && !findRelationForPair(builder.relations, sourceModel?.id, model.id)), [builder.models, builder.relations, sourceModel?.id]);
+  const availableTargets = useMemo(() => {
+    const blocked = new Set(blockedModelIds);
+    return builder.models.filter(
+      (model) =>
+        model.id !== sourceModel?.id &&
+        !blocked.has(model.id) &&
+        !findRelationForPair(builder.relations, sourceModel?.id, model.id),
+    );
+  }, [blockedModelIds, builder.models, builder.relations, sourceModel?.id]);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   function changeName(value) {
@@ -31,6 +41,13 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
     }
     if (missingPanel) {
       setError("Səhifənin yaradılacağı panel seçilməlidir.");
+      return;
+    }
+    if (
+      type === "relation" &&
+      (!sourceModel || !availableTargets.some((model) => model.id === form.targetModelId))
+    ) {
+      setError("Əlaqə üçün dəyişdirilə bilən hədəf cədvəl seçilməlidir.");
       return;
     }
     setSaving(true);
@@ -100,7 +117,7 @@ function RelationFields({ source, availableTargets, form, set }) {
   return <><div className="rounded-xl bg-indigo-50 p-4 text-sm leading-6 text-indigo-800"><b>{source?.name}</b> cədvəlini hansı cədvəllə əlaqələndirmək istədiyinizi seçin. Açarlar sistem tərəfindən avtomatik yaradılacaq.</div><Select label="Əlaqələndiriləcək cədvəl" value={form.targetModelId} options={availableTargets.map((model) => [model.id, model.name])} onChange={(value) => set("targetModelId", value)} />{target && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600"><p className="font-black text-slate-900">Yaranacaq əlaqə</p><p className="mt-2"><code>{source.key}_id</code> xarici açarı ilə <b>{target.name}</b> qeydləri <b>{source.name}</b> qeydinə bağlanacaq.</p></div>}<Select label="Əlaqə tipi" value={form.type} options={[["ONE_TO_ONE", "Bir-bir (1:1)"], ["ONE_TO_MANY", "Bir-çox (1:N)"], ["MANY_TO_MANY", "Çox-çox (N:N)"]]} onChange={(value) => set("type", value)} /><Select label="Əlaqəli qeyd silinəndə" value={form.onDelete} options={[["RESTRICT", "Silməni blokla"], ["SET_NULL", "Əlaqəni boşalt"], ["CASCADE", "Əlaqəli qeydləri də sil"]]} onChange={(value) => set("onDelete", value)} /><Check label="Əlaqə məcburi olsun" checked={form.required} onChange={(value) => set("required", value)} />{form.onDelete === "CASCADE" && <Check label="CASCADE silinməsini təsdiqləyirəm" checked={form.confirmCascade} onChange={(value) => set("confirmCascade", value)} />}</>;
 }
 
-function initialForm(type, builder, model, preferredPanelId) {
+function initialForm(type, builder, model, preferredPanelId, blockedModelIds = EMPTY_MODEL_IDS) {
   if (type === "model") return { key: "", name: "", pluralName: "", ownershipMode: "SHARED", fields: [] };
   if (type === "panel") return { key: "", name: "", slug: "", layoutType: "SIDEBAR" };
   if (type === "page") {
@@ -109,8 +126,9 @@ function initialForm(type, builder, model, preferredPanelId) {
       : builder.panels.find((panel) => panel.isDefault)?.id ?? builder.panels[0]?.id ?? "";
     return { panelId, name: "", key: "", slug: "", type: "CUSTOM", isHome: false, templateKey: "blank", modelId: builder.models[0]?.id ?? "" };
   }
-  if (type === "field") return { key: "", label: "", type: "TEXT", required: false, unique: false, searchable: true, sortable: true };
-  const targets = builder.models.filter((item) => item.id !== model?.id && !findRelationForPair(builder.relations, model?.id, item.id));
+  if (type === "field") return { key: "", label: "", type: "TEXT", required: false, unique: false, searchable: false, sortable: false };
+  const blocked = new Set(blockedModelIds);
+  const targets = builder.models.filter((item) => item.id !== model?.id && !blocked.has(item.id) && !findRelationForPair(builder.relations, model?.id, item.id));
   return { targetModelId: targets[0]?.id ?? "", type: "ONE_TO_MANY", onDelete: "RESTRICT", required: false, confirmCascade: false };
 }
 

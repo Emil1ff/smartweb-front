@@ -647,6 +647,129 @@
     "approve": "Approve sign in",
     "deny": "Deny sign in"
   },
+  "schemaChange": {
+    "dialog": {
+      "title": "Safe schema change",
+      "description": "Apply constraint changes to {{field}} in {{model}} through a controlled workflow."
+    },
+    "field": {
+      "title": "Edit {{field}}",
+      "description": "Change field rules for the {{model}} table.",
+      "label": "Display label",
+      "editAria": "Edit the {{field}} field",
+      "immutableType": "The field type is not changed by this workflow: {{type}}",
+      "constraints": "Constraints and query capabilities",
+      "safetyHint": "A stronger rule over existing records is validated and applied in controlled batches through a change plan.",
+      "systemConstraintsImmutable": "System field rules are protected by the platform; only the display label can be changed here.",
+      "planUnsupported": "Data-migration plans are not yet supported for {{type}} or system fields. Existing rules were not changed.",
+      "saveLabelSeparately": "A label change and a stronger rule cannot be submitted together. Save only the label first, then change the rule separately.",
+      "weakeningUnsupported": "Weakening these rules on a published or populated field is not supported yet: {{constraints}}. It requires a future dual-schema migration workflow.",
+      "versionConflict": "The field changed in another window. The latest schema was loaded; close this dialog and reopen the field."
+    },
+    "constraint": {
+      "required": "Required",
+      "unique": "Unique",
+      "indexed": "Indexed",
+      "searchable": "Searchable",
+      "sortable": "Sortable"
+    },
+    "status": {
+      "proposed": "Proposed",
+      "validated": "Validated",
+      "backfilling": "Backfilling",
+      "ready": "Ready",
+      "active": "Active",
+      "failed": "Failed",
+      "rolled_back": "Rolled back",
+      "cancelled": "Cancelled"
+    },
+    "progressLabel": "Schema change progress",
+    "loading": "Loading the change plan...",
+    "serverAuthority": "The initial check shown here is informational. The server revalidates uniqueness and other rules after each batch; only ACTIVE means the change has been applied.",
+    "targetTitle": "Strengthened rules",
+    "targetExisting": "The target rules for this plan are stored by the server.",
+    "impact": {
+      "title": "Impact summary",
+      "total": "Total records",
+      "affected": "Affected",
+      "duplicates": "Duplicates",
+      "processed": "Processed",
+      "remaining": "Remaining"
+    },
+    "preflight": {
+      "boundedTitle": "The preflight did not cover the full dataset",
+      "boundedDescription": "The server scanned {{scanned}} of {{total}} records (limit {{limit}}). This is only a preflight; the resumable backfill and server dataset checks are authoritative."
+    },
+    "freeze": {
+      "title": "Affected table schemas are frozen",
+      "description": "{{count}} table has an unresolved schema plan. From PROPOSED through READY/FAILED, only those tables' field, table, and relation mutations stay disabled until the plan is completed, published, or rolled back.",
+      "modelHint": "{{model}} has a {{status}} schema plan. Field, table, and relation changes for this table are disabled until the plan is resolved.",
+      "badge": "Schema frozen"
+    },
+    "blockers": "Server blockers",
+    "blocker": {
+      "MISSING_REQUIRED": "Some records are missing a required value",
+      "UNSUPPORTED_VALUES": "Some values do not match the field type",
+      "DUPLICATE_VALUES": "Duplicate values violate the unique rule"
+    },
+    "failedTitle": "The plan failed",
+    "failedFallback": "The server could not complete this stage.",
+    "failedResolution": "Retry or roll back this plan before proposing another one.",
+    "batchSize": "Records per operation",
+    "batchHint": "Processes 1–500 records. The next batch starts only after your explicit action.",
+    "backfill": {
+      "title": "Explicit default for existing records",
+      "description": "Omitting a default is allowed: validation passes if existing records are already filled and marks the plan FAILED if values are missing. Omitting a default and sending JSON null are different choices.",
+      "mode": "Default mode",
+      "none": "Do not send a default",
+      "value": "Send a typed value",
+      "null": "Send explicit JSON null",
+      "input": "Default value ({{type}})",
+      "arrayHint": "Enter a JSON string array, for example: [\"one\",\"two\"]",
+      "nullWarning": "JSON null will be sent explicitly. A required target cannot pass server validation with this choice."
+    },
+    "rollbackConfirm": "Roll back this schema change plan? Values already written by backfill may remain as valid optional data, but the target constraints and release will not activate.",
+    "action": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "saving": "Saving...",
+      "review": "Review change",
+      "creating": "Creating plan...",
+      "createPlan": "Create plan",
+      "validate": "Validate on server",
+      "startBackfill": "Start backfill",
+      "continueBackfill": "Process next batch",
+      "retry": "Retry",
+      "rollback": "Roll back",
+      "reload": "Reload"
+    },
+    "message": {
+      "created": "The change plan was created.",
+      "reloaded": "The latest server version was loaded.",
+      "conflict": "The plan changed in another operation. The latest version was loaded; review it before continuing.",
+      "sourceConflict": "The source schema version changed. The latest data was loaded; close this dialog and reopen the field.",
+      "backfillInvalid": "The default cannot be converted to {{type}}. The server still performs the authoritative validation.",
+      "batchInvalid": "The batch size must be a whole number from 1 through 500.",
+      "releaseVersionMissing": "A release, draft, model or field version is missing. Reload Studio.",
+      "modelPlanExists": "This table already has an unfinished plan. Complete or roll back that plan first.",
+      "validateDone": "Server validation completed.",
+      "backfillDone": "This batch was processed by the server and the latest status was loaded.",
+      "retryDone": "The plan was retried on the server.",
+      "rollbackDone": "The plan was rolled back."
+    },
+    "publish": {
+      "blockedTitle": "Publishing is blocked by a schema change",
+      "blockedDescription": "There are {{count}} unfinished or incompatible schema plans. Each must become READY/ACTIVE or be rolled back.",
+      "readyTitle": "The schema change is ready to publish",
+      "readyDescription": "{{count}} plan is READY and will become ACTIVE with the next successful publish.",
+      "unknownTitle": "Schema publish readiness could not be confirmed",
+      "unknownDescription": "Publishing is not considered safe until change plans are verified with the server. Reload them and try again.",
+      "checkingTitle": "Checking schema publish readiness",
+      "checking": "Checking schema change plans with the server...",
+      "openSchema": "Open data model",
+      "planFallback": "Schema plan"
+    }
+  },
   "privacyPolicy": {
     "title": "Privacy policy",
     "paragraph1": "SmartWeb processes account, security session and user-created platform data to provide the service and protect the account. Passwords are never stored in plain text.",
