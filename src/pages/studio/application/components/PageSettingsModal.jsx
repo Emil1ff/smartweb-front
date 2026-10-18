@@ -70,7 +70,7 @@ export function PageSettingsModal({
             onChange={(value) => set("name", value)}
           />
           <Field
-            hint="Məsələn: randevular"
+            hint="Məsələn: sifarişlər"
             label="URL adı"
             maxLength={80}
             value={form.slug}
@@ -116,7 +116,7 @@ export function PageSettingsModal({
         />
         {form.visibility === "PERMISSIONS" && (
           <Field
-            hint="Kodları vergüllə ayırın. Məsələn: appointment.View, patient.View"
+            hint="Kodları vergüllə ayırın. Məsələn: order.View, customer.View"
             label="Permission kodları"
             value={form.permissionCodes}
             onChange={(value) => set("permissionCodes", value)}

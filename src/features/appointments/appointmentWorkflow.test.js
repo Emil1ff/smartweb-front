@@ -151,9 +151,15 @@ test("keeps every terminal appointment immutable", () => {
 });
 
 test("shows the customer to managers and provider to participants", () => {
-  const appointment = { customer: { id: "patient" }, provider: { id: "doctor" } };
-  assert.equal(appointmentDisplayMember(appointment, true).id, "patient");
-  assert.equal(appointmentDisplayMember(appointment, false).id, "doctor");
+  const appointment = {
+    customer: { id: "customer" },
+    provider: { id: "service-provider" },
+  };
+  assert.equal(appointmentDisplayMember(appointment, true).id, "customer");
+  assert.equal(
+    appointmentDisplayMember(appointment, false).id,
+    "service-provider",
+  );
 });
 
 test("authorizes appointment actions per participant instead of global role", () => {
@@ -217,7 +223,6 @@ test("requires the current appointment config and panels to match the release", 
       cancellationWindowMinutes: 120,
       checkInEarlyMinutes: 30,
       checkInLateMinutes: 30,
-      requireCareRelationship: false,
     },
   };
 
@@ -228,6 +233,27 @@ test("requires the current appointment config and panels to match the release", 
       publishedCapability,
     }),
     "READY",
+  );
+  assert.equal(
+    appointmentRuntimeAlignment({
+      application,
+      installation: {
+        ...installation,
+        config: {
+          ...installation.config,
+          extensionMetadata: { mode: "legacy" },
+        },
+      },
+      publishedCapability: {
+        ...publishedCapability,
+        manifest: {
+          ...publishedCapability.manifest,
+          extensionMetadata: { mode: "retired" },
+        },
+      },
+    }),
+    "READY",
+    "unrelated extension metadata must not block the appointment runtime",
   );
   assert.equal(
     appointmentRuntimeAlignment({

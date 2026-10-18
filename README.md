@@ -10,10 +10,17 @@ məhsul daxilində saxlayır:
 - layihə sahibinin no-code Builder Studio-su;
 - yaradılmış sistemlərin panel və rol əsaslı canlı runtime-ı.
 
-SmartCare platformanın öz kimliyi deyil; ehtiyac olduqda application-a quraşdırılan
-optional domain capability paketidir. SmartWeb-in nüvəsi hospital və ya klinika
-məhsuluna bağlanmır və fərqli biznes sahələri üçün eyni generic builder,
-tenant-authority və runtime qatlarını təqdim edir.
+SmartWeb heç bir sabit biznes vertikalına bağlanmır. Eyni platforma xidmət,
+ticarət, təhsil, logistika, daxili əməliyyatlar və sonradan yaranacaq digər
+istiqamətlər üçün kod yazmadan sistem qurmağa imkan verir. Məhsul nüvəsi generic
+builder, tenant authority, versiyalı capability və yayımlanmış runtime qatlarından
+ibarətdir; sahəyə xas termin və workflow-lar nüvənin kimliyinə çevrilməməlidir.
+
+Əvvəllər frontendə birbaşa daxil edilmiş SmartCare klinik profili və care-team
+səthləri decommission edilib. Ümumi `scheduling.appointments` capability-si
+klinikadan asılı olmayan rezervasiya/təqvim imkanı kimi saxlanılıb. Gələcəkdə hər
+hansı sahəyə xas həll yalnız ayrıca, quraşdırılan və nüvədən təcrid edilmiş modul
+contract-ı ilə əlavə olunmalıdır.
 
 ## Lokal başlatma
 

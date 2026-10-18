@@ -19,7 +19,7 @@ export const fallbackMarketingContent = {
     primaryLabel: "Pulsuz başlayın — kart tələb olunmur",
     secondaryLabel: "Necə işlədiyini görün",
     trustLabel: "Yeni nəsil məhsullar quran komandalar üçün",
-    trustItems: ["Startaplar", "Agentliklər", "Klinikalar", "Təhsil", "Daşınmaz əmlak", "SaaS"],
+    trustItems: ["Startaplar", "Agentliklər", "Xidmət biznesləri", "Təhsil", "Daşınmaz əmlak", "SaaS"],
   },
   dashboard: {
     title: "SmartWeb Studio",

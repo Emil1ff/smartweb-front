@@ -181,7 +181,6 @@ export { applicationAccessApi } from "./api/access";
 export { applicationSystemApi } from "./api/system";
 export { landingApi } from "./api/landing";
 export { capabilitiesApi } from "./api/capabilities";
-export { smartCareApi } from "./api/smartCare";
 export { platformCapabilitiesApi } from "./api/platform-capabilities";
 export {
   accountBillingApi,

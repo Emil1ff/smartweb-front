@@ -9,7 +9,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -67,7 +66,6 @@ export function CapabilitiesSection({
   const resourcesAreScoped = resources.applicationId === applicationId;
   const access = resourcesAreScoped ? resources.access : null;
   const roles = resourcesAreScoped ? resources.roles : [];
-  const members = resourcesAreScoped ? resources.members : [];
   const accessReady = resourcesAreScoped && resources.status === "succeeded";
   const isApplicationOwner = accessReady && access?.isOwner === true;
   const canManageLifecycle = ["ROOT", "OWNER", "ADMIN"].includes(
@@ -306,11 +304,7 @@ export function CapabilitiesSection({
           application={application}
           applicationId={applicationId}
           installation={managedAppointment}
-          members={isApplicationOwner ? members : []}
           onClose={() => setManagedAppointmentId(null)}
-          onInstallationUpdated={() =>
-            dispatch(bootstrapCapabilities(applicationId)).unwrap()
-          }
         />
       )}
       {confirmUninstall && (
@@ -470,7 +464,6 @@ function InstallCapabilityModal({
   onClose,
   onSubmit,
 }) {
-  const { t } = useTranslation();
   const [panelIds, setPanelIds] = useState([]);
   const [roleIds, setRoleIds] = useState([]);
   const [defaultFormat, setDefaultFormat] = useState("CSV");
@@ -486,7 +479,6 @@ function InstallCapabilityModal({
   const [slotMinutes, setSlotMinutes] = useState(30);
   const [cancellationWindowMinutes, setCancellationWindowMinutes] =
     useState(120);
-  const [requireCareRelationship, setRequireCareRelationship] = useState(false);
   const reportsExport = capability.key === "analytics.reports-export";
   const applicationSearch = capability.key === "search.application-search";
   const appointments = capability.key === "scheduling.appointments";
@@ -558,7 +550,6 @@ function InstallCapabilityModal({
                     cancellationWindowMinutes: Number(
                       cancellationWindowMinutes,
                     ),
-                    requireCareRelationship,
                   },
                 }
               : {}),
@@ -629,14 +620,14 @@ function InstallCapabilityModal({
             </div>
             <ChoiceGroup
               title="Xidmət göstərən rollar"
-              help="Məsələn: Həkim, müəllim və ya məsləhətçi."
+              help="Məsələn: xidmət əməkdaşı, müəllim və ya məsləhətçi."
               items={roles.filter((role) => !customerRoleIds.includes(role.id))}
               selected={providerRoleIds}
               onToggle={(id) => toggle(providerRoleIds, setProviderRoleIds, id)}
             />
             <ChoiceGroup
               title="Rezervasiya edən rollar"
-              help="Məsələn: Pasiyent, tələbə və ya müştəri."
+              help="Məsələn: müştəri, tələbə və ya tədbir iştirakçısı."
               items={roles.filter((role) => !providerRoleIds.includes(role.id))}
               selected={customerRoleIds}
               onToggle={(id) => toggle(customerRoleIds, setCustomerRoleIds, id)}
@@ -683,24 +674,6 @@ function InstallCapabilityModal({
                 />
               </label>
             </div>
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
-              <input
-                checked={requireCareRelationship}
-                className="mt-1"
-                onChange={(event) =>
-                  setRequireCareRelationship(event.target.checked)
-                }
-                type="checkbox"
-              />
-              <span>
-                <strong className="block text-sm text-slate-950">
-                  {t("smartCare.protection.installLabel")}
-                </strong>
-                <small className="mt-1 block leading-5 text-slate-600">
-                  {t("smartCare.protection.installHelp")}
-                </small>
-              </span>
-            </label>
           </fieldset>
         )}
         {reportsExport && (

@@ -1,10 +1,44 @@
 # Smart Front iş jurnalı
 
+## 2026-10-18 — Vertikal-agnostik məhsul sərhədi və SmartCare decommission
+
+- Məhsul qərarı dəqiqləşdirildi: SmartWeb hospital, klinika və ya başqa sabit
+  sahəyə yönəlmiş hazır sistem deyil. İstifadəçi kod yazmadan müxtəlif biznes
+  istiqamətləri üçün sistem yaradır; buna görə core UI və nüvə contract-ları
+  yalnız generic builder, tenant, capability və runtime anlayışlarını daşıyır.
+- Frontendə birbaşa yerləşdirilmiş SmartCare identity kataloqu, pasiyent/həkim
+  profilləri və care-team idarəetmə səthi çıxarıldı. Onlara aid API client/export,
+  feature helper/test və AZ/EN/RU `smartCare` locale namespace-i də silindi; Studio
+  artıq həmin domain endpoint-lərini çağırmır.
+- `scheduling.appointments` qorundu, amma sahədən asılı olmayan rezervasiya və
+  təqvim capability-si kimi ayrıldı. Quraşdırma payload-ı və runtime uyğunluq
+  müqayisəsi `requireCareRelationship` kimi klinik extension config-inə bağlı
+  deyil; yalnız appointment-in öz timezone, slot, cancellation və check-in
+  contract-ını müqayisə edir.
+- Appointment manager-in runtime gate mətnləri `runtime.appointments` namespace-inə
+  köçürüldü. AI builder nümunəsi, page slug/permission nümunələri, capability rol
+  izahları, marketing auditoriyası və appointment status mətnləri neytral biznes
+  dili ilə yeniləndi.
+- Aşağıdakı SmartCare qeydləri əvvəlki buraxılışların tarixi sübutudur və cari
+  məhsul istiqamətini ifadə etmir. Yeni domain workflow-u yalnız ayrıca,
+  quraşdırılan və core-dan təcrid edilən modul sərhədi ilə geri əlavə oluna bilər.
+
+Yoxlama:
+
+- `npm run test` — 54/54 keçdi; appointment fokus dəsti ayrıca 14/14 keçdi.
+- `npm run lint` — uğurlu, 0 xəta.
+- `npm run build` — Vite `8.1.5` ilə 2652 modul uğurla build edildi; yalnız
+  mövcud 500 kB `AuthScene` chunk warning-i qaldı.
+- AZ/EN/RU locale parse və açar pariteti — hər dildə 636 açar, fərq 0.
+- Source və production bundle üzrə SmartCare/klinik termin contract scan-i —
+  təmiz; `npm audit --omit=dev` — 0 vulnerability; `git diff --check` — təmiz.
+
 ## 2026-10-18 — Generic workspace komanda və sahiblik lifecycle UX-i
 
 - SmartWeb-in məhsul sərhədi generic multi-tenant application builder kimi
-  qorundu; SmartCare ayrıca optional capability paketidir və bu iş platformanın
-  workspace/team authority qatını tamamlayır.
+  qorundu; bu iş platformanın workspace/team authority qatını tamamlayır. Həmin
+  release zamanı optional capability kimi təqdim edilən SmartCare prototipi
+  cari source-da decommission edilib və runtime deyil.
 - İş sahəsi kartına yalnız authoritative `ROOT/OWNER/ADMIN` rolları üçün komanda
   idarəetmə səthi qoşuldu. `MEMBER` artıq backend-in rədd edəcəyi redaktə/silmə
   əməlini görmür; workspace silmə/bərpa yalnız `ROOT/OWNER`, identity redaktəsi

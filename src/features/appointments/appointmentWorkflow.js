@@ -131,7 +131,6 @@ function normalizeAppointmentConfig(config = {}) {
     cancellationWindowMinutes: integerOr(config.cancellationWindowMinutes, 120),
     checkInEarlyMinutes: integerOr(config.checkInEarlyMinutes, 30),
     checkInLateMinutes: integerOr(config.checkInLateMinutes, 30),
-    requireCareRelationship: config.requireCareRelationship === true,
   };
 }
 

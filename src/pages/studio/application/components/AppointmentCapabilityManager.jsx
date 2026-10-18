@@ -2,7 +2,6 @@ import {
   CalendarClock,
   Check,
   Clock3,
-  HeartPulse,
   Power,
   RefreshCw,
   UserCheck,
@@ -32,7 +31,6 @@ import {
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
 import { capabilitiesApi, publishingApi } from "@/services/api";
 import { liveMatchesApplication, liveTypeStartsWith } from "@/utils/liveEvents";
-import { SmartCareIdentityManager } from "./SmartCareIdentityManager";
 
 const dateLocales = { az: "az-AZ", en: "en-US", ru: "ru-RU" };
 const noPanelIds = [];
@@ -51,8 +49,6 @@ export function AppointmentCapabilityManager({
   application,
   applicationId,
   installation,
-  members,
-  onInstallationUpdated,
   onClose,
 }) {
   const { t } = useTranslation();
@@ -83,11 +79,6 @@ export function AppointmentCapabilityManager({
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [currentTime, setCurrentTime] = useState(() => Date.now());
-  const [activeTab, setActiveTab] = useState(
-    installation.status === "ACTIVE" || access?.isOwner !== true
-      ? "appointments"
-      : "smartcare",
-  );
   const [pendingTransition, setPendingTransition] = useState(null);
   const runtimePrerequisitesReady =
     (application.publishedVersion ?? 0) > 0 &&
@@ -121,7 +112,6 @@ export function AppointmentCapabilityManager({
   const publishedCapability = runtimeSnapshot.capability;
   const runtimeStatus = runtimeSnapshot.status;
   const runtimeError = runtimeSnapshot.error;
-  const canManageSmartCare = access?.isOwner === true;
   const runtimeAlignment = appointmentRuntimeAlignment({
     application,
     installation,
@@ -371,10 +361,6 @@ export function AppointmentCapabilityManager({
     () => providers.find((provider) => provider.id === providerMembershipId),
     [providerMembershipId, providers],
   );
-  const visibleTab =
-    activeTab === "smartcare" && canManageSmartCare
-      ? "smartcare"
-      : "appointments";
 
   const mutate = async (operation, successMessage = "") => {
     setBusy(true);
@@ -517,68 +503,20 @@ export function AppointmentCapabilityManager({
       size="extraWide"
     >
       <div
-        aria-label={t("smartCare.tabs.label", { lng: language })}
-        className="flex gap-2 border-b border-slate-100 px-5 py-3 sm:px-6"
-        role="group"
+        aria-label={t("runtime.appointments.managerRegionLabel", {
+          lng: language,
+        })}
+        id="appointment-manager-panel"
+        role="region"
       >
-        <button
-          aria-controls="appointment-manager-panel"
-          aria-pressed={visibleTab === "appointments"}
-          className={`rounded-xl px-4 py-2 text-sm font-black transition ${
-            visibleTab === "appointments"
-              ? "bg-indigo-600 text-white"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          } disabled:cursor-not-allowed disabled:opacity-50`}
-          id="appointment-manager-tab"
-          onClick={() => setActiveTab("appointments")}
-          type="button"
-        >
-          <CalendarClock className="mr-2 inline size-4" />
-          {t("smartCare.tabs.appointments", { lng: language })}
-        </button>
-        {canManageSmartCare && (
-          <button
-            aria-controls="smartcare-identity-panel"
-            aria-pressed={visibleTab === "smartcare"}
-            className={`rounded-xl px-4 py-2 text-sm font-black transition ${
-              visibleTab === "smartcare"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-            id="smartcare-identity-tab"
-            onClick={() => setActiveTab("smartcare")}
-            type="button"
-          >
-            <HeartPulse className="mr-2 inline size-4" />
-            {t("smartCare.tabs.identities", { lng: language })}
-          </button>
-        )}
-      </div>
-      {visibleTab === "smartcare" ? (
-        <div
-          aria-labelledby="smartcare-identity-tab"
-          id="smartcare-identity-panel"
-          role="region"
-        >
-          <SmartCareIdentityManager
-            applicationId={applicationId}
-            installation={installation}
-            members={members}
-            onInstallationUpdated={onInstallationUpdated}
-          />
-        </div>
-      ) : (
-        <div
-          aria-labelledby="appointment-manager-tab"
-          id="appointment-manager-panel"
-          role="region"
-        >
           {!runtimeReady ? (
             <div className="grid min-h-80 place-items-center p-6 text-center sm:p-10">
               <div className="max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
                 <Clock3 className="mx-auto size-9 text-amber-600" />
                 <h3 className="mt-3 font-black text-amber-950">
-                  {t("smartCare.runtimeGate.title", { lng: language })}
+                  {t("runtime.appointments.runtimeGate.title", {
+                    lng: language,
+                  })}
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-amber-900">
                   {t(
@@ -861,7 +799,6 @@ export function AppointmentCapabilityManager({
             </>
           )}
         </div>
-      )}
       {pendingTransition && (
         <ConfirmDialog
           busy={busy}
@@ -1123,18 +1060,20 @@ function runtimeGateTranslationKey({
   runtimeAlignment,
   runtimeStatus,
 }) {
-  if (runtimeStatus === "loading") return "smartCare.runtimeGate.loading";
-  if (runtimeStatus === "failed") return "smartCare.runtimeGate.unavailable";
+  if (runtimeStatus === "loading")
+    return "runtime.appointments.runtimeGate.loading";
+  if (runtimeStatus === "failed")
+    return "runtime.appointments.runtimeGate.unavailable";
   if (runtimeAlignment === "UNPUBLISHED")
-    return "smartCare.runtimeGate.unpublished";
+    return "runtime.appointments.runtimeGate.unpublished";
   if (
     runtimeAlignment === "APPLICATION_INACTIVE" ||
     runtimeAlignment === "INSTALLATION_INACTIVE"
   )
-    return "smartCare.runtimeGate.inactive";
+    return "runtime.appointments.runtimeGate.inactive";
   if (!canManageAvailability)
-    return "smartCare.runtimeGate.accessRequired";
-  return "smartCare.runtimeGate.publishChanges";
+    return "runtime.appointments.runtimeGate.accessRequired";
+  return "runtime.appointments.runtimeGate.publishChanges";
 }
 
 function memberName(member) {

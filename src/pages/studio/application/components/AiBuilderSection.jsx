@@ -134,7 +134,7 @@ export function AiBuilderSection({ applicationId, builder, dispatch }) {
         <section className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50 p-8 text-center shadow-sm">
           <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200"><Sparkles className="size-7" /></span>
           <h3 className="mt-5 text-2xl font-black">İlk AI layihələndirməsini başladın</h3>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Məsələn: “Klinika üçün həkim, pasiyent və randevu idarəetmə sistemi qurmaq istəyirəm.”</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Məsələn: “Xidmət komandası üçün müştəri, sifariş və tapşırıq idarəetmə sistemi qurmaq istəyirəm.”</p>
           <Button className="mt-6" onClick={createSession}><MessageSquarePlus className="size-4" /> Yeni söhbət</Button>
         </section>
       ) : (
