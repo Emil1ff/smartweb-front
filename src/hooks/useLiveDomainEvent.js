@@ -7,8 +7,11 @@ import { useEffect, useRef } from "react";
 export function useLiveDomainEvent(match, onMatch, debounceMs = 220) {
   const matchRef = useRef(match);
   const onMatchRef = useRef(onMatch);
-  matchRef.current = match;
-  onMatchRef.current = onMatch;
+
+  useEffect(() => {
+    matchRef.current = match;
+    onMatchRef.current = onMatch;
+  }, [match, onMatch]);
 
   useEffect(() => {
     let timer;

@@ -29,11 +29,6 @@ const LandingPreviewRuntimePage = lazy(() =>
     default: module.LandingPreviewRuntimePage,
   })),
 );
-const LandingPublishedAccessGate = lazy(() =>
-  import("@/pages/landing-runtime").then((module) => ({
-    default: module.LandingPublishedAccessGate,
-  })),
-);
 const PublicSiteEntry = lazy(() =>
   import("@/pages/landing-runtime").then((module) => ({
     default: module.PublicSiteEntry,

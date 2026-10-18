@@ -10,6 +10,7 @@ import { safeLandingImage } from "@/features/landing/landingComponents";
 import { landingApi } from "@/services/api";
 import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
 import {
+  createLandingRuntimeRequestKey,
   loadHostedLanding,
   loadLandingPreview,
   loadPublishedLanding,
@@ -18,6 +19,8 @@ import {
   bootstrapBuilder,
   publishApplication,
 } from "@/store/slices/builderSlice";
+
+const EMPTY_LANDING_RUNTIME = Object.freeze({ status: "idle" });
 
 export function LandingPreviewRuntimePage() {
   const { lang, previewToken, pageSlug } = useParams();
@@ -338,7 +341,19 @@ function LandingRuntime({
   const navigate = useNavigate();
   const language = useSelector((state) => state.ui.language);
   const accessToken = useSelector((state) => state.auth.tokens?.accessToken);
-  const runtime = useSelector((state) => state.landing.runtime);
+  const runtimeState = useSelector((state) => state.landing.runtime);
+  const requestedLanguage = routeLanguage ?? language;
+  const expectedRequestKey = createLandingRuntimeRequestKey({
+    mode,
+    applicationId: explicitApplicationId,
+    previewToken,
+    pageSlug,
+    language: requestedLanguage,
+  });
+  const runtime =
+    runtimeState.requestKey === expectedRequestKey
+      ? runtimeState
+      : EMPTY_LANDING_RUNTIME;
   const [publishState, setPublishState] = useState({
     status: "idle",
     message: "",
@@ -347,30 +362,35 @@ function LandingRuntime({
   const trackedViewRef = useRef("");
 
   useEffect(() => {
+    let request;
     if (mode === "preview")
-      dispatch(
+      request = dispatch(
         loadLandingPreview({
           previewToken,
           pageSlug,
-          language: routeLanguage,
+          language: requestedLanguage,
         }),
       );
     else if (mode === "published")
-      dispatch(
+      request = dispatch(
         loadPublishedLanding({
           applicationId: explicitApplicationId,
           pageSlug,
+          language: requestedLanguage,
         }),
       );
-    else dispatch(loadHostedLanding({ pageSlug }));
+    else
+      request = dispatch(
+        loadHostedLanding({ pageSlug, language: requestedLanguage }),
+      );
+    return () => request?.abort();
   }, [
     dispatch,
     explicitApplicationId,
-    language,
     mode,
     pageSlug,
     previewToken,
-    routeLanguage,
+    requestedLanguage,
   ]);
 
   useLandingDocumentMeta(runtime);
@@ -466,7 +486,7 @@ function LandingRuntime({
     navigate(livePath, { replace: true });
   }
 
-  if (runtime.status === "loading" || runtime.mode !== mode)
+  if (!["succeeded", "failed"].includes(runtime.status))
     return <RuntimeState title={t("runtime.landing.preparing")} type="loading" />;
   if (runtime.status === "failed") {
     return (
@@ -530,13 +550,13 @@ function LandingRuntime({
 
 function createAuthHref(mode, applicationId, publicSiteSlug) {
   return (authMode) => {
-    if (!applicationId || mode === "preview") return "#";
+    if (!applicationId) return "#";
     const base =
       mode === "hosted"
         ? "/portal"
         : publicSiteSlug
-          ? `/sites/${encodeURIComponent(publicSiteSlug)}`
-          : `/app/${applicationId}`;
+          ? `/sites/${encodeURIComponent(publicSiteSlug)}/admin`
+          : `/app/${encodeURIComponent(applicationId)}`;
     return `${base}?auth=${authMode === "register" ? "register" : "login"}`;
   };
 }

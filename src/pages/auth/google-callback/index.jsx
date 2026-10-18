@@ -22,6 +22,13 @@ export function GoogleCallback() {
     started.current = true;
     dispatch(exchangeGoogleLogin(ticket)).then((result) => {
       if (exchangeGoogleLogin.fulfilled.match(result)) {
+        if (result.payload.requiresTwoFactor) {
+          navigate("/auth/two-factor", {
+            replace: true,
+            state: returnPath ? { from: returnPath } : undefined,
+          });
+          return;
+        }
         const destination = returnPath ?? getFirstActivePath(routes, result.payload.user);
         clearAuthReturnPath();
         navigate(destination, { replace: true });

@@ -21,6 +21,7 @@ import { PageState } from "@/components/ui/PageState";
 import { publishApplication } from "@/store/slices/builderSlice";
 import { logoutUser } from "@/store/slices/authSlice";
 import {
+  createRuntimeRequestKey,
   loadHostedRuntime,
   loadPreview,
   loadPublishedRuntime,
@@ -88,18 +89,42 @@ function RuntimePage({
   const user = useSelector((state) => state.auth.user);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [publishError, setPublishError] = useState("");
+  const expectedRequestKey = createRuntimeRequestKey({
+    mode,
+    applicationId,
+    previewToken,
+    panelSlug,
+    pageSlug,
+    language: lang,
+  });
+  const runtimeIsCurrent = runtime.requestKey === expectedRequestKey;
 
   useEffect(() => {
+    let request;
     if (mode === "preview")
-      dispatch(loadPreview({ previewToken, panelSlug, pageSlug }));
+      request = dispatch(
+        loadPreview({ previewToken, panelSlug, pageSlug, language: lang }),
+      );
     else if (mode === "hosted")
-      dispatch(loadHostedRuntime({ panelSlug, pageSlug }));
-    else dispatch(loadPublishedRuntime({ applicationId, panelSlug, pageSlug }));
-  }, [applicationId, dispatch, mode, pageSlug, panelSlug, previewToken]);
+      request = dispatch(
+        loadHostedRuntime({ panelSlug, pageSlug, language: lang }),
+      );
+    else
+      request = dispatch(
+        loadPublishedRuntime({
+          applicationId,
+          panelSlug,
+          pageSlug,
+          language: lang,
+        }),
+      );
+    return () => request?.abort();
+  }, [applicationId, dispatch, lang, mode, pageSlug, panelSlug, previewToken]);
 
-  const data = runtime.bootstrap;
+  const runtimeStatus = runtimeIsCurrent ? runtime.status : "loading";
+  const data = runtimeIsCurrent ? runtime.bootstrap : null;
   const application = data?.application;
-  const currentRoute = runtime.route;
+  const currentRoute = runtimeIsCurrent ? runtime.route : null;
   const activePanel =
     data?.panels?.find((panel) => panel.id === currentRoute?.panel?.id) ??
     data?.panels?.[0];
@@ -162,13 +187,13 @@ function RuntimePage({
     );
   }
 
-  if (runtime.status === "loading" && !data)
+  if (!["succeeded", "failed"].includes(runtimeStatus))
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
         <PageState type="loading" title={t("runtime.app.preparing", { lng: lang })} />
       </main>
     );
-  if (runtime.status === "failed")
+  if (runtimeStatus === "failed")
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
         <PageState
@@ -177,12 +202,30 @@ function RuntimePage({
           description={runtime.error?.message}
           onAction={() =>
             mode === "preview"
-              ? dispatch(loadPreview({ previewToken, panelSlug, pageSlug }))
-              : mode === "hosted"
-                ? dispatch(loadHostedRuntime({ panelSlug, pageSlug }))
-              : dispatch(
-                  loadPublishedRuntime({ applicationId, panelSlug, pageSlug }),
+              ? dispatch(
+                  loadPreview({
+                    previewToken,
+                    panelSlug,
+                    pageSlug,
+                    language: lang,
+                  }),
                 )
+              : mode === "hosted"
+                ? dispatch(
+                    loadHostedRuntime({
+                      panelSlug,
+                      pageSlug,
+                      language: lang,
+                    }),
+                  )
+              : dispatch(
+                    loadPublishedRuntime({
+                      applicationId,
+                      panelSlug,
+                      pageSlug,
+                      language: lang,
+                    }),
+                  )
           }
           actionLabel={t("runtime.app.retry", { lng: lang })}
         />

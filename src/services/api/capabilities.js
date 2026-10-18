@@ -68,6 +68,11 @@ export const capabilitiesApi = {
       withQuery(`${appointmentBase(language, applicationId)}/appointments`, query),
       { token, signal },
     ),
+  appointmentSlots: (language, token, applicationId, query, signal) =>
+    http(withQuery(`${appointmentBase(language, applicationId)}/slots`, query), {
+      token,
+      signal,
+    }),
   appointmentCreateAvailability: (
     language,
     token,
@@ -102,6 +107,21 @@ export const capabilitiesApi = {
         panelId,
       }),
       { method: "POST", token, body },
+    ),
+  appointmentReschedule: (
+    language,
+    token,
+    applicationId,
+    appointmentId,
+    panelId,
+    body,
+  ) =>
+    http(
+      withQuery(
+        `${appointmentBase(language, applicationId)}/appointments/${appointmentId}/reschedule`,
+        { panelId },
+      ),
+      { method: "PATCH", token, body },
     ),
   appointmentTransition: (
     language,

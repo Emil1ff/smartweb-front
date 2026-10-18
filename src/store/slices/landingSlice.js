@@ -378,9 +378,13 @@ export const loadLandingPreview = createAsyncThunk(
 
 export const loadPublishedLanding = createAsyncThunk(
   "landing/loadPublished",
-  async ({ applicationId, pageSlug }, { getState, rejectWithValue }) => {
+  async (
+    { applicationId, pageSlug, language: requestedLanguage },
+    { getState, rejectWithValue },
+  ) => {
     try {
-      const { language, token } = context(getState);
+      const { language: currentLanguage, token } = context(getState);
+      const language = requestedLanguage ?? currentLanguage;
       const bootstrap = await landingApi.publishedBootstrap(
         language,
         token,
@@ -408,9 +412,13 @@ export const loadPublishedLanding = createAsyncThunk(
 
 export const loadHostedLanding = createAsyncThunk(
   "landing/loadHosted",
-  async ({ pageSlug }, { getState, rejectWithValue }) => {
+  async (
+    { pageSlug, language: requestedLanguage },
+    { getState, rejectWithValue },
+  ) => {
     try {
-      const { language, token } = context(getState);
+      const { language: currentLanguage, token } = context(getState);
+      const language = requestedLanguage ?? currentLanguage;
       const bootstrap = await landingApi.hostedBootstrap(language, token);
       return await runtimePayload({
         mode: "hosted",
@@ -424,6 +432,24 @@ export const loadHostedLanding = createAsyncThunk(
     }
   },
 );
+
+export function createLandingRuntimeRequestKey({
+  mode,
+  applicationId,
+  previewToken,
+  pageSlug,
+  language,
+}) {
+  const scope =
+    mode === "preview"
+      ? previewToken
+      : mode === "published"
+        ? applicationId
+        : "hosted";
+  return [mode, scope, pageSlug, language]
+    .map((value) => encodeURIComponent(String(value ?? "")))
+    .join(":");
+}
 
 async function runtimePayload({
   mode,
@@ -482,6 +508,8 @@ const initialState = {
     domain: null,
     status: "idle",
     error: null,
+    requestKey: null,
+    activeRequestId: null,
   },
 };
 
@@ -581,9 +609,26 @@ const landingSlice = createSlice({
         (action) =>
           action.type.startsWith("landing/load") &&
           action.type.endsWith("/pending"),
-        (state) => {
-          state.runtime.status = "loading";
-          state.runtime.error = null;
+        (state, action) => {
+          const target = landingRuntimeRequestTarget(action);
+          Object.assign(state.runtime, target, {
+            language: action.meta.arg.language ?? null,
+            bootstrap: null,
+            route: null,
+            page: null,
+            navigation: [],
+            application: null,
+            landing: null,
+            preview: null,
+            domain: null,
+            status: "loading",
+            error: null,
+            requestKey: createLandingRuntimeRequestKey({
+              ...target,
+              ...action.meta.arg,
+            }),
+            activeRequestId: action.meta.requestId,
+          });
         },
       )
       .addMatcher(
@@ -591,9 +636,11 @@ const landingSlice = createSlice({
           action.type.startsWith("landing/load") &&
           action.type.endsWith("/fulfilled"),
         (state, action) => {
+          if (!isCurrentLandingRuntimeRequest(state.runtime, action)) return;
           Object.assign(state.runtime, action.payload, {
             status: "succeeded",
             error: null,
+            activeRequestId: null,
           });
         },
       )
@@ -602,8 +649,16 @@ const landingSlice = createSlice({
           action.type.startsWith("landing/load") &&
           action.type.endsWith("/rejected"),
         (state, action) => {
+          if (!isCurrentLandingRuntimeRequest(state.runtime, action)) return;
+          state.runtime.activeRequestId = null;
+          if (action.meta.aborted) {
+            state.runtime.status = "idle";
+            state.runtime.error = null;
+            return;
+          }
           state.runtime.status = "failed";
-          state.runtime.error = action.payload;
+          state.runtime.error =
+            action.payload ?? { message: action.error?.message ?? "Request failed." };
         },
       )
       .addMatcher(
@@ -638,6 +693,31 @@ const landingSlice = createSlice({
       );
   },
 });
+
+function landingRuntimeRequestTarget(action) {
+  if (action.type.startsWith(loadLandingPreview.typePrefix))
+    return {
+      mode: "preview",
+      previewToken: action.meta.arg.previewToken,
+      applicationId: null,
+    };
+  if (action.type.startsWith(loadPublishedLanding.typePrefix))
+    return {
+      mode: "published",
+      previewToken: null,
+      applicationId: action.meta.arg.applicationId,
+    };
+  return { mode: "hosted", previewToken: null, applicationId: null };
+}
+
+function isCurrentLandingRuntimeRequest(runtime, action) {
+  const target = landingRuntimeRequestTarget(action);
+  return (
+    runtime.activeRequestId === action.meta.requestId &&
+    runtime.requestKey ===
+      createLandingRuntimeRequestKey({ ...target, ...action.meta.arg })
+  );
+}
 
 function applySnapshot(state, action) {
   Object.assign(state, action.payload, {

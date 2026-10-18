@@ -84,7 +84,10 @@ export default function AccountBillingPage() {
   if (state.loading && !overview)
     return <PageState type="loading" title="Plan məlumatları yüklənir" />;
 
-  const currentCode = overview?.subscription?.plan?.code ?? "FREE";
+  const currentCode =
+    overview?.effectivePlan?.code ??
+    overview?.subscription?.plan?.code ??
+    "FREE";
   return (
     <div className="dashboard-page">
       {returnTo && (

@@ -43,7 +43,10 @@ export function SettingsSection({ application, onNavigateSection }) {
         onNavigateSection={onNavigateSection}
       />
       <BrandingLinksCard onNavigateSection={onNavigateSection} />
-      <SystemRegionalCard application={application} />
+      <SystemRegionalCard
+        application={application}
+        key={`regional:${application.id}`}
+      />
     </div>
   );
 }
@@ -117,7 +120,7 @@ function ProjectIdentityCard({ application }) {
           onChange={(value) => set("visibility", value)}
           options={[
             ["PRIVATE", "Özəl — üzvlük tələb olunur"],
-            ["PUBLIC", "İctimai — login olmadan oxuna bilər"],
+            ["PUBLIC", "İctimai — açıq landing, portal girişi ayrıca"],
           ]}
           value={form.visibility}
         />
@@ -289,27 +292,21 @@ function RegistrationCard({ application }) {
     application.registrationRoleId ?? "",
   );
   const [roles, setRoles] = useState([]);
-  const [rolesStatus, setRolesStatus] = useState(
-    multiPanelRbac ? "loading" : "idle",
-  );
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (!multiPanelRbac) return undefined;
     let active = true;
-    setRolesStatus("loading");
     applicationAccessApi
       .roles(language, token, application.id)
       .then((response) => {
         if (!active) return;
         setRoles(response.data.roles ?? []);
-        setRolesStatus("ready");
       })
       .catch(() => {
         if (!active) return;
         setRoles([]);
-        setRolesStatus("ready");
       });
     return () => {
       active = false;
@@ -538,7 +535,6 @@ function SystemRegionalCard({ application }) {
 
   useEffect(() => {
     let active = true;
-    setStatus("loading");
     applicationSystemApi
       .settings(language, token, application.id)
       .then((response) => {

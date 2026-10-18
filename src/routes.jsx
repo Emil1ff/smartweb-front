@@ -13,6 +13,7 @@ import {
   PanelsTopLeft,
   Users,
 } from "lucide-react";
+import { Navigate } from "react-router-dom";
 import {
   AdminAuditPage,
   AdminHomePage,
@@ -30,7 +31,6 @@ import {
   CommercialCenterPage,
   IntegrationsCenterPage,
   CapabilitiesGovernancePage,
-  WorkspaceBillingPage,
   AccountBillingPage,
   PlatformMarketingEditorPage,
 } from "@/configs/dashboardLazyPages";
@@ -126,6 +126,7 @@ export const routes = [
         path: "/integrations",
         element: <IntegrationsCenterPage />,
         permissions: ["Integrations.View"],
+        rootOnly: true,
       },
       {
         icon: <PanelsTopLeft {...icon} />,
@@ -203,7 +204,7 @@ export const routes = [
       {
         name: "Plan və ödəniş",
         path: "/workspaces/:workspaceId/billing",
-        element: <WorkspaceBillingPage />,
+        element: <Navigate replace to="/studio/plans" />,
         hidden: true,
       },
     ],

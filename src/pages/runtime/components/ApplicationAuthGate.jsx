@@ -48,24 +48,48 @@ export function ApplicationAuthGate({
   const { user, tokens, loading, isInitialized } = useSelector(
     (state) => state.auth,
   );
-  const [application, setApplication] = useState(initialApplication);
-  const [registrationPublic, setRegistrationPublic] = useState(
-    initialApplication?.registrationMode === "PUBLIC",
-  );
+  const accessKey =
+    user?.id && tokens?.accessToken
+      ? `${applicationId ?? "missing"}:${user.id}:${tokens.accessToken}`
+      : null;
+  const [registration, setRegistration] = useState({
+    applicationId,
+    application: initialApplication,
+    isPublic: initialApplication?.registrationMode === "PUBLIC",
+  });
   const [access, setAccess] = useState({
+    key: null,
     status: "checking",
     message: "",
-    userId: null,
   });
   const returnPath = `${location.pathname}${location.search}${location.hash}`;
+  const currentRegistration =
+    registration.applicationId === applicationId
+      ? registration
+      : {
+          applicationId,
+          application:
+            initialApplication?.id === applicationId
+              ? initialApplication
+              : null,
+          isPublic:
+            initialApplication?.id === applicationId &&
+            initialApplication?.registrationMode === "PUBLIC",
+        };
+  const status =
+    !user || !tokens?.accessToken
+      ? "anonymous"
+      : access.key === accessKey
+        ? access.status
+        : "checking";
 
   useEffect(() => {
     rememberAuthReturnPath(returnPath);
   }, [returnPath]);
 
   useEffect(() => {
-    if (access.status === "ready") clearAuthReturnPath();
-  }, [access.status]);
+    if (status === "ready") clearAuthReturnPath();
+  }, [status]);
 
   useEffect(() => {
     if (!isInitialized && !loading) dispatch(initializeAuth());
@@ -77,17 +101,28 @@ export function ApplicationAuthGate({
       .registrationInfo(language, applicationId)
       .then((response) => {
         if (active) {
-          setApplication(response.data.application);
-          setRegistrationPublic(true);
+          setRegistration({
+            applicationId,
+            application: response.data.application,
+            isPublic: true,
+          });
         }
       })
       .catch(() => {
-        if (active) setRegistrationPublic(false);
+        if (active)
+          setRegistration({
+            applicationId,
+            application:
+              initialApplication?.id === applicationId
+                ? initialApplication
+                : null,
+            isPublic: false,
+          });
       });
     return () => {
       active = false;
     };
-  }, [applicationId, language]);
+  }, [applicationId, initialApplication, language]);
 
   useEffect(() => {
     if (!isInitialized || loading) return undefined;
@@ -101,7 +136,7 @@ export function ApplicationAuthGate({
           applicationId,
         );
         if (active)
-          setAccess({ status: "ready", message: "", userId: user.id });
+          setAccess({ key: accessKey, status: "ready", message: "" });
         return;
       } catch {
         try {
@@ -110,15 +145,18 @@ export function ApplicationAuthGate({
             applicationId,
           );
           if (active) {
-            setApplication(info.data.application);
-            setRegistrationPublic(true);
+            setRegistration({
+              applicationId,
+              application: info.data.application,
+              isPublic: true,
+            });
           }
           if (!user.emailVerified) {
             if (active)
               setAccess({
+                key: accessKey,
                 status: "verification",
                 message: "",
-                userId: user.id,
               });
             return;
           }
@@ -128,13 +166,13 @@ export function ApplicationAuthGate({
             applicationId,
           );
           if (active)
-            setAccess({ status: "ready", message: "", userId: user.id });
+            setAccess({ key: accessKey, status: "ready", message: "" });
         } catch (error) {
           if (active)
             setAccess({
+              key: accessKey,
               status: "denied",
               message: error.message,
-              userId: user.id,
             });
         }
       }
@@ -145,6 +183,7 @@ export function ApplicationAuthGate({
     };
   }, [
     applicationId,
+    accessKey,
     isInitialized,
     language,
     loading,
@@ -152,11 +191,6 @@ export function ApplicationAuthGate({
     user,
   ]);
 
-  const status = !user
-    ? "anonymous"
-    : access.userId === user.id
-      ? access.status
-      : "checking";
   if (!isInitialized || loading || status === "checking")
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50">
@@ -167,9 +201,10 @@ export function ApplicationAuthGate({
   if (status === "anonymous")
     return (
       <ApplicationAuth
-        application={application}
+        application={currentRegistration.application}
         applicationId={applicationId}
-        registrationPublic={registrationPublic}
+        key={applicationId}
+        registrationPublic={currentRegistration.isPublic}
         returnLocation={location}
         initialMode={
           new URLSearchParams(location.search).get("auth") === "register"
@@ -181,14 +216,16 @@ export function ApplicationAuthGate({
   if (status === "verification")
     return (
       <VerificationState
-        application={application}
+        application={currentRegistration.application}
         email={user?.email}
+        key={applicationId}
         returnLocation={location}
       />
     );
   return (
     <DeniedState
-      application={application}
+      application={currentRegistration.application}
+      key={applicationId}
       message={access.message}
       onLogout={() => dispatch(logoutUser())}
     />

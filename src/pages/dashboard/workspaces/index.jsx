@@ -56,8 +56,13 @@ export function WorkspacesPage({ adminMode = false }) {
     setConfirmDelete(null);
   }
 
-  async function bootstrapWorkspace(workspace) {
+  async function bootstrapWorkspace(workspace, { restored = false } = {}) {
     if (isBootstrapping) return;
+    const route = `/studio/workspaces/${workspace.id}/applications`;
+    if (restored) {
+      navigate(route, { state: { restored: true } });
+      return;
+    }
     setBootstrapName(workspace.name);
     const action = await dispatch(
       createApplication({
@@ -76,7 +81,6 @@ export function WorkspacesPage({ adminMode = false }) {
     );
     setBootstrapName("");
 
-    const route = `/studio/workspaces/${workspace.id}/applications`;
     if (createApplication.fulfilled.match(action)) {
       navigate(route, { state: { bootstrapped: true } });
       return;
@@ -321,11 +325,7 @@ export function WorkspacesPage({ adminMode = false }) {
                           <Button
                             aria-label={`${workspace.name} plan və ödəniş`}
                             disabled={isBootstrapping}
-                            onClick={() =>
-                              navigate(
-                                `/studio/workspaces/${workspace.id}/billing`,
-                              )
-                            }
+                            onClick={() => navigate("/studio/plans")}
                             variant="secondary"
                           >
                             <CreditCard className="size-4" />

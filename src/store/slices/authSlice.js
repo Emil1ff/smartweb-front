@@ -118,7 +118,16 @@ export const exchangeGoogleLogin = createAsyncThunk(
     try {
       const language = getState().ui.language;
       const response = await authApi.exchangeGoogle(language, ticket);
+      if (response.data.requiresTwoFactor) {
+        const challenge = {
+          challengeToken: response.data.challengeToken,
+          expiresIn: response.data.expiresIn,
+        };
+        saveTwoFactorChallenge(challenge);
+        return { requiresTwoFactor: true, challenge };
+      }
       saveSession(response.data.tokens);
+      clearTwoFactorChallenge();
       return await resolveUser(language, response.data.tokens);
     } catch (error) {
       return rejectWithValue(error.message);
@@ -206,15 +215,7 @@ const authSlice = createSlice({
       .addCase(initializeAuth.fulfilled, sessionFulfilled)
       .addCase(initializeAuth.rejected, sessionInitializationRejected)
       .addCase(loginUser.pending, requestPending)
-      .addCase(loginUser.fulfilled, (state, action) => {
-        if (action.payload?.requiresTwoFactor) {
-          state.loading = false;
-          state.twoFactorChallenge = action.payload.challenge;
-          state.error = null;
-          return;
-        }
-        sessionFulfilled(state, action);
-      })
+      .addCase(loginUser.fulfilled, sessionOrChallengeFulfilled)
       .addCase(loginUser.rejected, sessionRejected)
       .addCase(registerUser.pending, requestPending)
       .addCase(registerUser.fulfilled, sessionFulfilled)
@@ -226,7 +227,7 @@ const authSlice = createSlice({
       .addCase(verifyTwoFactorLogin.fulfilled, sessionFulfilled)
       .addCase(verifyTwoFactorLogin.rejected, requestRejected)
       .addCase(exchangeGoogleLogin.pending, requestPending)
-      .addCase(exchangeGoogleLogin.fulfilled, sessionFulfilled)
+      .addCase(exchangeGoogleLogin.fulfilled, sessionOrChallengeFulfilled)
       .addCase(exchangeGoogleLogin.rejected, sessionRejected)
       .addCase(exchangeQrLogin.pending, requestPending)
       .addCase(exchangeQrLogin.fulfilled, sessionFulfilled)
@@ -245,6 +246,15 @@ const authSlice = createSlice({
 function requestPending(state) {
   state.loading = true;
   state.error = null;
+}
+function sessionOrChallengeFulfilled(state, action) {
+  if (action.payload?.requiresTwoFactor) {
+    state.loading = false;
+    state.twoFactorChallenge = action.payload.challenge;
+    state.error = null;
+    return;
+  }
+  sessionFulfilled(state, action);
 }
 function sessionFulfilled(state, action) {
   state.loading = false;

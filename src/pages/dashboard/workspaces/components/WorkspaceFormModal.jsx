@@ -118,7 +118,7 @@ export function WorkspaceFormModal({
       const created = await dispatch(createWorkspace(input)).unwrap();
       window.sessionStorage.removeItem(PENDING_WORKSPACE_KEY);
       onClose();
-      onCreated?.(created);
+      onCreated?.(created, { restored: false });
     } catch (requestError) {
       if (requestError?.code === "WORKSPACE_DELETED_NAME_CONFLICT") {
         setDeletedConflict({
@@ -165,8 +165,11 @@ export function WorkspaceFormModal({
           conflictResolution,
         }),
       ).unwrap();
+      window.sessionStorage.removeItem(PENDING_WORKSPACE_KEY);
       onClose();
-      onCreated?.(created);
+      onCreated?.(created, {
+        restored: conflictResolution === "RESTORE",
+      });
     } catch (requestError) {
       setError(requestError?.message ?? "Əməliyyat tamamlanmadı.");
     }

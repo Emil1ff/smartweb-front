@@ -35,7 +35,6 @@ export function NotificationPreferencesPanel() {
 
   useEffect(() => {
     let active = true;
-    setState((current) => ({ ...current, loading: true, error: null }));
     notificationApi
       .preferences(language, token)
       .then((response) => {

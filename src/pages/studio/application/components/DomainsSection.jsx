@@ -18,7 +18,7 @@ export function DomainsSection({ application, liveTick = 0 }) {
   const [challenge, setChallenge] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const [state, setState] = useState({ loading: true, error: "", code: "", message: "" });
-  const billingHref = `/studio/workspaces/${application.workspaceId}/billing`;
+  const billingHref = "/studio/plans";
   const showPlanUpgrade =
     PLAN_CODES.has(state.code) || /plan|limit/i.test(state.error || "");
 

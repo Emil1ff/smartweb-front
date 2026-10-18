@@ -46,9 +46,18 @@ src/
 ## Keyfiyyət yoxlaması
 
 ```powershell
+npm run check
+```
+
+Bu komanda lint və production build-i birlikdə işlədir. Ayrı yoxlamalar:
+
+```powershell
 npm run lint
 npm run build
 ```
+
+Eyni gate-lər pull request və `main`/`master` push-larında GitHub Actions-da
+işlədilir.
 
 Lokal təqdimat ssenarisi backend repository-sindəki
 `docs/technical/PRESENTATION-RUNBOOK.md` sənədində saxlanılır.

@@ -39,11 +39,6 @@ export const platformBillingApi = {
     }),
   transactions: (language, token) =>
     http(`/${language}/platform/billing/transactions`, { token }),
-  confirmManual: (language, token, transactionId, version) =>
-    http(
-      `/${language}/platform/billing/transactions/${transactionId}/confirm-manual`,
-      { method: "POST", token, body: { version } },
-    ),
   domains: (language, token) =>
     http(`/${language}/platform/domains?limit=200`, { token }),
   suspendDomain: (language, token, id, body) =>
@@ -54,25 +49,6 @@ export const platformBillingApi = {
     }),
   activateDomain: (language, token, id, body) =>
     http(`/${language}/platform/domains/${id}/activate`, {
-      method: "POST",
-      token,
-      body,
-    }),
-};
-
-export const workspaceBillingApi = {
-  publicPlans: (language) => http(`/${language}/billing/plans`),
-  publicProviders: (language) => http(`/${language}/billing/providers`),
-  overview: (language, token, workspaceId) =>
-    http(`/${language}/workspaces/${workspaceId}/billing`, { token }),
-  checkout: (language, token, workspaceId, body) =>
-    http(`/${language}/workspaces/${workspaceId}/billing/checkout`, {
-      method: "POST",
-      token,
-      body,
-    }),
-  cancel: (language, token, workspaceId, body) =>
-    http(`/${language}/workspaces/${workspaceId}/billing/cancel`, {
       method: "POST",
       token,
       body,

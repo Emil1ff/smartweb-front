@@ -76,7 +76,7 @@ export function CreateResourceDialog({ dialog, applicationId, builder, dispatch,
       <p className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">
         {error}
         {type === "panel" && workspaceId && /plan|limit/i.test(error) && (
-          <Link className="ml-2 underline" to={`/studio/workspaces/${workspaceId}/billing`}>
+          <Link className="ml-2 underline" to="/studio/plans">
             Planlara bax
           </Link>
         )}

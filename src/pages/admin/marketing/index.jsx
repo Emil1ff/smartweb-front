@@ -4,14 +4,13 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
-  Globe2,
   LoaderCircle,
   Plus,
   RotateCcw,
   Save,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { PageState } from "@/components/ui/PageState";
@@ -48,7 +47,10 @@ export default function PlatformMarketingEditorPage() {
     }
   }, [language, locale, token]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   function changeLocale(nextLocale) {
     setLocale(nextLocale);

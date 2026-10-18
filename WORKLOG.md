@@ -1,5 +1,29 @@
 # Smart Front iş jurnalı
 
+## 2026-10-18 — Root Resend idarəetmə səthinin hazırlanması
+
+- Root **Sistem inteqrasiyaları** səhifəsinə production transactional mail üçün
+  Resend provider kartı əlavə edildi. `From`, optional `Reply-To`, API key və
+  webhook signing secret eyni idarəetmə axınından yazılır; secret-lər UI-a geri
+  qaytarılmır, yalnız ayrıca configured statusu göstərilir.
+- Test recipient-i persist edilmədən real delivery testi üçün ötürülür. UI açıq
+  şəkildə provider acceptance-in mailbox delivery zəmanəti olmadığını bildirir
+  və material save-dən sonra yeni uğurlu test olmadan aktivləşdirməyə icazə
+  vermir.
+- Panel public HTTPS webhook URL-i, tələb olunan lifecycle event-ləri, verified
+  sending domain/SPF/DKIM tələbi və `onboarding@resend.dev` məhdudiyyəti barədə
+  operator təlimatı göstərir. Resend aktivləşdirilərkən cari mail provider-inin
+  əvəz olunacağı əvvəlcədən xəbər verilir.
+- Save/test/activate əməliyyatları eyni vaxtda təkrar request yaranmaması üçün
+  busy-lock istifadə edir. Frontend lint və production build-dən ibarət
+  `npm run check` uğurla keçdi; mövcud `AuthScene` ölçü warning-i build-i
+  dayandırmır.
+- Dependency lock-u təhlükəsiz patch versiyalarına yeniləndi; həm production,
+  həm də tam `npm audit` `220` dependency üzrə `0` zəiflik qaytardı. Final build
+  Vite `8.1.5` ilə `2642` modulu uğurla topladı.
+- Dəyişikliklər release üçün hazırlandı; `main` push-u və production frontend
+  deployment-i bu qeydin yazıldığı anda hələ icra edilməyib.
+
 ## 2026-08-08 — Professional public site routes
 
 - Published applications now open through `/sites/{siteSlug}` instead of UUID-bearing `/app/{applicationId}/site` URLs.
