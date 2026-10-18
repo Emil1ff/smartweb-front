@@ -16,3 +16,6 @@ export const GoogleCallbackPage = lazy(
 export const ApplicationInvitationPage = lazy(
   () => import("@/pages/auth/application-invitation"),
 );
+export const WorkspaceInvitationPage = lazy(
+  () => import("@/pages/auth/workspace-invitation"),
+);

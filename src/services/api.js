@@ -190,3 +190,4 @@ export {
 export { platformIntegrationsApi } from "./api/integrations";
 export { aiBuilderApi } from "./api/ai-builder";
 export { platformMarketingApi } from "./api/platform-marketing";
+export { workspaceApi } from "./api/workspaces";

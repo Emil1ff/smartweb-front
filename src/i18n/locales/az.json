@@ -139,6 +139,20 @@
       "accepted": "Dəvət qəbul edildi. Tətbiq açılır...",
       "switchAccount": "Başqa hesabla daxil ol"
     },
+    "workspaceInvitation": {
+      "eyebrow": "İş sahəsi üzvlüyü",
+      "title": "İş sahəsi dəvətini qəbul edin",
+      "subtitle": "Komandaya qoşulmaq üçün dəvəti SmartWeb hesabınızla təhlükəsiz qəbul edin.",
+      "session": "Sessiya yoxlanılır...",
+      "invalid": "Dəvət linki yanlışdır və ya token çatışmır.",
+      "authRequired": "Davam etmək üçün hesabınıza daxil olun",
+      "authDescription": "Dəvətin göndərildiyi e-poçt ünvanına aid hesabdan istifadə edin.",
+      "signIn": "Daxil ol",
+      "register": "Hesab yarat",
+      "accepting": "Dəvət qəbul edilir...",
+      "accepted": "Dəvət qəbul edildi. İş sahələriniz açılır...",
+      "switchAccount": "Başqa hesabla daxil ol"
+    },
     "applicationGate": {
       "eyebrow": "Tətbiq girişi",
       "fallbackName": "Bu tətbiq",
@@ -161,6 +175,100 @@
       "backToSmartWeb": "SmartWeb-ə qayıt",
       "switchAccount": "Başqa hesab"
     }
+  },
+  "workspaceTeam": {
+    "title": "{{name}} komandası",
+    "description": "İş sahəsi üzvlərini, rolları, dəvətləri və sahibliyi idarə edin.",
+    "loading": "Komanda məlumatları yüklənir...",
+    "loadError": "Komanda məlumatları alınmadı.",
+    "retry": "Yenidən yoxla",
+    "refresh": "Yenilə",
+    "manageAction": "Komandanı idarə et",
+    "summary": {
+      "members": "{{count}} aktiv üzv",
+      "pending": "{{count}} gözləyən dəvət"
+    },
+    "invite": {
+      "title": "Yeni üzv dəvət et",
+      "description": "Dəvət linki yalnız göstərilən e-poçta bağlı SmartWeb hesabı ilə qəbul edilə bilər.",
+      "emailLabel": "E-poçt",
+      "emailPlaceholder": "member@example.com",
+      "roleLabel": "İş sahəsi rolu",
+      "expiryLabel": "Etibarlılıq müddəti (saat)",
+      "expiryHelp": "1–168 saat arasında seçin.",
+      "submit": "Dəvət yarat",
+      "submitting": "Dəvət yaradılır..."
+    },
+    "roles": {
+      "OWNER": "Sahib",
+      "ADMIN": "Admin",
+      "MEMBER": "Üzv"
+    },
+    "members": {
+      "title": "Aktiv üzvlər",
+      "empty": "Aktiv üzv yoxdur.",
+      "joinedAt": "Qoşulub: {{date}}",
+      "you": "Siz",
+      "roleLabel": "{{name}} üçün rol",
+      "saveRole": "Rolu saxla",
+      "updating": "Yenilənir...",
+      "remove": "Üzvü sil",
+      "transferOwnership": "Sahibliyi ötür"
+    },
+    "leave": {
+      "action": "İş sahəsindən çıx",
+      "ariaLabel": "{{name}} iş sahəsindən çıx",
+      "title": "İş sahəsindən çıxılsın?",
+      "description": "“{{name}}” iş sahəsinə və onun tətbiqlərinə girişiniz dayandırılacaq.",
+      "confirmAction": "Çıxışı təsdiqlə"
+    },
+    "invitations": {
+      "title": "Dəvətlər",
+      "empty": "Dəvət yoxdur.",
+      "createdAt": "Yaradılıb: {{date}}",
+      "expiresAt": "Bitir: {{date}}",
+      "revoke": "Ləğv et",
+      "revoking": "Ləğv edilir..."
+    },
+    "invitationStatuses": {
+      "PENDING": "Gözləyir",
+      "ACCEPTED": "Qəbul edilib",
+      "REVOKED": "Ləğv edilib",
+      "EXPIRED": "Vaxtı bitib"
+    },
+    "confirm": {
+      "cancel": "Ləğv et",
+      "removeTitle": "Üzv iş sahəsindən silinsin?",
+      "removeDescription": "{{name}} artıq bu iş sahəsinə daxil ola bilməyəcək.",
+      "removeWarning": "Bu əməl üzvün iş sahəsindəki bütün tətbiq girişlərini də dayandıracaq.",
+      "removeAction": "Üzvü sil",
+      "transferTitle": "İş sahəsinin sahibliyi ötürülsün?",
+      "transferDescription": "{{name}} yeni sahib olacaq, sizin rolunuz Admin-ə dəyişəcək.",
+      "transferWarning": "Bu həssas və dərhal qüvvəyə minən əməli geri qaytarmaq üçün yeni sahibin iştirakı lazım olacaq.",
+      "transferAction": "Sahibliyi ötür"
+    },
+    "feedback": {
+      "invited": "{{email}} üçün dəvət yaradıldı.",
+      "roleUpdated": "Üzv rolu yeniləndi.",
+      "memberRemoved": "Üzv və onun tətbiq girişləri dayandırıldı.",
+      "invitationRevoked": "Dəvət ləğv edildi.",
+      "ownershipTransferred": "İş sahəsinin sahibliyi ötürüldü."
+    },
+    "errors": {
+      "generic": "Əməliyyat tamamlanmadı.",
+      "invalidEmail": "Düzgün e-poçt ünvanı daxil edin.",
+      "memberExists": "Bu hesab artıq iş sahəsinin üzvüdür.",
+      "quota": "Komanda üzvü limitinə çatmısınız. Planı yüksəldin.",
+      "stale": "Komanda başqa əməliyyatla dəyişib. Son vəziyyət yükləndi; əməli yenidən təsdiqləyin.",
+      "roleHierarchy": "Bu rolu idarə etmək üçün icazəniz yoxdur.",
+      "ownerProtected": "Cari sahib silinə və ya adi rol ilə dəyişdirilə bilməz.",
+      "ownerTransferRequired": "Sahib rolunu dəyişmək üçün sahibliyin ötürülməsi əməlindən istifadə edin.",
+      "invitationMissing": "Dəvət tapılmadı və ya artıq aktiv deyil.",
+      "personalOwnership": "Şəxsi iş sahəsinin sahibliyi ötürülə bilməz.",
+      "recentAuth": "Bu həssas əməl üçün hesabınıza yenidən daxil olun."
+    },
+    "upgradeAction": "Planlara keç",
+    "reauthenticateAction": "Yenidən daxil ol"
   },
   "security": {
     "eyebrow": "Hesab idarəetməsi",

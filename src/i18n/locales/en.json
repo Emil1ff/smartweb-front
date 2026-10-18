@@ -139,6 +139,20 @@
       "accepted": "Invitation accepted. Opening the application...",
       "switchAccount": "Sign in with another account"
     },
+    "workspaceInvitation": {
+      "eyebrow": "Workspace membership",
+      "title": "Accept your workspace invitation",
+      "subtitle": "Securely accept the invitation with your SmartWeb account to join the team.",
+      "session": "Checking your session...",
+      "invalid": "The invitation link is invalid or its token is missing.",
+      "authRequired": "Sign in to continue",
+      "authDescription": "Use the account that belongs to the invited email address.",
+      "signIn": "Sign in",
+      "register": "Create account",
+      "accepting": "Accepting invitation...",
+      "accepted": "Invitation accepted. Opening your workspaces...",
+      "switchAccount": "Sign in with another account"
+    },
     "applicationGate": {
       "eyebrow": "Application access",
       "fallbackName": "This application",
@@ -161,6 +175,100 @@
       "backToSmartWeb": "Back to SmartWeb",
       "switchAccount": "Use another account"
     }
+  },
+  "workspaceTeam": {
+    "title": "{{name}} team",
+    "description": "Manage workspace members, roles, invitations, and ownership.",
+    "loading": "Loading team data...",
+    "loadError": "Team data could not be loaded.",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "manageAction": "Manage team",
+    "summary": {
+      "members": "{{count}} active member",
+      "pending": "{{count}} pending invitation"
+    },
+    "invite": {
+      "title": "Invite a new member",
+      "description": "The invitation can only be accepted by the SmartWeb account tied to the specified email.",
+      "emailLabel": "Email",
+      "emailPlaceholder": "member@example.com",
+      "roleLabel": "Workspace role",
+      "expiryLabel": "Validity period (hours)",
+      "expiryHelp": "Choose between 1 and 168 hours.",
+      "submit": "Create invitation",
+      "submitting": "Creating invitation..."
+    },
+    "roles": {
+      "OWNER": "Owner",
+      "ADMIN": "Admin",
+      "MEMBER": "Member"
+    },
+    "members": {
+      "title": "Active members",
+      "empty": "There are no active members.",
+      "joinedAt": "Joined: {{date}}",
+      "you": "You",
+      "roleLabel": "Role for {{name}}",
+      "saveRole": "Save role",
+      "updating": "Updating...",
+      "remove": "Remove member",
+      "transferOwnership": "Transfer ownership"
+    },
+    "leave": {
+      "action": "Leave workspace",
+      "ariaLabel": "Leave {{name}} workspace",
+      "title": "Leave this workspace?",
+      "description": "Your access to “{{name}}” and all of its applications will be suspended.",
+      "confirmAction": "Confirm leave"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "empty": "There are no invitations.",
+      "createdAt": "Created: {{date}}",
+      "expiresAt": "Expires: {{date}}",
+      "revoke": "Revoke",
+      "revoking": "Revoking..."
+    },
+    "invitationStatuses": {
+      "PENDING": "Pending",
+      "ACCEPTED": "Accepted",
+      "REVOKED": "Revoked",
+      "EXPIRED": "Expired"
+    },
+    "confirm": {
+      "cancel": "Cancel",
+      "removeTitle": "Remove this workspace member?",
+      "removeDescription": "{{name}} will no longer be able to access this workspace.",
+      "removeWarning": "This action also suspends the member's access to every application in the workspace.",
+      "removeAction": "Remove member",
+      "transferTitle": "Transfer workspace ownership?",
+      "transferDescription": "{{name}} will become the new owner and your role will change to Admin.",
+      "transferWarning": "This sensitive action takes effect immediately and reversing it will require the new owner's participation.",
+      "transferAction": "Transfer ownership"
+    },
+    "feedback": {
+      "invited": "Invitation created for {{email}}.",
+      "roleUpdated": "Member role updated.",
+      "memberRemoved": "The member and their application access were suspended.",
+      "invitationRevoked": "Invitation revoked.",
+      "ownershipTransferred": "Workspace ownership transferred."
+    },
+    "errors": {
+      "generic": "The operation could not be completed.",
+      "invalidEmail": "Enter a valid email address.",
+      "memberExists": "This account is already a workspace member.",
+      "quota": "The team member limit has been reached. Upgrade the plan to continue.",
+      "stale": "The team changed in another operation. The latest state was loaded; confirm the action again.",
+      "roleHierarchy": "You do not have permission to manage this role.",
+      "ownerProtected": "The current owner cannot be removed or changed to a regular role.",
+      "ownerTransferRequired": "Use the ownership transfer action to change the Owner role.",
+      "invitationMissing": "The invitation was not found or is no longer active.",
+      "personalOwnership": "Ownership of a personal workspace cannot be transferred.",
+      "recentAuth": "Sign in again to perform this sensitive action."
+    },
+    "upgradeAction": "View plans",
+    "reauthenticateAction": "Sign in again"
   },
   "security": {
     "eyebrow": "Account management",

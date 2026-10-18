@@ -1,5 +1,57 @@
 # Smart Front iş jurnalı
 
+## 2026-10-18 — Generic workspace komanda və sahiblik lifecycle UX-i
+
+- SmartWeb-in məhsul sərhədi generic multi-tenant application builder kimi
+  qorundu; SmartCare ayrıca optional capability paketidir və bu iş platformanın
+  workspace/team authority qatını tamamlayır.
+- İş sahəsi kartına yalnız authoritative `ROOT/OWNER/ADMIN` rolları üçün komanda
+  idarəetmə səthi qoşuldu. `MEMBER` artıq backend-in rədd edəcəyi redaktə/silmə
+  əməlini görmür; workspace silmə/bərpa yalnız `ROOT/OWNER`, identity redaktəsi
+  isə `ROOT/OWNER/ADMIN` üçün fail-closed göstərilir.
+- Komanda modalı aktiv üzvləri və bütün dəvət tarixçəsini serverdən yükləyir;
+  loading, empty, partial refresh və error halları ayrıdır. Owner `ADMIN` və
+  `MEMBER`, Admin yalnız `MEMBER` dəvəti yarada bilir; etibarlılıq 1–168 saat
+  aralığında yoxlanır və plan seat limiti account planına keçidlə göstərilir.
+- Role update və member removal exact membership `version` ilə göndərilir.
+  `WORKSPACE_MEMBERSHIP_VERSION_CONFLICT` zamanı son snapshot yenidən yüklənir,
+  lakin təhlükəli mutation avtomatik təkrarlanmır. Üzv silinmə təsdiqi descendant
+  application access-lərinin də suspend olunacağını açıq bildirir.
+- Workspace xülasəsindəki actor-only `currentMembership` metadata-sı ilə MEMBER
+  üçün kart səviyyəli self-leave real əmələ çevrildi. Effektiv `ROOT` rolu ayrıca
+  saxlanır; Root faktiki Owner membership-i daşıyırsa `COMPANY` transferi açılır,
+  membership yoxdursa fail-closed qalır.
+- `COMPANY` owner başqa aktiv non-owner membership-ə sahibliyi ötürə bilir;
+  `PERSONAL` workspace-də əməl göstərilmir. Transfer yeni sahib və köhnə sahib
+  rollarını UI state-də yeniləyir, `RECENT_AUTH_REQUIRED` isə seçilmiş workspace-i
+  return path-də saxlayan yenidən giriş axınına yönləndirir.
+- `/auth/workspace-invitation?token=...` route-u əlavə edildi. 256-bit base64url
+  token login/register boyunca yalnız allow-list edilmiş same-origin return path
+  kimi qorunur; qəbul serverdə email identity, expiry, replay və quota qaydaları
+  ilə yoxlanır və uğurdan sonra həmin workspace-in sistemləri açılır.
+- Raw invitation token Redux state-də saxlanmır. Backend dəvət məktubunu auth mail
+  queue-su ilə göndərir; UI yalnız serverin safe invitation metadata-sını saxlayır.
+- Logout və authenticated identity dəyişikliyi bütün tenant-scoped Redux state-i
+  sıfırlayır; əvvəlki auth scope-da başlayan gecikmiş async cavablar yeni hesabın
+  state-inə yazılmır. Workspace team list refresh-i də mutation başlayanda
+  invalidasiya edilir və köhnə snapshot uğurlu dəyişikliyi geri yaza bilmir.
+- Application/workspace invitation return path-i yalnız exact route, tək `token`
+  query-si və 43 simvolluq base64url contract-ı ilə qəbul olunur. Invalid/stale
+  storage silinir; token və ya hesab dəyişdikdə əvvəlki async completion UI və
+  navigation-a təsir etmir.
+- Authority matrisi, dəvət token contract-ı və stale/quota/recent-auth xəta
+  təsnifatı pure helper-ə çıxarıldı. Yeni səth və qəbul route-u AZ/EN/RU locale
+  parity-si və keyboard/dialog semantikası ilə tamamlandı.
+
+Yoxlama:
+
+- `npm run test` — 56/56 keçdi.
+- `npm run lint` — uğurlu, 0 xəta.
+- `npm run build` — Vite `8.1.5` ilə 2655 modul uğurla build edildi; yalnız
+  mövcud 500 kB chunk ölçüsü barədə qeyri-bloklayıcı warning qaldı.
+- AZ/EN/RU locale parse və açar pariteti — hər dildə 708 açar, fərq 0.
+- `npm audit --omit=dev` — 0 vulnerability; `git diff --check` — təmiz.
+
 ## 2026-10-18 — Generic release-safe sxem dəyişikliyi UX-i
 
 - SmartWeb-in generic multi-tenant application builder məlumat modeli üçün real

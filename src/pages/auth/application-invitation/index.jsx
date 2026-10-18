@@ -8,11 +8,10 @@ import { useAppDispatch, useAppSelector, useAuth } from "@/store/exports";
 import { initializeAuth } from "@/store/slices/authSlice";
 import {
   clearAuthReturnPath,
+  isAuthInvitationTokenValid,
   rememberAuthReturnPath,
 } from "@/utils/authReturnPath";
 import { isHostedApplicationHost } from "@/configs";
-
-const invitationTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 export function ApplicationInvitation() {
   const { t } = useTranslation();
@@ -25,27 +24,40 @@ export function ApplicationInvitation() {
   const language = useAppSelector((state) => state.ui.language);
   const accessToken = useAppSelector((state) => state.auth.tokens?.accessToken);
   const { user, isInitialized, loading, logout } = useAuth();
-  const started = useRef(false);
+  const acceptanceRequest = useRef(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
-  const invalidToken = !invitationTokenPattern.test(token);
+  const invalidToken = !isAuthInvitationTokenValid(token);
 
   useEffect(() => {
-    rememberAuthReturnPath(returnPath);
-  }, [returnPath]);
+    if (!invalidToken) rememberAuthReturnPath(returnPath);
+  }, [invalidToken, returnPath]);
 
   useEffect(() => {
     if (!isInitialized && !loading) dispatch(initializeAuth());
   }, [dispatch, isInitialized, loading]);
 
   useEffect(() => {
-    if (!isInitialized || !user || !accessToken || invalidToken || started.current)
-      return;
-    started.current = true;
-    setStatus("accepting");
-    applicationAccessApi
-      .acceptInvitation(language, accessToken, { token })
+    if (!isInitialized || !user || !accessToken || invalidToken) return;
+
+    let request = acceptanceRequest.current;
+    if (!request || request.token !== token || request.userId !== user.id) {
+      request = {
+        promise: applicationAccessApi.acceptInvitation(language, accessToken, {
+          token,
+        }),
+        token,
+        userId: user.id,
+      };
+      acceptanceRequest.current = request;
+      setStatus("accepting");
+      setError("");
+    }
+
+    let active = true;
+    request.promise
       .then((response) => {
+        if (!active || acceptanceRequest.current !== request) return;
         const applicationId = response.data.membership.applicationId;
         setStatus("accepted");
         clearAuthReturnPath();
@@ -55,10 +67,15 @@ export function ApplicationInvitation() {
         );
       })
       .catch((requestError) => {
-        setError(requestError.message);
+        if (!active || acceptanceRequest.current !== request) return;
+        setError(requestError?.message ?? t("workspaceTeam.errors.generic"));
         setStatus("failed");
       });
-  }, [accessToken, invalidToken, isInitialized, language, navigate, token, user]);
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, invalidToken, isInitialized, language, navigate, t, token, user]);
 
   async function switchAccount() {
     await logout();
@@ -72,7 +89,7 @@ export function ApplicationInvitation() {
     <AuthFormPage
       eyebrow={t("auth.applicationInvitation.eyebrow")}
       footer={
-        waitingForAuth ? (
+        waitingForAuth && !invalidToken ? (
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               className="font-bold text-blue-600"

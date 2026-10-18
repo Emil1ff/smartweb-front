@@ -43,6 +43,7 @@ import {
   SignInPage,
   TwoFactorLoginPage,
   VerifyEmailPage,
+  WorkspaceInvitationPage,
 } from "@/configs/authLazyPages";
 
 const icon = { className: "size-5" };
@@ -243,6 +244,11 @@ export const routes = [
         name: "Tətbiq dəvəti",
         path: "/application-invitation",
         element: <ApplicationInvitationPage />,
+      },
+      {
+        name: "İş sahəsi dəvəti",
+        path: "/workspace-invitation",
+        element: <WorkspaceInvitationPage />,
       },
     ],
   },

@@ -8,27 +8,40 @@ import {
   Plus,
   Trash2,
   CreditCard,
+  LogOut,
+  UsersRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageState } from "@/components/ui/PageState";
+import {
+  canLeaveWorkspace,
+  canManageTeam,
+} from "@/features/workspaceTeam/workspaceTeamPolicy";
+import { useAuth } from "@/store/exports";
 import { createApplication } from "@/store/slices/applicationsSlice";
 import { hasPermission, isRootUser } from "@/utils/accessControl";
+import { rememberAuthReturnPath } from "@/utils/authReturnPath";
 import {
   deleteWorkspace,
   fetchWorkspaces,
+  removeWorkspaceMember,
   restoreWorkspace,
   setIncludeDeleted,
 } from "@/store/slices/workspacesSlice";
 import { WorkspaceFormModal } from "./components/WorkspaceFormModal";
+import { WorkspaceTeamModal } from "./components/WorkspaceTeamModal";
 
 export function WorkspacesPage({ adminMode = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const { t } = useTranslation();
+  const { logout } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const language = useSelector((state) => state.ui.language);
   const user = useSelector((state) => state.auth.user);
   const { items, status, mutationStatus, includeDeleted, error } = useSelector(
@@ -40,6 +53,19 @@ export function WorkspacesPage({ adminMode = false }) {
   const [editor, setEditor] = useState(pendingDraft ? null : undefined);
   const [bootstrapName, setBootstrapName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [leaveWorkspaceId, setLeaveWorkspaceId] = useState(null);
+  const [leaveError, setLeaveError] = useState("");
+  const [leavingWorkspaceId, setLeavingWorkspaceId] = useState(null);
+  const [teamWorkspaceId, setTeamWorkspaceId] = useState(null);
+  const selectedTeamWorkspaceId =
+    teamWorkspaceId ?? searchParams.get("team");
+  const activeTeamWorkspace = items.find(
+    (item) =>
+      item.id === selectedTeamWorkspaceId &&
+      !item.deletedAt &&
+      canManageTeam(item.membershipRole),
+  );
+  const leaveWorkspace = items.find((item) => item.id === leaveWorkspaceId);
   const isBootstrapping = Boolean(bootstrapName);
 
   useEffect(() => {
@@ -50,10 +76,63 @@ export function WorkspacesPage({ adminMode = false }) {
     if (pendingDraft) navigate("/studio/workspaces", { replace: true });
   }, [navigate, pendingDraft]);
 
+  function openTeam(workspace) {
+    setTeamWorkspaceId(workspace.id);
+    const next = new URLSearchParams(searchParams);
+    next.set("team", workspace.id);
+    setSearchParams(next, { replace: true });
+  }
+
+  function closeTeam() {
+    setTeamWorkspaceId(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete("team");
+    setSearchParams(next, { replace: true });
+  }
+
+  async function reauthenticateForTeam() {
+    if (!activeTeamWorkspace) return;
+    const returnPath = `/studio/workspaces?team=${encodeURIComponent(activeTeamWorkspace.id)}`;
+    rememberAuthReturnPath(returnPath);
+    await logout();
+    navigate("/auth/sign-in", {
+      replace: true,
+      state: { from: returnPath },
+    });
+  }
+
   async function confirmRemove() {
     if (!confirmDelete) return;
     await dispatch(deleteWorkspace(confirmDelete.id));
     setConfirmDelete(null);
+  }
+
+  async function confirmLeaveWorkspace() {
+    if (!canLeaveWorkspace(leaveWorkspace)) {
+      setLeaveError(t("workspaceTeam.errors.generic"));
+      return;
+    }
+    const membership = leaveWorkspace.currentMembership;
+    setLeavingWorkspaceId(leaveWorkspace.id);
+    setLeaveError("");
+    try {
+      await dispatch(
+        removeWorkspaceMember({
+          workspaceId: leaveWorkspace.id,
+          membershipId: membership.id,
+          version: membership.version,
+        }),
+      ).unwrap();
+      setLeaveWorkspaceId(null);
+    } catch (requestError) {
+      if (requestError?.code === "WORKSPACE_MEMBERSHIP_VERSION_CONFLICT")
+        await dispatch(fetchWorkspaces(includeDeleted));
+      setLeaveError(
+        requestError?.message ?? t("workspaceTeam.errors.generic"),
+      );
+    } finally {
+      setLeavingWorkspaceId(null);
+    }
   }
 
   async function bootstrapWorkspace(workspace, { restored = false } = {}) {
@@ -277,13 +356,22 @@ export function WorkspacesPage({ adminMode = false }) {
                         {["ROOT", "OWNER", "ADMIN"].includes(
                           workspace.membershipRole,
                         ) && (
-                          <Button
-                            onClick={() => setEditor(workspace)}
-                            variant="secondary"
-                          >
-                            <Pencil className="size-4" />
-                            Redaktə et
-                          </Button>
+                          <>
+                            <Button
+                              onClick={() => openTeam(workspace)}
+                              variant="secondary"
+                            >
+                              <UsersRound className="size-4" />
+                              {t("workspaceTeam.manageAction")}
+                            </Button>
+                            <Button
+                              onClick={() => setEditor(workspace)}
+                              variant="secondary"
+                            >
+                              <Pencil className="size-4" />
+                              Redaktə et
+                            </Button>
+                          </>
                         )}
                       </>
                     ) : (
@@ -295,18 +383,28 @@ export function WorkspacesPage({ adminMode = false }) {
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {workspace.deletedAt ? (
-                      <Button
-                        aria-label="Bərpa et"
-                        className="w-full"
-                        disabled={
-                          mutationStatus === "loading" || isBootstrapping
-                        }
-                        onClick={() => dispatch(restoreWorkspace(workspace.id))}
-                        variant="ghost"
-                      >
-                        <ArchiveRestore className="size-4" />
-                        İş sahəsini bərpa et
-                      </Button>
+                      ["ROOT", "OWNER"].includes(
+                        workspace.membershipRole,
+                      ) ? (
+                        <Button
+                          aria-label="Bərpa et"
+                          className="w-full"
+                          disabled={
+                            mutationStatus === "loading" || isBootstrapping
+                          }
+                          onClick={() =>
+                            dispatch(restoreWorkspace(workspace.id))
+                          }
+                          variant="ghost"
+                        >
+                          <ArchiveRestore className="size-4" />
+                          İş sahəsini bərpa et
+                        </Button>
+                      ) : (
+                        <span className="flex min-h-10 flex-1 items-center rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-500">
+                          Bu iş sahəsi silinib
+                        </span>
+                      )
                     ) : (
                       <>
                         <Button
@@ -332,29 +430,68 @@ export function WorkspacesPage({ adminMode = false }) {
                             Plan
                           </Button>
                         )}
-                        <Button
-                          disabled={isBootstrapping}
-                          onClick={() => setEditor(workspace)}
-                          variant="secondary"
-                        >
-                          <Pencil className="size-4" />
-                          Redaktə et
-                        </Button>
-                        <Button
-                          aria-label={`${workspace.name} iş sahəsini sil`}
-                          className="px-3 text-red-600"
-                          disabled={
-                            mutationStatus === "loading" || isBootstrapping
-                          }
-                          onClick={() => setConfirmDelete(workspace)}
-                          variant="ghost"
-                        >
-                          <Trash2 className="size-4" />
-                          <span className="sr-only sm:not-sr-only">Sil</span>
-                        </Button>
+                        {canManageTeam(workspace.membershipRole) && (
+                          <Button
+                            disabled={isBootstrapping}
+                            onClick={() => openTeam(workspace)}
+                            variant="secondary"
+                          >
+                            <UsersRound className="size-4" />
+                            {t("workspaceTeam.manageAction")}
+                          </Button>
+                        )}
+                        {["ROOT", "OWNER", "ADMIN"].includes(
+                          workspace.membershipRole,
+                        ) && (
+                          <Button
+                            disabled={isBootstrapping}
+                            onClick={() => setEditor(workspace)}
+                            variant="secondary"
+                          >
+                            <Pencil className="size-4" />
+                            Redaktə et
+                          </Button>
+                        )}
+                        {["ROOT", "OWNER"].includes(
+                          workspace.membershipRole,
+                        ) && (
+                          <Button
+                            aria-label={`${workspace.name} iş sahəsini sil`}
+                            className="px-3 text-red-600"
+                            disabled={
+                              mutationStatus === "loading" || isBootstrapping
+                            }
+                            onClick={() => setConfirmDelete(workspace)}
+                            variant="ghost"
+                          >
+                            <Trash2 className="size-4" />
+                            <span className="sr-only sm:not-sr-only">Sil</span>
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
+                )}
+                {!workspace.deletedAt && canLeaveWorkspace(workspace) && (
+                  <Button
+                    aria-label={t("workspaceTeam.leave.ariaLabel", {
+                      name: workspace.name,
+                    })}
+                    className="mt-2 w-full text-red-600"
+                    disabled={
+                      Boolean(leavingWorkspaceId) ||
+                      isBootstrapping ||
+                      status === "loading"
+                    }
+                    onClick={() => {
+                      setLeaveError("");
+                      setLeaveWorkspaceId(workspace.id);
+                    }}
+                    variant="ghost"
+                  >
+                    <LogOut className="size-4" />
+                    {t("workspaceTeam.leave.action")}
+                  </Button>
                 )}
               </div>
             </article>
@@ -370,6 +507,17 @@ export function WorkspacesPage({ adminMode = false }) {
           workspace={editor}
         />
       )}
+      {activeTeamWorkspace && (
+        <WorkspaceTeamModal
+          onClose={closeTeam}
+          onPlanUpgrade={() => {
+            closeTeam();
+            navigate("/studio/plans");
+          }}
+          onReauthenticate={reauthenticateForTeam}
+          workspace={activeTeamWorkspace}
+        />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           busy={mutationStatus === "loading"}
@@ -378,6 +526,22 @@ export function WorkspacesPage({ adminMode = false }) {
           onClose={() => setConfirmDelete(null)}
           onConfirm={confirmRemove}
           title="İş sahəsini sil"
+        />
+      )}
+      {leaveWorkspace && (
+        <ConfirmDialog
+          busy={leavingWorkspaceId === leaveWorkspace.id}
+          confirmLabel={t("workspaceTeam.leave.confirmAction")}
+          description={t("workspaceTeam.leave.description", {
+            name: leaveWorkspace.name,
+          })}
+          error={leaveError}
+          onClose={() => {
+            setLeaveError("");
+            setLeaveWorkspaceId(null);
+          }}
+          onConfirm={confirmLeaveWorkspace}
+          title={t("workspaceTeam.leave.title")}
         />
       )}
     </div>

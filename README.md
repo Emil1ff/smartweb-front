@@ -34,6 +34,30 @@ secret-lərini və SMTP məlumatlarını frontend mühitinə köçürməyin.
 5. Dəyişiklikləri önizləyir və versiya kimi yayımlayır.
 6. Canlı runtime istifadəçiyə verilən panel rollarına və icazələrə görə açılır.
 
+## Workspace komandası
+
+`COMPANY` və komanda ilə işləyən digər workspace-lərdə tenant authority tətbiq
+üzvlüyündən ayrıdır. Workspace Owner/Admin kartdakı **Komandanı idarə et** səthində
+üzvləri və dəvət tarixçəsini görür, 1–168 saatlıq dəvət yaradır, icazə iyerarxiyası
+daxilində rol dəyişir və üzvü çıxarır. Üzvün workspace-dən çıxarılması həmin
+istifadəçinin descendant application access-lərini də suspend edir.
+
+Adi Member workspace kartından yalnız öz cari membership id/version-u ilə
+komandadan çıxa bilər; bu əməl də descendant application access-lərini suspend
+edir. Effektiv `ROOT` authority-si real tenant membership rolundan ayrı saxlanır,
+ona görə Root faktiki Owner-dirsə `COMPANY` ownership transfer-i görünür, tenant-a
+üzv deyilsə həmin əməl fail-closed qalır.
+
+Owner yalnız `COMPANY` workspace üçün sahibliyi başqa aktiv üzvə ötürə bilər və bu
+həssas əməl recent authentication tələb edir. Bütün role/remove/transfer əməli
+membership-in cari optimistic `version` dəyərini göndərir; conflict zamanı UI son
+server snapshot-unu yükləyir, mutation-u avtomatik təkrarlamır.
+
+Workspace dəvət linki `/auth/workspace-invitation?token=...` route-unda qəbul
+olunur. Return path yalnız bu exact same-origin auth route-u üçün allow-list
+edilib; server token replay/expiry, dəvət olunan e-poçt və plan seat limitini
+yenidən yoxlayır. Raw token frontend state-də saxlanmır.
+
 ## Release-safe sxem dəyişiklikləri
 
 Studio-da mövcud və ya yayımlanmış məlumat modelinin sahə qaydalarını

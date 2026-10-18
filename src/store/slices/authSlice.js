@@ -157,12 +157,13 @@ export const logoutUser = createAsyncThunk(
   "auth/logout",
   async (_, { getState }) => {
     const state = getState();
+    const session = loadSession();
     try {
-      if (state.auth.tokens?.accessToken) {
+      if (session?.accessToken) {
         await authApi.logout(
           state.ui.language,
-          state.auth.tokens.accessToken,
-          state.auth.tokens.refreshToken,
+          session.accessToken,
+          session.refreshToken,
         );
       }
     } finally {
@@ -202,8 +203,10 @@ const authSlice = createSlice({
     clearAuthenticatedSession(state) {
       state.user = null;
       state.tokens = null;
+      state.twoFactorChallenge = null;
       state.sessionRecoveryRequired = false;
       clearSession();
+      clearTwoFactorChallenge();
     },
   },
   extraReducers: (builder) => {
@@ -232,14 +235,9 @@ const authSlice = createSlice({
       .addCase(exchangeQrLogin.pending, requestPending)
       .addCase(exchangeQrLogin.fulfilled, sessionFulfilled)
       .addCase(exchangeQrLogin.rejected, sessionRejected)
-      .addCase(logoutUser.fulfilled, (state) => {
-        state.user = null;
-        state.tokens = null;
-        state.loading = false;
-        state.error = null;
-        state.isInitialized = true;
-        state.sessionRecoveryRequired = false;
-      });
+      .addCase(logoutUser.pending, sessionCleared)
+      .addCase(logoutUser.fulfilled, sessionCleared)
+      .addCase(logoutUser.rejected, sessionCleared);
   },
 });
 
@@ -276,6 +274,16 @@ function sessionRejected(state, action) {
   state.tokens = null;
   state.sessionRecoveryRequired = false;
   state.error = action.payload ?? "Giriş tamamlanmadı.";
+}
+
+function sessionCleared(state) {
+  state.user = null;
+  state.tokens = null;
+  state.twoFactorChallenge = null;
+  state.loading = false;
+  state.error = null;
+  state.isInitialized = true;
+  state.sessionRecoveryRequired = false;
 }
 
 function sessionInitializationRejected(state, action) {
