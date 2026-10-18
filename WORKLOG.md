@@ -21,8 +21,15 @@
 - Dependency lock-u təhlükəsiz patch versiyalarına yeniləndi; həm production,
   həm də tam `npm audit` `220` dependency üzrə `0` zəiflik qaytardı. Final build
   Vite `8.1.5` ilə `2642` modulu uğurla topladı.
-- Dəyişikliklər release üçün hazırlandı; `main` push-u və production frontend
-  deployment-i bu qeydin yazıldığı anda hələ icra edilməyib.
+- Release `d314f8c` frontend `main` branch-inə push edildi və Netlify auto-deploy
+  ilə `https://smartwebaz.netlify.app` ünvanında canlıya çıxdı. Root, sign-in,
+  integration idarəsi və account-billing SPA route-ları `200`; backend readiness
+  proxy-si və public marketing API-si də HTTPS üzərindən `200` qaytardı. Live
+  integration chunk-unda Resend onboarding/webhook idarəsi, runtime chunk-unda
+  appointment `CHECKED_IN` axını yoxlanıldı.
+- UI production-a çıxsa da, Resend credential/domain/webhook secret, real inbox
+  testi və provider activation ayrıca operator addımı olaraq qalıb; panel həmin
+  addımlar tamamlanmadan activation-u bloklayır.
 
 ## 2026-08-08 — Professional public site routes
 
