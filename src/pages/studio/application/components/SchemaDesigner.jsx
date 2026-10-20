@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
+import { applicationLifecycle } from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 import {
   blockingSchemaChangePlans,
   frozenSchemaChangeBuilderModelIds,
@@ -237,7 +238,7 @@ export function SchemaDesigner({ application, applicationId, builder, onCreateMo
             schemaChanges.refresh({ silent: true });
           }}
           target={planContext.target}
-          publishedVersion={application.publishedVersion}
+          publishedVersion={applicationLifecycle(application).publishedVersion}
         />
       )}
     </>

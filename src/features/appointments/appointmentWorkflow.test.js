@@ -236,6 +236,19 @@ test("requires the current appointment config and panels to match the release", 
   );
   assert.equal(
     appointmentRuntimeAlignment({
+      application: {
+        status: "ARCHIVED",
+        publishedVersion: 0,
+        lifecycle: { status: "ACTIVE", publishedVersion: 3 },
+      },
+      installation,
+      publishedCapability,
+    }),
+    "READY",
+    "the nested lifecycle projection is authoritative",
+  );
+  assert.equal(
+    appointmentRuntimeAlignment({
       application,
       installation: {
         ...installation,

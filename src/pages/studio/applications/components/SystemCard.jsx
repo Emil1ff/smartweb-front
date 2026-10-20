@@ -11,6 +11,15 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useTranslation } from "react-i18next";
+import {
+  APPLICATION_ACTIONS,
+  applicationLifecycle,
+  canOpenLiveApplication,
+  effectiveApplicationStatus,
+  hasApplicationAction,
+  suspensionDetails,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export function SystemCard({
   application,
@@ -20,6 +29,7 @@ export function SystemCard({
   onRemove,
   primary,
 }) {
+  const lifecycle = applicationLifecycle(application);
   const panels = application.panels ?? [];
   const counts = application._count ?? {};
   const authoredPageCount = Math.max(
@@ -32,13 +42,15 @@ export function SystemCard({
     { label: "Panel üçün səhifə hazırlanıb", done: authoredPageCount > 0 },
     {
       label: "İlk canlı versiya yayımlanıb",
-      done:
-        (application.publishedVersion ?? 0) > 0 ||
-        application.status === "PUBLISHED",
+      done: Number(lifecycle.publishedVersion ?? 0) > 0,
     },
   ];
   const completedSteps = steps.filter((step) => step.done).length;
   const nextStep = steps.find((step) => !step.done)?.label;
+  const canDelete = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.DELETE,
+  );
 
   return (
     <article className="dashboard-card overflow-hidden">
@@ -57,6 +69,7 @@ export function SystemCard({
             steps={steps}
           />
           <div className="mt-5 flex flex-wrap gap-2">
+            <LifecycleBadge application={application} />
             <Badge>
               {application.panelMode === "MULTIPLE"
                 ? "Bir neçə panel"
@@ -78,27 +91,27 @@ export function SystemCard({
 
       <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3">
         <span className="text-xs text-slate-400">
-          Son dəyişiklik: #{application.version ?? 1}
+          Son dəyişiklik: #{lifecycle.version ?? "—"}
         </span>
-        <Button
-          aria-label={`${application.name} sistemini sil`}
-          className="min-h-8 px-3 text-red-600"
-          disabled={disabled}
-          onClick={onRemove}
-          variant="ghost"
-        >
-          <Trash2 className="size-4" />
-          Sistemi sil
-        </Button>
+        {canDelete && (
+          <Button
+            aria-label={`${application.name} sistemini sil`}
+            className="min-h-8 px-3 text-red-600"
+            disabled={disabled}
+            onClick={onRemove}
+            variant="ghost"
+          >
+            <Trash2 className="size-4" />
+            Sistemi sil
+          </Button>
+        )}
       </div>
     </article>
   );
 }
 
 function SystemHeader({ application, legacy, onOpen, primary }) {
-  const published =
-    (application.publishedVersion ?? 0) > 0 ||
-    application.status === "PUBLISHED";
+  const published = canOpenLiveApplication(application);
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -138,6 +151,26 @@ function SystemHeader({ application, legacy, onOpen, primary }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+function LifecycleBadge({ application }) {
+  const { t } = useTranslation();
+  const status = effectiveApplicationStatus(application);
+  const suspension = suspensionDetails(application);
+  const tone =
+    status === "ACTIVE"
+      ? "bg-emerald-100 text-emerald-700"
+      : status === "SUSPENDED" || status === "DELETED"
+        ? "bg-rose-100 text-rose-700"
+        : "bg-amber-100 text-amber-800";
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${tone}`}>
+      {t(`applicationLifecycle.states.${status}`, { defaultValue: status })}
+      {status === "SUSPENDED" && suspension.source
+        ? ` · ${suspension.source}`
+        : ""}
+    </span>
   );
 }
 

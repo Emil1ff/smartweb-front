@@ -24,6 +24,7 @@ import {
   clearAuthReturnPath,
   rememberAuthReturnPath,
 } from "@/utils/authReturnPath";
+import { classifyApplicationLifecycleError } from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 const emptyRegistration = {
   username: "",
@@ -56,6 +57,7 @@ export function ApplicationAuthGate({
     applicationId,
     application: initialApplication,
     isPublic: initialApplication?.registrationMode === "PUBLIC",
+    errorKey: "",
   });
   const [access, setAccess] = useState({
     key: null,
@@ -105,10 +107,12 @@ export function ApplicationAuthGate({
             applicationId,
             application: response.data.application,
             isPublic: true,
+            errorKey: "",
           });
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        const lifecycle = classifyApplicationLifecycleError(error);
         if (active)
           setRegistration({
             applicationId,
@@ -117,6 +121,7 @@ export function ApplicationAuthGate({
                 ? initialApplication
                 : null,
             isPublic: false,
+            errorKey: lifecycle.terminal ? lifecycle.publicMessageKey : "",
           });
       });
     return () => {
@@ -138,7 +143,19 @@ export function ApplicationAuthGate({
         if (active)
           setAccess({ key: accessKey, status: "ready", message: "" });
         return;
-      } catch {
+      } catch (accessError) {
+        const accessFailure = classifyApplicationLifecycleError(accessError);
+        if (accessFailure.terminal || !accessFailure.membershipRequired) {
+          if (active)
+            setAccess({
+              key: accessKey,
+              status: "denied",
+              message: accessFailure.terminal
+                ? t(accessFailure.publicMessageKey)
+                : t("auth.applicationGate.deniedFallbackMessage"),
+            });
+          return;
+        }
         try {
           const info = await applicationAccessApi.registrationInfo(
             language,
@@ -149,6 +166,7 @@ export function ApplicationAuthGate({
               applicationId,
               application: info.data.application,
               isPublic: true,
+              errorKey: "",
             });
           }
           if (!user.emailVerified) {
@@ -168,11 +186,14 @@ export function ApplicationAuthGate({
           if (active)
             setAccess({ key: accessKey, status: "ready", message: "" });
         } catch (error) {
+          const lifecycle = classifyApplicationLifecycleError(error);
           if (active)
             setAccess({
               key: accessKey,
               status: "denied",
-              message: error.message,
+              message: lifecycle.terminal
+                ? t(lifecycle.publicMessageKey)
+                : t("auth.applicationGate.deniedFallbackMessage"),
             });
         }
       }
@@ -188,8 +209,20 @@ export function ApplicationAuthGate({
     language,
     loading,
     tokens?.accessToken,
+    t,
     user,
   ]);
+
+  if (currentRegistration.errorKey)
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+        <PageState
+          description={t(currentRegistration.errorKey)}
+          title={t("applicationLifecycle.public.title")}
+          type="empty"
+        />
+      </main>
+    );
 
   if (!isInitialized || loading || status === "checking")
     return (

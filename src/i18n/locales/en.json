@@ -788,6 +788,51 @@
       "planFallback": "Schema plan"
     }
   },
+  "applicationLifecycle": {
+    "badge": "LIFECYCLE",
+    "title": "Application lifecycle",
+    "description": "The owner state is separate from platform suspension. Only server-authorized actions are shown.",
+    "fields": {
+      "status": "Current state",
+      "version": "Version",
+      "source": "Suspension source",
+      "reason": "Reason code"
+    },
+    "states": {
+      "UNKNOWN": "Unknown",
+      "DRAFT_ONLY": "Draft only",
+      "ACTIVE": "Active",
+      "MAINTENANCE": "Maintenance",
+      "SUSPENDED": "Suspended",
+      "ARCHIVED": "Archived",
+      "DELETED": "Deleted"
+    },
+    "actions": {
+      "toDRAFT_ONLY": "Return to draft",
+      "toACTIVE": "Activate",
+      "toMAINTENANCE": "Enter maintenance",
+      "toARCHIVED": "Archive"
+    },
+    "errors": {
+      "transitionFailed": "The application state could not be changed.",
+      "deleteFailed": "The application could not be deleted.",
+      "restoreFailed": "The application could not be restored.",
+      "versionConflict": "The application changed in another operation. Load the latest state and confirm again.",
+      "recentAuth": "Sign in again to perform this action."
+    },
+    "messages": {
+      "transitioned": "The application was moved to {{status}}."
+    },
+    "platformSuspended": "This application is suspended by the platform. An owner action cannot clear a platform suspension.",
+    "noLifecycleAuthority": "The server did not grant lifecycle-change authority.",
+    "public": {
+      "title": "Application currently unavailable",
+      "unavailable": "This application cannot be opened right now.",
+      "maintenance": "This application is undergoing maintenance. Please try again later.",
+      "suspended": "This application is currently unavailable.",
+      "archived": "This application is no longer live."
+    }
+  },
   "privacyPolicy": {
     "title": "Privacy policy",
     "paragraph1": "SmartWeb processes account, security session and user-created platform data to provide the service and protect the account. Passwords are never stored in plain text.",

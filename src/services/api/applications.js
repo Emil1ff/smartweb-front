@@ -11,16 +11,30 @@ export const applicationsApi = {
     });
   },
   create: (language, token, workspaceId, body) => http(`/${language}/workspaces/${workspaceId}/applications`, { method: "POST", token, body }),
-  get: (language, token, applicationId) => http(base(language, applicationId), { token }),
-  getBySlug: (language, token, slug) =>
+  get: (language, token, applicationId, signal) =>
+    http(base(language, applicationId), { token, signal }),
+  getBySlug: (language, token, slug, signal) =>
     http(`/${language}/applications/by-slug/${encodeURIComponent(slug)}`, {
       token,
+      signal,
     }),
   update: (language, token, applicationId, body) => http(base(language, applicationId), { method: "PATCH", token, body }),
-  remove: (language, token, applicationId) => http(base(language, applicationId), { method: "DELETE", token }),
-  restore: (language, token, applicationId) =>
-    http(`${base(language, applicationId)}/restore`, { method: "POST", token }),
-  domains: (language, token, applicationId) => http(`${base(language, applicationId)}/domains`, { token }),
+  changeLifecycle: (language, token, applicationId, body) =>
+    http(`${base(language, applicationId)}/lifecycle`, {
+      method: "POST",
+      token,
+      body,
+    }),
+  remove: (language, token, applicationId, body) =>
+    http(base(language, applicationId), { method: "DELETE", token, body }),
+  restore: (language, token, applicationId, body) =>
+    http(`${base(language, applicationId)}/restore`, {
+      method: "POST",
+      token,
+      body,
+    }),
+  domains: (language, token, applicationId, signal) =>
+    http(`${base(language, applicationId)}/domains`, { token, signal }),
   createDomain: (language, token, applicationId, body) =>
     http(`${base(language, applicationId)}/domains`, { method: "POST", token, body }),
   rotateDomainChallenge: (language, token, applicationId, domainId, body) =>
@@ -29,10 +43,31 @@ export const applicationsApi = {
     http(`${base(language, applicationId)}/domains/${domainId}/verify`, { method: "POST", token, body }),
   updateDomain: (language, token, applicationId, domainId, body) =>
     http(`${base(language, applicationId)}/domains/${domainId}`, { method: "PATCH", token, body }),
-  removeDomain: (language, token, applicationId, domainId) =>
-    http(`${base(language, applicationId)}/domains/${domainId}`, { method: "DELETE", token }),
+  removeDomain: (language, token, applicationId, domainId, body) =>
+    http(`${base(language, applicationId)}/domains/${domainId}`, {
+      method: "DELETE",
+      token,
+      body,
+    }),
   catalog: (language, token, signal) =>
     http(`/${language}/application-catalog`, { token, signal }),
+};
+
+export const platformApplicationsApi = {
+  list: (language, token, signal) =>
+    http(`/${language}/platform/applications`, { token, signal }),
+  suspend: (language, token, applicationId, body) =>
+    http(`/${language}/platform/applications/${applicationId}/suspend`, {
+      method: "POST",
+      token,
+      body,
+    }),
+  reactivate: (language, token, applicationId, body) =>
+    http(`/${language}/platform/applications/${applicationId}/reactivate`, {
+      method: "POST",
+      token,
+      body,
+    }),
 };
 
 export const builderApi = {

@@ -54,6 +54,7 @@ export const STUDIO_BUILDER_EVENT_PREFIXES = [
   "application.capability.",
   "application.file.",
   "application.domain.",
+  "platform.domain.",
   "application.access-mode.",
   "application.registration-mode.",
   "application.system-settings.",

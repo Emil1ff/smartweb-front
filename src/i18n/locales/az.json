@@ -788,6 +788,51 @@
       "planFallback": "Sxem planı"
     }
   },
+  "applicationLifecycle": {
+    "badge": "LIFECYCLE",
+    "title": "Tətbiqin həyat dövrü",
+    "description": "Owner vəziyyəti platform suspension-dan ayrıdır. Yalnız serverin verdiyi əməliyyatlar göstərilir.",
+    "fields": {
+      "status": "Cari vəziyyət",
+      "version": "Versiya",
+      "source": "Suspension mənbəyi",
+      "reason": "Səbəb kodu"
+    },
+    "states": {
+      "UNKNOWN": "Naməlum",
+      "DRAFT_ONLY": "Yalnız qaralama",
+      "ACTIVE": "Aktiv",
+      "MAINTENANCE": "Texniki xidmət",
+      "SUSPENDED": "Dayandırılıb",
+      "ARCHIVED": "Arxivlənib",
+      "DELETED": "Silinib"
+    },
+    "actions": {
+      "toDRAFT_ONLY": "Qaralama vəziyyətinə qaytar",
+      "toACTIVE": "Aktiv et",
+      "toMAINTENANCE": "Texniki xidmətə keçir",
+      "toARCHIVED": "Arxivlə"
+    },
+    "errors": {
+      "transitionFailed": "Tətbiqin vəziyyəti dəyişdirilmədi.",
+      "deleteFailed": "Tətbiq silinmədi.",
+      "restoreFailed": "Tətbiq bərpa edilmədi.",
+      "versionConflict": "Tətbiq başqa əməliyyatla dəyişib. Son vəziyyəti yükləyib yenidən təsdiqləyin.",
+      "recentAuth": "Bu əməliyyat üçün hesabınıza yenidən daxil olun."
+    },
+    "messages": {
+      "transitioned": "Tətbiq {{status}} vəziyyətinə keçirildi."
+    },
+    "platformSuspended": "Bu tətbiq platforma səviyyəsində dayandırılıb. Owner əməliyyatı platform suspension-u aça bilməz.",
+    "noLifecycleAuthority": "Server lifecycle dəyişdirmə səlahiyyəti verməyib.",
+    "public": {
+      "title": "Tətbiq hazırda əlçatan deyil",
+      "unavailable": "Bu tətbiq hazırda açıla bilmir.",
+      "maintenance": "Tətbiqdə texniki xidmət aparılır. Daha sonra yenidən yoxlayın.",
+      "suspended": "Bu tətbiq hazırda əlçatan deyil.",
+      "archived": "Bu tətbiq artıq canlı istifadədə deyil."
+    }
+  },
   "privacyPolicy": {
     "title": "Məxfilik siyasəti",
     "paragraph1": "SmartWeb hesab, təhlükəsizlik sessiyası və istifadəçinin yaratdığı platforma məlumatlarını xidməti təqdim etmək və hesabı qorumaq məqsədilə emal edir. Şifrələr açıq formada saxlanılmır.",

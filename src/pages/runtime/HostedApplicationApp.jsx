@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Auth } from "@/layouts";
@@ -9,6 +10,7 @@ import { publishingApi } from "@/services/api";
 import { PublishedRuntimePage } from "@/pages/runtime";
 import ApplicationAuthGate from "@/pages/runtime/components/ApplicationAuthGate";
 import { LandingHostedRuntimePage } from "@/pages/landing-runtime";
+import { classifyApplicationLifecycleError } from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 function redirectToPrimaryHost(domain) {
   const target = domain?.redirect?.hostname;
@@ -23,6 +25,7 @@ function redirectToPrimaryHost(domain) {
 }
 
 export default function HostedApplicationApp() {
+  const { t } = useTranslation();
   const language = useSelector((state) => state.ui.language);
   const [context, setContext] = useState({
     status: "loading",
@@ -51,7 +54,7 @@ export default function HostedApplicationApp() {
             status: "failed",
             application: null,
             landing: null,
-            error: error.message,
+            error,
           });
       });
     return () => {
@@ -61,16 +64,22 @@ export default function HostedApplicationApp() {
 
   if (context.status === "loading")
     return <PageState type="loading" title="Sayt hazırlanır" />;
-  if (context.status === "failed")
+  if (context.status === "failed") {
+    const lifecycle = classifyApplicationLifecycleError(context.error);
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
         <PageState
-          description={context.error}
-          title="Bu ünvanda yayımlanmış sayt tapılmadı"
-          type="error"
+          description={
+            lifecycle.terminal
+              ? t(lifecycle.publicMessageKey)
+              : t("applicationLifecycle.public.unavailable")
+          }
+          title={t("applicationLifecycle.public.title")}
+          type={lifecycle.terminal ? "empty" : "error"}
         />
       </main>
     );
+  }
 
   const application = context.application;
   const landing = context.landing;

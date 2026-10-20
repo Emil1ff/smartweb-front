@@ -8,6 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -21,6 +22,12 @@ import {
 import { fetchUsers, runUserAction } from "@/store/slices/usersSlice";
 import { hasPermission } from "@/utils/accessControl";
 import { liveTypeStartsWith } from "@/utils/liveEvents";
+import {
+  APPLICATION_ACTIONS,
+  applicationLifecycle,
+  applicationLifecycleMutationMessageKey,
+  hasApplicationAction,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 const TABS = [
   { id: "workspaces", label: "İş sahələri", icon: Boxes },
@@ -38,6 +45,7 @@ function formatDeletedAt(value) {
 }
 
 export function RecycleBinModal({ open, onClose }) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
   const language = useSelector((state) => state.ui.language);
@@ -59,6 +67,7 @@ export function RecycleBinModal({ open, onClose }) {
     loading: false,
     items: [],
     error: null,
+    message: "",
   });
   const [busyId, setBusyId] = useState(null);
 
@@ -70,7 +79,7 @@ export function RecycleBinModal({ open, onClose }) {
 
   const load = useCallback(async () => {
     if (!open || !token) return;
-    setState({ loading: true, items: [], error: null });
+    setState({ loading: true, items: [], error: null, message: "" });
     try {
       if (tab === "workspaces") {
         const response = await http(
@@ -86,6 +95,7 @@ export function RecycleBinModal({ open, onClose }) {
             deletedAt: workspace.deletedAt,
           })),
           error: null,
+          message: "",
         });
         return;
       }
@@ -107,6 +117,7 @@ export function RecycleBinModal({ open, onClose }) {
             deletedAt: entry.deletedAt,
           })),
           error: null,
+          message: "",
         });
         return;
       }
@@ -115,43 +126,62 @@ export function RecycleBinModal({ open, onClose }) {
         `/${language}/workspaces?includeDeleted=false`,
         { token },
       );
-      const workspaces = workspacesResponse.data.workspaces ?? [];
-      const lists = await Promise.all(
+      const workspaces = (workspacesResponse.data.workspaces ?? []).filter(
+        (workspace) => ["OWNER", "ROOT"].includes(workspace.membershipRole),
+      );
+      const lists = await Promise.allSettled(
         workspaces.map(async (workspace) => {
-          try {
-            const response = await applicationsApi.list(
-              language,
-              token,
-              workspace.id,
-              undefined,
-              { deletedOnly: true },
-            );
-            return (response.data.applications ?? []).map((application) => ({
+          const response = await applicationsApi.list(
+            language,
+            token,
+            workspace.id,
+            undefined,
+            { deletedOnly: true },
+          );
+          return (response.data.applications ?? []).map((application) => {
+            const lifecycle = applicationLifecycle(application);
+            return {
               id: application.id,
               title: application.name,
-              subtitle: `${workspace.name} · ${application.slug || application.status || ""}`,
-              deletedAt: application.deletedAt,
+              subtitle: `${workspace.name} · ${application.slug || lifecycle.status || ""}`,
+              version: lifecycle.version,
+              deletedAt: lifecycle.deletedAt ?? null,
+              restorableUntil: lifecycle.restorableUntil ?? null,
+              suspensionSource: lifecycle.suspensionSource ?? null,
+              suspensionReasonCode: lifecycle.suspensionReasonCode ?? null,
+              allowedActions: Array.isArray(application.allowedActions)
+                ? application.allowedActions
+                : [],
               workspaceId: workspace.id,
-            }));
-          } catch {
-            return [];
-          }
+            };
+          });
         }),
+      );
+      const failedWorkspaceCount = lists.filter(
+        (result) => result.status === "rejected",
+      ).length;
+      const applications = lists.flatMap((result) =>
+        result.status === "fulfilled" ? result.value : [],
       );
       setState({
         loading: false,
-        items: lists.flat().sort((a, b) => {
+        items: applications.sort((a, b) => {
           const left = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
           const right = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
           return right - left;
         }),
-        error: null,
+        error:
+          failedWorkspaceCount > 0
+            ? `${failedWorkspaceCount} workspace üçün silinmiş tətbiqlər səlahiyyət və ya şəbəkə xətasına görə yüklənmədi.`
+            : null,
+        message: "",
       });
     } catch (error) {
       setState({
         loading: false,
         items: [],
         error: error.message || "Silinmiş elementlər yüklənmədi.",
+        message: "",
       });
     }
   }, [language, open, tab, token]);
@@ -168,6 +198,8 @@ export function RecycleBinModal({ open, onClose }) {
         "platform.workspace.",
         "iam.user.",
         "builder.application.",
+        "application.lifecycle.",
+        "platform.application.",
       ),
     () => {
       void load();
@@ -177,7 +209,7 @@ export function RecycleBinModal({ open, onClose }) {
 
   async function restoreItem(item) {
     setBusyId(item.id);
-    setState((current) => ({ ...current, error: null }));
+    setState((current) => ({ ...current, error: null, message: "" }));
     try {
       if (tab === "workspaces") {
         await dispatch(restoreWorkspace(item.id)).unwrap();
@@ -188,16 +220,36 @@ export function RecycleBinModal({ open, onClose }) {
         ).unwrap();
         if (userFilters) dispatch(fetchUsers(userFilters));
       } else {
-        await applicationsApi.restore(language, token, item.id);
+        await applicationsApi.restore(language, token, item.id, {
+          version: item.version,
+        });
+        setState((current) => ({
+          ...current,
+          message:
+            "Tətbiq bərpa edildi. Domenlərin öz lifecycle statusları dəyişdirilmədi.",
+        }));
       }
       setState((current) => ({
         ...current,
         items: current.items.filter((entry) => entry.id !== item.id),
       }));
     } catch (error) {
+      if (
+        tab === "applications" &&
+        error.code === "APPLICATION_VERSION_CONFLICT"
+      )
+        await load();
       setState((current) => ({
         ...current,
-        error: error.message || "Bərpa uğursuz oldu.",
+        error:
+          tab === "applications"
+            ? t(
+                applicationLifecycleMutationMessageKey(
+                  error,
+                  "applicationLifecycle.errors.restoreFailed",
+                ),
+              )
+            : error.message || "Bərpa uğursuz oldu.",
       }));
     } finally {
       setBusyId(null);
@@ -265,6 +317,14 @@ export function RecycleBinModal({ open, onClose }) {
               {state.error}
             </p>
           )}
+          {state.message && (
+            <p
+              className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+              role="status"
+            >
+              {state.message}
+            </p>
+          )}
 
           {state.loading ? (
             <div className="flex flex-1 items-center justify-center gap-2 py-16 text-sm text-slate-500">
@@ -294,21 +354,41 @@ export function RecycleBinModal({ open, onClose }) {
                       {" · "}
                       {formatDeletedAt(item.deletedAt)}
                     </p>
-                  </div>
-                  <Button
-                    className="min-h-9 shrink-0 px-3"
-                    disabled={busyId === item.id}
-                    onClick={() => void restoreItem(item)}
-                    type="button"
-                    variant="secondary"
-                  >
-                    {busyId === item.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <RotateCcw className="size-3.5" />
+                    {tab === "applications" && item.restorableUntil && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Bərpa müddəti: {formatDeletedAt(item.restorableUntil)}
+                      </p>
                     )}
-                    Bərpa et
-                  </Button>
+                    {tab === "applications" && item.suspensionSource && (
+                      <p className="mt-1 text-xs font-semibold text-amber-700">
+                        Suspension: {item.suspensionSource}
+                        {item.suspensionReasonCode
+                          ? ` · ${item.suspensionReasonCode}`
+                          : ""}
+                      </p>
+                    )}
+                  </div>
+                  {tab !== "applications" ||
+                  hasApplicationAction(item, APPLICATION_ACTIONS.RESTORE) ? (
+                    <Button
+                      className="min-h-9 shrink-0 px-3"
+                      disabled={busyId === item.id}
+                      onClick={() => void restoreItem(item)}
+                      type="button"
+                      variant="secondary"
+                    >
+                      {busyId === item.id ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="size-3.5" />
+                      )}
+                      Bərpa et
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 text-xs font-semibold text-slate-400">
+                      Bərpa icazəsi yoxdur
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

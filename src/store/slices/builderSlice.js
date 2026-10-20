@@ -255,6 +255,7 @@ const initialState = {
   status: "idle",
   mutationStatus: "idle",
   error: null,
+  activeBootstrapRequestId: null,
 };
 
 const builderSlice = createSlice({
@@ -271,6 +272,7 @@ const builderSlice = createSlice({
       .addCase(bootstrapBuilder.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.activeBootstrapRequestId = action.meta.requestId;
         if (state.applicationId !== action.meta.arg) {
           state.applicationId = action.meta.arg;
           state.loadedApplicationId = null;
@@ -286,11 +288,16 @@ const builderSlice = createSlice({
         }
       })
       .addCase(bootstrapBuilder.fulfilled, (state, action) => {
-        if (state.applicationId !== action.payload.applicationId) return;
+        if (
+          state.applicationId !== action.payload.applicationId ||
+          state.activeBootstrapRequestId !== action.meta.requestId
+        )
+          return;
         Object.assign(state, action.payload, {
           loadedApplicationId: action.payload.applicationId,
           status: "succeeded",
           error: null,
+          activeBootstrapRequestId: null,
         });
       })
       .addCase(createPanel.fulfilled, (state, action) => { state.panels.push(action.payload); })
@@ -386,9 +393,12 @@ const builderSlice = createSlice({
           if (action.meta?.aborted) return;
           if (
             action.type === bootstrapBuilder.rejected.type &&
-            state.applicationId !== action.meta.arg
+            (state.applicationId !== action.meta.arg ||
+              state.activeBootstrapRequestId !== action.meta.requestId)
           )
             return;
+          if (action.type === bootstrapBuilder.rejected.type)
+            state.activeBootstrapRequestId = null;
           state.status = state.status === "loading" ? "failed" : state.status;
           state.mutationStatus = "failed";
           state.error = action.payload;

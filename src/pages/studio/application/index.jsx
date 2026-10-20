@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageState } from "@/components/ui/PageState";
@@ -7,8 +7,9 @@ import { isUuid } from "@/utils/isUuid";
 import {
   fetchApplication,
   fetchApplicationBySlug,
+  fetchApplicationDomains,
 } from "@/store/slices/applicationsSlice";
-import { bootstrapBuilder } from "@/store/slices/builderSlice";
+import { bootstrapBuilder, resetBuilder } from "@/store/slices/builderSlice";
 import { bootstrapLanding } from "@/store/slices/landingSlice";
 import { bootstrapCapabilities } from "@/store/slices/capabilitiesSlice";
 import {
@@ -38,6 +39,14 @@ import { CapabilitiesSection } from "./components/CapabilitiesSection";
 import { studioNavigation } from "./studioNavigation";
 import { DomainsSection } from "./components/DomainsSection";
 import { AiBuilderSection } from "./components/AiBuilderSection";
+import {
+  APPLICATION_ACTIONS,
+  canLoadBuilderForLifecycle,
+  effectiveApplicationStatus,
+  hasApplicationAction,
+  lifecycleEventMatchesApplication,
+  suspensionDetails,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export function ApplicationStudioPage() {
   const { applicationId: routeRef, section = "overview" } = useParams();
@@ -62,14 +71,37 @@ export function ApplicationStudioPage() {
     : null;
   const resolvedApplication = applicationRefScoped ? applications.current : null;
 
+  const refreshApplication = useCallback(() => {
+    if (isUuid(routeRef)) return dispatch(fetchApplication(routeRef));
+    return dispatch(fetchApplicationBySlug(routeRef));
+  }, [dispatch, routeRef]);
+
   useEffect(() => {
-    if (isUuid(routeRef)) dispatch(fetchApplication(routeRef));
-    else dispatch(fetchApplicationBySlug(routeRef));
-  }, [routeRef, dispatch, language]);
+    const request = refreshApplication();
+    return () => request.abort();
+  }, [language, refreshApplication]);
   useEffect(() => {
-    if (!applicationId) return;
-    dispatch(bootstrapBuilder(applicationId));
-  }, [applicationId, dispatch, language]);
+    if (!applicationId || !resolvedApplication) return undefined;
+    if (!canLoadBuilderForLifecycle(resolvedApplication)) {
+      dispatch(resetBuilder());
+      dispatch(resetApplicationResources());
+      return undefined;
+    }
+    const request = dispatch(bootstrapBuilder(applicationId));
+    return () => request.abort();
+  }, [applicationId, dispatch, language, resolvedApplication]);
+  useEffect(() => {
+    if (
+      !applicationId ||
+      !hasApplicationAction(
+        resolvedApplication,
+        APPLICATION_ACTIONS.MANAGE_DOMAINS,
+      )
+    )
+      return undefined;
+    const request = dispatch(fetchApplicationDomains(applicationId));
+    return () => request.abort();
+  }, [applicationId, dispatch, resolvedApplication]);
   useEffect(() => {
     if (!studioNavigation.some(([key]) => key === section))
       navigate(`/studio/applications/${routeRef}/overview`, {
@@ -87,8 +119,22 @@ export function ApplicationStudioPage() {
   }, [navigate, resolvedApplication, routeRef, section]);
 
   useLiveDomainEvent(
-    (event) => isStudioApplicationEvent(event, applicationId),
+    (event) =>
+      isStudioApplicationEvent(event, applicationId) ||
+      lifecycleEventMatchesApplication(event, applicationId),
     (event) => {
+      if (lifecycleEventMatchesApplication(event, applicationId)) {
+        dispatch(resetBuilder());
+        dispatch(resetApplicationResources());
+        refreshApplication()
+          .unwrap()
+          .then((payload) => {
+            if (!canLoadBuilderForLifecycle(payload.application))
+              dispatch(resetBuilder());
+          })
+          .catch(() => undefined);
+        return;
+      }
       if (
         liveTypeStartsWith(
           event,
@@ -104,7 +150,7 @@ export function ApplicationStudioPage() {
         )
       ) {
         dispatch(bootstrapBuilder(applicationId));
-        dispatch(fetchApplication(applicationId));
+        refreshApplication();
       }
       if (liveTypeStartsWith(event, "builder.landing."))
         dispatch(bootstrapLanding(applicationId));
@@ -127,8 +173,16 @@ export function ApplicationStudioPage() {
         );
       if (liveTypeStartsWith(event, "application.file."))
         dispatch(fetchAssets(applicationId));
-      if (liveTypeStartsWith(event, "application.domain."))
+      if (
+        liveTypeStartsWith(
+          event,
+          "application.domain.",
+          "platform.domain.",
+        )
+      ) {
         setDomainsTick((value) => value + 1);
+        dispatch(fetchApplicationDomains(applicationId));
+      }
       if (
         liveTypeStartsWith(
           event,
@@ -138,10 +192,29 @@ export function ApplicationStudioPage() {
           "builder.application.updated.",
         )
       )
-        dispatch(fetchApplication(applicationId));
+        refreshApplication();
     },
     250,
   );
+
+  const lifecycleStatus = effectiveApplicationStatus(resolvedApplication);
+  const lifecycleBlocked = ["SUSPENDED", "DELETED"].includes(lifecycleStatus);
+  if (applicationId && resolvedApplication && lifecycleBlocked)
+    return (
+      <PageState
+        description={
+          lifecycleStatus === "SUSPENDED"
+            ? `Tətbiq dayandırılıb${suspensionDetails(resolvedApplication).source ? ` (${suspensionDetails(resolvedApplication).source})` : ""}. Platform suspension yalnız Root nəzarət səthindən açıla bilər.`
+            : "Tətbiq silinib. Bərpa əməliyyatı Zibil qutusundan və serverin RESTORE səlahiyyəti ilə aparılır."
+        }
+        title={
+          lifecycleStatus === "SUSPENDED"
+            ? "Studio təhlükəsizlik üçün bloklanıb"
+            : "Tətbiq silinib"
+        }
+        type="empty"
+      />
+    );
 
   const builderScoped = Boolean(applicationId) && builder.applicationId === applicationId;
   if (
@@ -154,14 +227,17 @@ export function ApplicationStudioPage() {
         title="Studio açıla bilmədi"
         description={applications.error?.message ?? builder.error?.message}
         onAction={() => {
-          if (isUuid(routeRef)) dispatch(fetchApplication(routeRef));
-          else dispatch(fetchApplicationBySlug(routeRef));
-          if (applicationId) dispatch(bootstrapBuilder(applicationId));
+          dispatch(resetBuilder());
+          refreshApplication();
         }}
         actionLabel="Yenidən yoxla"
       />
     );
-  if (!applicationId || builder.loadedApplicationId !== applicationId)
+  if (
+    !applicationId ||
+    applications.status !== "succeeded" ||
+    builder.loadedApplicationId !== applicationId
+  )
     return <PageState type="loading" title="Studio hazırlanır" />;
   const application = applications.current;
   if (!application) return null;
@@ -311,6 +387,7 @@ function StudioContent({
   if (section === "publish")
     return (
       <PublishSection
+        application={application}
         applicationId={applicationId}
         builder={builder}
         dispatch={dispatch}
@@ -321,7 +398,18 @@ function StudioContent({
       />
     );
   if (section === "domains")
-    return <DomainsSection application={application} liveTick={domainsTick} />;
+    return hasApplicationAction(
+      application,
+      APPLICATION_ACTIONS.MANAGE_DOMAINS,
+    ) ? (
+      <DomainsSection application={application} liveTick={domainsTick} />
+    ) : (
+      <PageState
+        description="Server bu tətbiq üçün domen idarəetmə səlahiyyəti verməyib."
+        title="Domen idarəetməsi bağlıdır"
+        type="empty"
+      />
+    );
   if (section === "settings")
     return (
       <SettingsSection

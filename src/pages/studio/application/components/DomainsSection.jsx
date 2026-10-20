@@ -1,11 +1,16 @@
 import { Check, Copy, ExternalLink, Globe2, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { applicationsApi } from "@/services/api";
 import { publicApplicationUrl } from "@/utils/publicSiteUrl";
+import {
+  DOMAIN_ACTIONS,
+  hasDomainAction,
+  suspensionDetails,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 const PLAN_CODES = new Set(["CUSTOM_DOMAIN_PLAN_REQUIRED", "CUSTOM_DOMAIN_LIMIT_REACHED"]);
 
@@ -17,24 +22,45 @@ export function DomainsSection({ application, liveTick = 0 }) {
   const [hostname, setHostname] = useState("");
   const [challenge, setChallenge] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
+  const loadSequence = useRef(0);
   const [state, setState] = useState({ loading: true, error: "", code: "", message: "" });
   const billingHref = "/studio/plans";
   const showPlanUpgrade =
     PLAN_CODES.has(state.code) || /plan|limit/i.test(state.error || "");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal) => {
+    const sequence = ++loadSequence.current;
+    setState((current) => ({
+      ...current,
+      loading: true,
+      error: "",
+      code: "",
+    }));
     try {
-      const response = await applicationsApi.domains(language, token, application.id);
+      const response = await applicationsApi.domains(
+        language,
+        token,
+        application.id,
+        signal,
+      );
+      if (sequence !== loadSequence.current) return;
       setDomains(response.data.domains ?? []);
       setRouting(response.data.routing ?? null);
       setState((current) => ({ ...current, loading: false, error: "", code: "" }));
     } catch (error) {
+      if (signal?.aborted || sequence !== loadSequence.current) return;
+      setDomains([]);
+      setRouting(null);
       setState({ loading: false, error: error.message, code: error.code ?? "", message: "" });
     }
   }, [application.id, language, token]);
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void load(controller.signal), 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [load, liveTick]);
 
   async function run(operation, success) {
@@ -46,6 +72,11 @@ export function DomainsSection({ application, liveTick = 0 }) {
       setState({ loading: false, error: "", code: "", message: success });
       return response;
     } catch (error) {
+      if (error.code === "DOMAIN_VERSION_CONFLICT") await load();
+      if ([401, 403].includes(error.status)) {
+        setDomains([]);
+        setRouting(null);
+      }
       setState({ loading: false, error: error.message, code: error.code ?? "", message: "" });
       return null;
     }
@@ -174,17 +205,18 @@ export function DomainsSection({ application, liveTick = 0 }) {
           description={`${confirmRemove.hostname} domeni silinsin?`}
           onClose={() => setConfirmRemove(null)}
           onConfirm={async () => {
-            await run(
+            const result = await run(
               () =>
                 applicationsApi.removeDomain(
                   language,
                   token,
                   application.id,
                   confirmRemove.id,
+                  { version: confirmRemove.version },
                 ),
               "Xüsusi domen silindi; platforma fallback qorundu.",
             );
-            setConfirmRemove(null);
+            if (result) setConfirmRemove(null);
           }}
           title="Domeni sil"
         />
@@ -205,8 +237,20 @@ function DomainCard({
   onRemove,
 }) {
   const custom = domain.type === "CUSTOM";
-  const pending = custom && domain.status !== "ACTIVE";
-  const canSetPrimary = custom && domain.status === "ACTIVE" && !domain.isPrimary;
+  const pending =
+    custom &&
+    ["PENDING_VERIFICATION", "VERIFICATION_FAILED", "VERIFIED"].includes(
+      domain.status,
+    );
+  const canVerify = hasDomainAction(domain, DOMAIN_ACTIONS.VERIFY);
+  const canRotate = hasDomainAction(domain, DOMAIN_ACTIONS.ROTATE_CHALLENGE);
+  const canSetPrimary =
+    custom &&
+    domain.status === "ACTIVE" &&
+    !domain.isPrimary &&
+    hasDomainAction(domain, DOMAIN_ACTIONS.UPDATE);
+  const canRemove = hasDomainAction(domain, DOMAIN_ACTIONS.REMOVE);
+  const suspension = suspensionDetails(domain);
 
   return (
     <article
@@ -240,6 +284,22 @@ function DomainCard({
           <span className="rounded-lg bg-amber-50 px-2 py-1 font-bold text-amber-700">Redirect aktiv</span>
         )}
       </div>
+      {(suspension.source || suspension.reasonCode) && (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-black">Suspension səbəbi</p>
+          <p className="mt-1">
+            {suspension.source || "UNKNOWN"}
+            {suspension.reasonCode
+              ? ` · ${suspension.reasonCode}`
+              : ""}
+          </p>
+          {suspension.statusBeforeSuspension && (
+            <p className="mt-1 text-amber-700">
+              Əvvəlki status: {suspension.statusBeforeSuspension}
+            </p>
+          )}
+        </div>
+      )}
 
       {pending && (
         <ol className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
@@ -264,14 +324,18 @@ function DomainCard({
       )}
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {pending && (
+        {(canVerify || canRotate) && (
           <>
+            {canVerify && (
             <Button disabled={busy} onClick={onVerify}>
               DNS-i yoxla
             </Button>
+            )}
+            {canRotate && (
             <Button disabled={busy} onClick={onRotate} variant="secondary">
               <RefreshCw className="size-4" /> Challenge yenilə
             </Button>
+            )}
           </>
         )}
         {canSetPrimary && (
@@ -279,7 +343,7 @@ function DomainCard({
             Primary et
           </Button>
         )}
-        {custom && (
+        {custom && canRemove && (
           <Button className="text-rose-600" disabled={busy} onClick={onRemove} variant="ghost">
             <Trash2 className="size-4" /> Sil
           </Button>

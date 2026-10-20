@@ -1,3 +1,8 @@
+import {
+  applicationLifecycle,
+  effectiveApplicationStatus,
+} from "../applicationLifecycle/applicationLifecyclePolicy.js";
+
 export const APPOINTMENT_STATUS_VALUES = [
   "PENDING",
   "CONFIRMED",
@@ -102,8 +107,10 @@ export function appointmentRuntimeAlignment({
   installation,
   publishedCapability,
 } = {}) {
-  if ((application?.publishedVersion ?? 0) < 1) return "UNPUBLISHED";
-  if (application?.status !== "ACTIVE") return "APPLICATION_INACTIVE";
+  const lifecycle = applicationLifecycle(application);
+  if (Number(lifecycle.publishedVersion ?? 0) < 1) return "UNPUBLISHED";
+  if (effectiveApplicationStatus(application) !== "ACTIVE")
+    return "APPLICATION_INACTIVE";
   if (installation?.status !== "ACTIVE") return "INSTALLATION_INACTIVE";
   if (!publishedCapability || publishedCapability.id !== installation.id)
     return "CAPABILITY_UNPUBLISHED";

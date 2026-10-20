@@ -531,6 +531,9 @@ const landingSlice = createSlice({
   initialState,
   reducers: {
     resetLanding: () => initialState,
+    resetLandingRuntime(state) {
+      state.runtime = { ...initialState.runtime };
+    },
     selectLandingPage(state, action) {
       state.selectedPageId = action.payload;
     },
@@ -744,5 +747,6 @@ function applyPageSnapshot(state, action) {
   });
 }
 
-export const { resetLanding, selectLandingPage } = landingSlice.actions;
+export const { resetLanding, resetLandingRuntime, selectLandingPage } =
+  landingSlice.actions;
 export default landingSlice.reducer;

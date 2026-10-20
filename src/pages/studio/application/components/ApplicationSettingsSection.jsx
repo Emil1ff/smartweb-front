@@ -8,6 +8,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/Button";
 import { PageState } from "@/components/ui/PageState";
@@ -16,15 +17,34 @@ import {
   applicationSystemApi,
 } from "@/services/api";
 import {
-  fetchApplication,
+  changeApplicationLifecycle,
+  refreshCurrentApplication,
   updateApplication,
 } from "@/store/slices/applicationsSlice";
 import { isRootUser } from "@/utils/accessControl";
 import { publicApplicationUrl } from "@/utils/publicSiteUrl";
 import { SectionHeading } from "./DesignSection";
+import {
+  APPLICATION_ACTIONS,
+  applicationLifecycle,
+  applicationLifecycleMutationMessageKey,
+  canOpenLiveApplication,
+  effectiveApplicationStatus,
+  hasApplicationAction,
+  isPlatformSuspension,
+  suspensionDetails,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export function SettingsSection({ application, onNavigateSection }) {
-  const versionKey = `${application.id}:${application.version}`;
+  const versionKey = `${application.id}:${applicationLifecycle(application).version}`;
+  const canUpdate = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.UPDATE,
+  );
+  const canManageDomains = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.MANAGE_DOMAINS,
+  );
   return (
     <div className="space-y-6">
       <SectionHeading
@@ -32,22 +52,156 @@ export function SettingsSection({ application, onNavigateSection }) {
         title="Sistem və layihə ayarları"
         text="Ad, görünürlük, giriş və qeydiyyat qaydalarını burada idarə edin. Landing brend mövzusu və domen ünvanı ayrıca bölmələrdədir."
       />
-      <ProjectIdentityCard application={application} key={`identity:${versionKey}`} />
-      <AccessModeCard application={application} key={`access:${versionKey}`} />
-      <RegistrationCard
-        application={application}
-        key={`registration:${versionKey}`}
-      />
+      <ApplicationLifecycleCard application={application} key={`lifecycle:${versionKey}`} />
+      {canUpdate ? (
+        <>
+          <ProjectIdentityCard application={application} key={`identity:${versionKey}`} />
+          <AccessModeCard application={application} key={`access:${versionKey}`} />
+          <RegistrationCard
+            application={application}
+            key={`registration:${versionKey}`}
+          />
+        </>
+      ) : (
+        <section className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
+          <h2 className="font-black">Redaktə səlahiyyəti yoxdur</h2>
+          <p className="mt-2 text-sm leading-6 text-amber-800">
+            Server bu tətbiq üçün UPDATE əməliyyatını verməyib. Ayarlar təhlükəsizlik üçün yalnız oxuma rejimindədir.
+          </p>
+        </section>
+      )}
       <HostedUrlCard
         application={application}
+        canManageDomains={canManageDomains}
         onNavigateSection={onNavigateSection}
       />
-      <BrandingLinksCard onNavigateSection={onNavigateSection} />
-      <SystemRegionalCard
-        application={application}
-        key={`regional:${application.id}`}
-      />
+      {canUpdate && (
+        <>
+          <BrandingLinksCard onNavigateSection={onNavigateSection} />
+          <SystemRegionalCard
+            application={application}
+            key={`regional:${application.id}`}
+          />
+        </>
+      )}
     </div>
+  );
+}
+
+function ApplicationLifecycleCard({ application }) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const [state, setState] = useState({ status: "idle", message: "" });
+  const status = effectiveApplicationStatus(application);
+  const canChange = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.CHANGE_LIFECYCLE,
+  );
+  const platformSuspended = isPlatformSuspension(application);
+  const suspension = suspensionDetails(application);
+  const lifecycle = applicationLifecycle(application);
+  const transitions = {
+    DRAFT_ONLY: ["ARCHIVED"],
+    ACTIVE: ["MAINTENANCE", "ARCHIVED"],
+    MAINTENANCE: ["ACTIVE", "ARCHIVED"],
+    ARCHIVED:
+      Number(lifecycle.publishedVersion ?? 0) > 0
+        ? ["ACTIVE"]
+        : ["DRAFT_ONLY"],
+  }[status] ?? [];
+
+  async function transition(targetStatus) {
+    setState({ status: "loading", message: "" });
+    const result = await dispatch(
+      changeApplicationLifecycle({
+        applicationId: application.id,
+        status: targetStatus,
+        version: lifecycle.version,
+      }),
+    );
+    if (changeApplicationLifecycle.rejected.match(result)) {
+      if (result.payload?.code === "APPLICATION_VERSION_CONFLICT")
+        await dispatch(refreshCurrentApplication(application.id)).catch(
+          () => undefined,
+        );
+      setState({
+        status: "error",
+        message:
+          t(applicationLifecycleMutationMessageKey(result.payload)),
+      });
+      return;
+    }
+    setState({
+      status: "success",
+      message: t("applicationLifecycle.messages.transitioned", {
+        status: t(`applicationLifecycle.states.${targetStatus}`),
+      }),
+    });
+  }
+
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <CardHeader
+        badge={t("applicationLifecycle.badge")}
+        title={t("applicationLifecycle.title")}
+        text={t("applicationLifecycle.description")}
+      />
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ReadOnlyField
+          label={t("applicationLifecycle.fields.status")}
+          value={t(`applicationLifecycle.states.${status}`, { defaultValue: status })}
+        />
+        <ReadOnlyField
+          label={t("applicationLifecycle.fields.version")}
+          value={`#${lifecycle.version ?? "—"}`}
+        />
+        <ReadOnlyField
+          label={t("applicationLifecycle.fields.source")}
+          value={suspension.source || "—"}
+        />
+        <ReadOnlyField
+          label={t("applicationLifecycle.fields.reason")}
+          value={suspension.reasonCode || "—"}
+        />
+      </div>
+      {platformSuspended && (
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">
+          {t("applicationLifecycle.platformSuspended")}
+        </p>
+      )}
+      {!platformSuspended && canChange && transitions.length > 0 && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {transitions.map((targetStatus) => (
+            <Button
+              disabled={state.status === "loading"}
+              key={targetStatus}
+              onClick={() => transition(targetStatus)}
+              type="button"
+              variant={targetStatus === "ARCHIVED" ? "secondary" : "primary"}
+            >
+              {t(`applicationLifecycle.actions.to${targetStatus}`)}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!canChange && !platformSuspended && (
+        <p className="mt-4 text-sm text-slate-500">
+          {t("applicationLifecycle.noLifecycleAuthority")}
+        </p>
+      )}
+      {state.message && (
+        <p
+          className={`mt-4 rounded-xl p-3 text-sm font-semibold ${
+            state.status === "error"
+              ? "bg-rose-50 text-rose-700"
+              : "bg-emerald-50 text-emerald-700"
+          }`}
+          role={state.status === "error" ? "alert" : "status"}
+        >
+          {state.message}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -76,7 +230,7 @@ function ProjectIdentityCard({ application }) {
           name,
           visibility: form.visibility,
           defaultLanguage: form.defaultLanguage,
-          version: application.version,
+          version: applicationLifecycle(application).version,
         },
       }),
     );
@@ -133,7 +287,11 @@ function ProjectIdentityCard({ application }) {
           }
         />
       </div>
-      <SaveRow message={message} status={status} version={application.version} />
+      <SaveRow
+        message={message}
+        status={status}
+        version={applicationLifecycle(application).version}
+      />
     </form>
   );
 }
@@ -175,11 +333,11 @@ function AccessModeCard({ application }) {
     try {
       await applicationAccessApi.changeMode(language, token, application.id, {
         targetMode,
-        expectedVersion: application.version,
+        expectedVersion: applicationLifecycle(application).version,
         impactToken: preview.impactToken,
         confirmation: preview.requiredConfirmation,
       });
-      await dispatch(fetchApplication(application.id));
+      await dispatch(refreshCurrentApplication(application.id)).unwrap();
       setPreview(null);
       setStatus("saved");
       setMessage("Giriş rejimi yeniləndi.");
@@ -339,10 +497,10 @@ function RegistrationCard({ application }) {
         {
           registrationMode,
           audienceRoleId: requiresAudience ? audienceRoleId : null,
-          version: application.version,
+          version: applicationLifecycle(application).version,
         },
       );
-      await dispatch(fetchApplication(application.id));
+      await dispatch(refreshCurrentApplication(application.id)).unwrap();
       setStatus("saved");
       setMessage("Qeydiyyat qaydası saxlanıldı.");
     } catch (error) {
@@ -425,13 +583,13 @@ function RegistrationCard({ application }) {
         label="Qeydiyyatı saxla"
         message={message}
         status={status}
-        version={application.version}
+        version={applicationLifecycle(application).version}
       />
     </form>
   );
 }
 
-function HostedUrlCard({ application, onNavigateSection }) {
+function HostedUrlCard({ application, canManageDomains, onNavigateSection }) {
   const user = useSelector((state) => state.auth.user);
   const domains = useSelector((state) => state.applications.domains ?? []);
   const platformDomain =
@@ -476,16 +634,18 @@ function HostedUrlCard({ application, onNavigateSection }) {
         </p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          onClick={() => onNavigateSection?.("domains")}
-          type="button"
-          variant="secondary"
-        >
-          <Globe2 className="size-4" />
-          Domen və ünvan
-          <ArrowRight className="size-4" />
-        </Button>
-        {hostedUrl && (
+        {canManageDomains && (
+          <Button
+            onClick={() => onNavigateSection?.("domains")}
+            type="button"
+            variant="secondary"
+          >
+            <Globe2 className="size-4" />
+            Domen və ünvan
+            <ArrowRight className="size-4" />
+          </Button>
+        )}
+        {hostedUrl && canOpenLiveApplication(application) && (
           <a
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700"
             href={hostedUrl}

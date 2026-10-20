@@ -14,23 +14,34 @@ import {
   loadHostedLanding,
   loadLandingPreview,
   loadPublishedLanding,
+  resetLandingRuntime,
 } from "@/store/slices/landingSlice";
 import {
   bootstrapBuilder,
   publishApplication,
 } from "@/store/slices/builderSlice";
+import {
+  classifyApplicationLifecycleError,
+  lifecycleEventMatchesApplication,
+  retainLifecycleApplicationScope,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
+import { LiveUpdates } from "@/components/live/LiveUpdates";
+import { usePreviewApplicationAuthority } from "@/hooks/usePreviewApplicationAuthority";
 
 const EMPTY_LANDING_RUNTIME = Object.freeze({ status: "idle" });
 
 export function LandingPreviewRuntimePage() {
   const { lang, previewToken, pageSlug } = useParams();
   return (
-    <LandingRuntime
-      mode="preview"
-      pageSlug={pageSlug}
-      previewToken={previewToken}
-      routeLanguage={lang}
-    />
+    <>
+      <LiveUpdates area="runtime" />
+      <LandingRuntime
+        mode="preview"
+        pageSlug={pageSlug}
+        previewToken={previewToken}
+        routeLanguage={lang}
+      />
+    </>
   );
 }
 
@@ -42,12 +53,15 @@ export function LandingPublishedRuntimePage({
   const applicationId = explicitApplicationId ?? params.applicationId;
   const publicSiteSlug = explicitPublicSiteSlug ?? params.siteSlug;
   return (
-    <LandingRuntime
-      applicationId={applicationId}
-      mode="published"
-      pageSlug={params.pageSlug}
-      publicSiteSlug={publicSiteSlug}
-    />
+    <>
+      <LiveUpdates area="runtime" />
+      <LandingRuntime
+        applicationId={applicationId}
+        mode="published"
+        pageSlug={params.pageSlug}
+        publicSiteSlug={publicSiteSlug}
+      />
+    </>
   );
 }
 
@@ -82,10 +96,16 @@ export function LandingPublishedAccessGate({
       .catch((error) => {
         if (!active) return;
         const code = error.code ?? "";
-        if (
-          code === "LANDING_ACCESS_REQUIRED" ||
-          [401, 403].includes(error.status)
-        ) {
+        const lifecycle = classifyApplicationLifecycleError(error);
+        if (lifecycle.terminal) {
+          setResolution({
+            key: requestKey,
+            status: "unavailable",
+            message: t(lifecycle.publicMessageKey),
+          });
+          return;
+        }
+        if (lifecycle.membershipRequired) {
           setResolution({
             key: requestKey,
             status: "membership",
@@ -114,7 +134,7 @@ export function LandingPublishedAccessGate({
         setResolution({
           key: requestKey,
           status: "unavailable",
-          message: error.message || t("runtime.landing.openFailed"),
+          message: t("runtime.landing.openFailed"),
         });
       });
     return () => {
@@ -325,7 +345,12 @@ export function LegacyPublicSiteEntry() {
 
 export function LandingHostedRuntimePage() {
   const { pageSlug } = useParams();
-  return <LandingRuntime mode="hosted" pageSlug={pageSlug} />;
+  return (
+    <>
+      <LiveUpdates area="runtime" />
+      <LandingRuntime mode="hosted" pageSlug={pageSlug} />
+    </>
+  );
 }
 
 function LandingRuntime({
@@ -359,7 +384,21 @@ function LandingRuntime({
     message: "",
   });
   const [cookieVisible, setCookieVisible] = useState(true);
+  const [lifecycleNonce, setLifecycleNonce] = useState(0);
   const trackedViewRef = useRef("");
+  const lifecycleScopeKey =
+    mode === "preview"
+      ? `preview:${previewToken ?? ""}`
+      : mode === "published"
+        ? `published:${explicitApplicationId ?? ""}`
+        : "hosted";
+  const lifecycleScopeRef = useRef(
+    retainLifecycleApplicationScope(
+      null,
+      lifecycleScopeKey,
+      mode === "published" ? explicitApplicationId : null,
+    ),
+  );
 
   useEffect(() => {
     let request;
@@ -388,6 +427,7 @@ function LandingRuntime({
     dispatch,
     explicitApplicationId,
     mode,
+    lifecycleNonce,
     pageSlug,
     previewToken,
     requestedLanguage,
@@ -403,8 +443,32 @@ function LandingRuntime({
     runtime.applicationId ??
     runtime.application?.id ??
     null;
+  const previewAuthority = usePreviewApplicationAuthority({
+    applicationId,
+    enabled: mode === "preview",
+  });
   const pageHref = createPageHref(mode, runtime, pages, publicSiteSlug);
   const authHref = createAuthHref(mode, applicationId, publicSiteSlug);
+
+  useEffect(() => {
+    lifecycleScopeRef.current = retainLifecycleApplicationScope(
+      lifecycleScopeRef.current,
+      lifecycleScopeKey,
+      applicationId,
+    );
+  }, [applicationId, lifecycleScopeKey]);
+
+  useEffect(() => {
+    const invalidate = (browserEvent) => {
+      const scopedApplicationId = lifecycleScopeRef.current.applicationId;
+      if (!lifecycleEventMatchesApplication(browserEvent, scopedApplicationId))
+        return;
+      dispatch(resetLandingRuntime());
+      setLifecycleNonce((value) => value + 1);
+    };
+    window.addEventListener("smartweb:domain-event", invalidate);
+    return () => window.removeEventListener("smartweb:domain-event", invalidate);
+  }, [dispatch, lifecycleScopeKey]);
 
   useEffect(() => {
     if (
@@ -463,10 +527,18 @@ function LandingRuntime({
   }
 
   async function publish() {
-    if (!applicationId) return;
+    const authoritativeApplicationId = previewAuthority.application?.id;
+    if (
+      mode !== "preview" ||
+      !previewAuthority.canPublish ||
+      !authoritativeApplicationId
+    )
+      return;
     setPublishState({ status: "loading", message: "" });
-    await dispatch(bootstrapBuilder(applicationId));
-    const result = await dispatch(publishApplication({ applicationId }));
+    await dispatch(bootstrapBuilder(authoritativeApplicationId));
+    const result = await dispatch(
+      publishApplication({ applicationId: authoritativeApplicationId }),
+    );
     if (result.type.endsWith("/rejected")) {
       setPublishState({
         status: "failed",
@@ -489,15 +561,22 @@ function LandingRuntime({
   if (!["succeeded", "failed"].includes(runtime.status))
     return <RuntimeState title={t("runtime.landing.preparing")} type="loading" />;
   if (runtime.status === "failed") {
+    const lifecycle = classifyApplicationLifecycleError(runtime.error);
     return (
       <RuntimeState
-        description={runtime.error?.message}
+        description={
+          lifecycle.terminal
+            ? t(lifecycle.publicMessageKey)
+            : t("runtime.landing.openFailed")
+        }
         title={
-          runtime.error?.status === 404
+          lifecycle.terminal
+            ? t("applicationLifecycle.public.title")
+            : runtime.error?.status === 404
             ? t("runtime.landing.pageNotFound")
             : t("runtime.landing.pageOpenFailed")
         }
-        type="error"
+        type={lifecycle.terminal ? "empty" : "error"}
       />
     );
   }
@@ -523,7 +602,7 @@ function LandingRuntime({
               : window.close()
           }
           onPublish={publish}
-          canPublish={Boolean(accessToken)}
+          canPublish={previewAuthority.canPublish}
           publishing={publishState.status === "loading"}
           revision={runtime.preview?.draftRevision}
           status={publishState.status}

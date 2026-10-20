@@ -14,9 +14,13 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { blockingSchemaChangePlans } from "@/features/schemaChanges/schemaChangeWorkflow";
 import { useSchemaChangePlans } from "@/hooks/useSchemaChangePlans";
-import { fetchApplication } from "@/store/slices/applicationsSlice";
+import { refreshCurrentApplication } from "@/store/slices/applicationsSlice";
 import { bootstrapBuilder, publishApplication } from "@/store/slices/builderSlice";
 import { SectionHeading } from "./DesignSection";
+import {
+  APPLICATION_ACTIONS,
+  hasApplicationAction,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export { PagesSection } from "./PagesSection";
 export { PanelsSection } from "./PanelsSection";
@@ -165,7 +169,7 @@ export function OverviewSection({
   </div>;
 }
 
-export function PublishSection({ applicationId, builder, dispatch, onNavigateSchema, onPreview }) {
+export function PublishSection({ application, applicationId, builder, dispatch, onNavigateSchema, onPreview }) {
   const { t } = useTranslation();
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -177,8 +181,13 @@ export function PublishSection({ applicationId, builder, dispatch, onNavigateSch
   );
   const schemaPlansChecking = ["idle", "loading"].includes(schemaChanges.status);
   const schemaReadinessBlocked = schemaChanges.status !== "ready" || schemaBlockers.length > 0;
+  const canPublish = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.PUBLISH,
+  );
 
   async function publish() {
+    if (!canPublish) return;
     setConfirmPublish(false);
     setMessage("");
     const latestPlans = await schemaChanges.refresh({ silent: true });
@@ -205,7 +214,7 @@ export function PublishSection({ applicationId, builder, dispatch, onNavigateSch
     setError(false);
     setMessage(`Versiya ${result.payload.version.version} canlıya yayımlandı.`);
     await Promise.all([
-      dispatch(fetchApplication(applicationId)),
+      dispatch(refreshCurrentApplication(applicationId)),
       dispatch(bootstrapBuilder(applicationId)),
       schemaChanges.refresh({ silent: true }),
     ]);
@@ -217,6 +226,14 @@ export function PublishSection({ applicationId, builder, dispatch, onNavigateSch
       title="Önizləmə və yayım"
       text="Dəyişiklikləri əvvəl istifadəçi kimi yoxlayın. Hər şey hazırdırsa, yeni versiyanı canlı sayta göndərin."
     />
+    {!canPublish && (
+      <section className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950" role="status">
+        <h3 className="text-sm font-black">Yayım səlahiyyəti yoxdur</h3>
+        <p className="mt-1 text-xs leading-5 text-amber-800">
+          Server bu tətbiq üçün PUBLISH əməliyyatını verməyib. Yayım düyməsi təhlükəsizlik üçün bağlıdır.
+        </p>
+      </section>
+    )}
     {schemaReadinessBlocked && (
       <section className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950" role="alert">
         <h3 className="text-sm font-black">
@@ -266,7 +283,7 @@ export function PublishSection({ applicationId, builder, dispatch, onNavigateSch
         <span className="grid size-12 place-items-center rounded-2xl bg-indigo-500"><Rocket className="size-5" /></span>
         <h3 className="mt-5 text-xl font-black">Canlıya yayımla</h3>
         <p className="mt-2 text-sm leading-6 text-slate-400">Hazırkı dəyişikliklər yoxlanacaq və uğurlu olduqda canlı saytın yeni versiyası olacaq.</p>
-        <Button className="mt-6" disabled={builder.mutationStatus === "loading" || schemaReadinessBlocked} onClick={() => setConfirmPublish(true)}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
+        <Button className="mt-6" disabled={!canPublish || builder.mutationStatus === "loading" || schemaReadinessBlocked} onClick={() => setConfirmPublish(true)}>{builder.mutationStatus === "loading" ? "Yayımlanır..." : "Canlıya yayımla"}</Button>
       </section>
     </div>
     {message && <p className={`mt-5 rounded-xl p-4 text-sm font-bold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{message}</p>}

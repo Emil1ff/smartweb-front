@@ -15,6 +15,12 @@ import { Button } from "@/components/ui/Button";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
 import { publishingApi } from "@/services/api";
 import {
+  APPLICATION_ACTIONS,
+  canOpenLiveApplication,
+  effectiveApplicationStatus,
+  hasApplicationAction,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
+import {
   studioNavigation,
   studioNavigationGroups,
 } from "../studioNavigation";
@@ -25,8 +31,12 @@ export function StudioChrome({ application, builder, section, children }) {
   const token = useSelector((state) => state.auth.tokens?.accessToken);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
-  const published =
-    (application?.publishedVersion ?? 0) > 0 || builder.versions.length > 0;
+  const published = canOpenLiveApplication(application);
+  const canPublish = hasApplicationAction(
+    application,
+    APPLICATION_ACTIONS.PUBLISH,
+  );
+  const lifecycleStatus = effectiveApplicationStatus(application);
   const saving = builder.mutationStatus === "loading";
   const saveFailed = builder.mutationStatus === "failed";
 
@@ -186,10 +196,12 @@ export function StudioChrome({ application, builder, section, children }) {
                   Canlı saytı aç
                 </Button>
               )}
-              <Button onClick={() => goToSection("publish")}>
-                <Rocket className="size-4" />
-                Yayım mərkəzi
-              </Button>
+              {canPublish && (
+                <Button onClick={() => goToSection("publish")}>
+                  <Rocket className="size-4" />
+                  Yayım mərkəzi
+                </Button>
+              )}
             </div>
           </div>
 
@@ -199,6 +211,15 @@ export function StudioChrome({ application, builder, section, children }) {
               role="alert"
             >
               {previewError}
+            </div>
+          )}
+
+          {["MAINTENANCE", "ARCHIVED"].includes(lifecycleStatus) && (
+            <div
+              className="border-t border-amber-200 bg-amber-50 px-7 py-2 text-xs font-bold text-amber-800"
+              role="status"
+            >
+              Tətbiq {lifecycleStatus} vəziyyətindədir. Canlı runtime bağlı ola bilər; dəyişikliklər yalnız serverin verdiyi əməliyyatlarla aparılır.
             </div>
           )}
 

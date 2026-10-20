@@ -2,6 +2,7 @@ import { Check, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { Button } from "@/components/ui/Button";
+import { applicationLifecycle } from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 import { updateApplication } from "@/store/slices/applicationsSlice";
 
 const themes = [
@@ -17,7 +18,7 @@ export function DesignSection({ application }) {
     if (key === application.themeKey) return;
     setSaving(key);
     setMessage("");
-    const result = await dispatch(updateApplication({ applicationId: application.id, input: { themeKey: key, version: application.version } }));
+    const result = await dispatch(updateApplication({ applicationId: application.id, input: { themeKey: key, version: applicationLifecycle(application).version } }));
     setSaving("");
     setMessage(result.type.endsWith("/rejected") ? result.payload?.message ?? "Dizayn seçilmədi." : "Dizayn layihəyə tətbiq edildi.");
   }

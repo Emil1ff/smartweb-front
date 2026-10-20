@@ -1,5 +1,6 @@
 import { ArrowLeft, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +16,13 @@ import {
 } from "./components/ApplicationsNotices";
 import { ApplicationFormModal } from "./components/ApplicationFormModal";
 import { WorkspaceTopologySummary } from "./components/WorkspaceTopologySummary";
+import {
+  applicationLifecycle,
+  applicationLifecycleMutationMessageKey,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export function ApplicationsPage() {
+  const { t } = useTranslation();
   const { workspaceId } = useParams();
   const dispatch = useDispatch();
   const location = useLocation();
@@ -32,6 +38,7 @@ export function ApplicationsPage() {
   } = useSelector((state) => state.applications);
   const [creating, setCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     const request = dispatch(fetchApplications(workspaceId));
@@ -46,11 +53,35 @@ export function ApplicationsPage() {
     );
 
   async function remove(application) {
-    const action = await dispatch(deleteApplication(application.id));
-    setConfirmDelete(null);
+    setDeleteError("");
+    const action = await dispatch(
+      deleteApplication({
+        applicationId: application.id,
+        version: applicationLifecycle(application).version,
+      }),
+    );
     if (deleteApplication.fulfilled.match(action)) {
+      setConfirmDelete(null);
       dispatch(fetchApplications(workspaceId));
+      return;
     }
+    if (action.payload?.code === "APPLICATION_VERSION_CONFLICT") {
+      const refreshed = await dispatch(fetchApplications(workspaceId));
+      if (fetchApplications.fulfilled.match(refreshed)) {
+        const latest = refreshed.payload.applications.find(
+          (item) => item.id === application.id,
+        );
+        if (latest) setConfirmDelete(latest);
+      }
+    }
+    setDeleteError(
+      t(
+        applicationLifecycleMutationMessageKey(
+          action.payload,
+          "applicationLifecycle.errors.deleteFailed",
+        ),
+      ),
+    );
   }
 
   const bootstrapError = location.state?.bootstrapError;
@@ -118,7 +149,10 @@ export function ApplicationsPage() {
         onCreate={() => setCreating(true)}
         onOpen={openStudio}
         onReload={() => dispatch(fetchApplications(workspaceId))}
-        onRemove={setConfirmDelete}
+        onRemove={(application) => {
+          setDeleteError("");
+          setConfirmDelete(application);
+        }}
         status={status}
       />
 
@@ -138,7 +172,8 @@ export function ApplicationsPage() {
         <ConfirmDialog
           busy={mutationStatus === "loading"}
           confirmLabel="Sil"
-          description={`“${confirmDelete.name}” sistemi, onun panelləri və konfiqurasiyası silinsin?`}
+          description={`“${confirmDelete.name}” sistemi yumşaq silinəcək. Konfiqurasiya bərpa müddəti bitənədək saxlanacaq; tətbiqin runtime routing-i dərhal bağlanacaq, domenlərin öz lifecycle statusu isə qorunacaq.`}
+          error={deleteError}
           onClose={() => setConfirmDelete(null)}
           onConfirm={() => remove(confirmDelete)}
           title="Sistemi sil"

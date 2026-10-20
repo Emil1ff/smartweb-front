@@ -12,7 +12,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -25,6 +25,7 @@ import {
   loadHostedRuntime,
   loadPreview,
   loadPublishedRuntime,
+  resetRuntime,
 } from "@/store/slices/runtimeSlice";
 import {
   applicationAccessApi,
@@ -35,17 +36,27 @@ import {
 import { RuntimeDataComponent } from "@/pages/runtime/components/RuntimeDataComponent";
 import { RuntimeAppointments } from "@/pages/runtime/components/RuntimeAppointments";
 import { LiveUpdates } from "@/components/live/LiveUpdates";
+import { usePreviewApplicationAuthority } from "@/hooks/usePreviewApplicationAuthority";
+import {
+  applicationLifecycle,
+  classifyApplicationLifecycleError,
+  lifecycleEventMatchesApplication,
+  retainLifecycleApplicationScope,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 export function PreviewRuntimePage() {
   const { lang = "az", previewToken, panelSlug, pageSlug } = useParams();
   return (
-    <RuntimePage
-      lang={lang}
-      mode="preview"
-      pageSlug={pageSlug}
-      panelSlug={panelSlug}
-      previewToken={previewToken}
-    />
+    <>
+      <LiveUpdates area="runtime" />
+      <RuntimePage
+        lang={lang}
+        mode="preview"
+        pageSlug={pageSlug}
+        panelSlug={panelSlug}
+        previewToken={previewToken}
+      />
+    </>
   );
 }
 
@@ -62,14 +73,17 @@ export function PublishedRuntimePage({
   const applicationId = explicitApplicationId ?? routeApplicationId;
   const language = useSelector((state) => state.ui.language);
   return (
-    <RuntimePage
-      applicationId={applicationId}
-      lang={language}
-      mode={hosted ? "hosted" : "published"}
-      hostedBasePath={hostedBasePath}
-      pageSlug={pageSlug}
-      panelSlug={panelSlug}
-    />
+    <>
+      <LiveUpdates area="runtime" />
+      <RuntimePage
+        applicationId={applicationId}
+        lang={language}
+        mode={hosted ? "hosted" : "published"}
+        hostedBasePath={hostedBasePath}
+        pageSlug={pageSlug}
+        panelSlug={panelSlug}
+      />
+    </>
   );
 }
 
@@ -89,6 +103,20 @@ function RuntimePage({
   const user = useSelector((state) => state.auth.user);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [publishError, setPublishError] = useState("");
+  const [lifecycleNonce, setLifecycleNonce] = useState(0);
+  const lifecycleScopeKey =
+    mode === "preview"
+      ? `preview:${previewToken ?? ""}`
+      : mode === "published"
+        ? `published:${applicationId ?? ""}`
+        : `hosted:${hostedBasePath}`;
+  const lifecycleScopeRef = useRef(
+    retainLifecycleApplicationScope(
+      null,
+      lifecycleScopeKey,
+      mode === "published" ? applicationId : null,
+    ),
+  );
   const expectedRequestKey = createRuntimeRequestKey({
     mode,
     applicationId,
@@ -119,11 +147,15 @@ function RuntimePage({
         }),
       );
     return () => request?.abort();
-  }, [applicationId, dispatch, lang, mode, pageSlug, panelSlug, previewToken]);
+  }, [applicationId, dispatch, lang, lifecycleNonce, mode, pageSlug, panelSlug, previewToken]);
 
   const runtimeStatus = runtimeIsCurrent ? runtime.status : "loading";
   const data = runtimeIsCurrent ? runtime.bootstrap : null;
   const application = data?.application;
+  const previewAuthority = usePreviewApplicationAuthority({
+    applicationId: application?.id,
+    enabled: mode === "preview",
+  });
   const currentRoute = runtimeIsCurrent ? runtime.route : null;
   const activePanel =
     data?.panels?.find((panel) => panel.id === currentRoute?.panel?.id) ??
@@ -151,6 +183,14 @@ function RuntimePage({
   );
 
   useEffect(() => {
+    lifecycleScopeRef.current = retainLifecycleApplicationScope(
+      lifecycleScopeRef.current,
+      lifecycleScopeKey,
+      application?.id ?? (mode === "published" ? applicationId : null),
+    );
+  }, [application?.id, applicationId, lifecycleScopeKey, mode]);
+
+  useEffect(() => {
     if (!currentRoute || panelSlug || pageSlug) return;
     navigate(
       `${basePath}/${currentRoute.panel.slug}/${currentRoute.page.slug}`,
@@ -158,10 +198,22 @@ function RuntimePage({
     );
   }, [basePath, currentRoute, navigate, pageSlug, panelSlug]);
 
+  useEffect(() => {
+    const invalidate = (browserEvent) => {
+      const scopedApplicationId = lifecycleScopeRef.current.applicationId;
+      if (!lifecycleEventMatchesApplication(browserEvent, scopedApplicationId))
+        return;
+      dispatch(resetRuntime());
+      setLifecycleNonce((value) => value + 1);
+    };
+    window.addEventListener("smartweb:domain-event", invalidate);
+    return () => window.removeEventListener("smartweb:domain-event", invalidate);
+  }, [dispatch, lifecycleScopeKey]);
+
   async function publish() {
     setPublishError("");
-    const id = application?.id;
-    if (!id) return;
+    const id = previewAuthority.application?.id;
+    if (mode !== "preview" || !previewAuthority.canPublish || !id) return;
     const result = await dispatch(publishApplication({ applicationId: id }));
     if (result.type.endsWith("/rejected")) {
       setPublishError(
@@ -193,44 +245,61 @@ function RuntimePage({
         <PageState type="loading" title={t("runtime.app.preparing", { lng: lang })} />
       </main>
     );
-  if (runtimeStatus === "failed")
+  if (runtimeStatus === "failed") {
+    const lifecycleFailure = classifyApplicationLifecycleError(runtime.error);
     return (
       <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
         <PageState
-          type="error"
-          title={t("runtime.app.openFailed", { lng: lang })}
-          description={runtime.error?.message}
-          onAction={() =>
-            mode === "preview"
-              ? dispatch(
-                  loadPreview({
-                    previewToken,
-                    panelSlug,
-                    pageSlug,
-                    language: lang,
-                  }),
-                )
-              : mode === "hosted"
-                ? dispatch(
-                    loadHostedRuntime({
-                      panelSlug,
-                      pageSlug,
-                      language: lang,
-                    }),
-                  )
-              : dispatch(
-                    loadPublishedRuntime({
-                      applicationId,
-                      panelSlug,
-                      pageSlug,
-                      language: lang,
-                    }),
-                  )
+          type={lifecycleFailure.terminal ? "empty" : "error"}
+          title={
+            lifecycleFailure.terminal
+              ? t("applicationLifecycle.public.title", { lng: lang })
+              : t("runtime.app.openFailed", { lng: lang })
           }
-          actionLabel={t("runtime.app.retry", { lng: lang })}
+          description={
+            lifecycleFailure.terminal
+              ? t(lifecycleFailure.publicMessageKey, { lng: lang })
+              : t("runtime.app.openFailed", { lng: lang })
+          }
+          onAction={
+            lifecycleFailure.retryable
+              ? () =>
+                  mode === "preview"
+                    ? dispatch(
+                        loadPreview({
+                          previewToken,
+                          panelSlug,
+                          pageSlug,
+                          language: lang,
+                        }),
+                      )
+                    : mode === "hosted"
+                      ? dispatch(
+                          loadHostedRuntime({
+                            panelSlug,
+                            pageSlug,
+                            language: lang,
+                          }),
+                        )
+                      : dispatch(
+                          loadPublishedRuntime({
+                            applicationId,
+                            panelSlug,
+                            pageSlug,
+                            language: lang,
+                          }),
+                        )
+              : undefined
+          }
+          actionLabel={
+            lifecycleFailure.retryable
+              ? t("runtime.app.retry", { lng: lang })
+              : undefined
+          }
         />
       </main>
     );
+  }
   if (!application) return null;
 
   return (
@@ -238,12 +307,12 @@ function RuntimePage({
       className="min-h-screen bg-slate-50 text-slate-950"
       style={themeVariables(application.theme)}
     >
-      {mode !== "preview" && <LiveUpdates area="runtime" />}
       {mode === "preview" && (
         <PreviewBanner
           error={publishError}
           onBack={() => window.close()}
           onPublish={publish}
+          canPublish={previewAuthority.canPublish}
           revision={data.preview?.draftRevision}
         />
       )}
@@ -319,7 +388,7 @@ function RuntimePage({
   );
 }
 
-function PreviewBanner({ revision, error, onBack, onPublish }) {
+function PreviewBanner({ revision, error, onBack, onPublish, canPublish }) {
   const { t } = useTranslation();
   return (
     <div className="fixed inset-x-0 top-0 z-50 flex min-h-16 items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 shadow-sm sm:px-7">
@@ -345,9 +414,11 @@ function PreviewBanner({ revision, error, onBack, onPublish }) {
         <Button variant="secondary" onClick={onBack}>
           {t("runtime.app.preview.backToStudio")}
         </Button>
-        <Button onClick={onPublish}>
-          <Rocket className="size-4" /> {t("runtime.app.preview.publish")}
-        </Button>
+        {canPublish && (
+          <Button onClick={onPublish}>
+            <Rocket className="size-4" /> {t("runtime.app.preview.publish")}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -1059,7 +1130,7 @@ function SettingsEditor({ access, applicationId, data, language, token, onChange
       <RegistrationSettingsCard
         applicationId={applicationId}
         data={data}
-        key={`${data.application?.version ?? 0}:${data.registration?.audienceRoleId ?? ""}`}
+        key={`${applicationLifecycle(data.application).version ?? 0}:${data.registration?.audienceRoleId ?? ""}`}
         language={language}
         onChanged={onChanged}
         token={token}
@@ -1158,6 +1229,7 @@ function RegistrationSettingsCard({
 }) {
   const { t } = useTranslation();
   const application = data.application ?? {};
+  const lifecycle = applicationLifecycle(application);
   const registration = data.registration ?? {};
   const multiPanelRbac =
     application.panelMode === "MULTIPLE" &&
@@ -1202,7 +1274,7 @@ function RegistrationSettingsCard({
         {
           registrationMode,
           audienceRoleId: requiresAudience ? audienceRoleId : null,
-          version: application.version,
+          version: lifecycle.version,
         },
       );
       setStatus("saved");
@@ -1343,7 +1415,7 @@ function RegistrationSettingsCard({
           <Button
             disabled={
               status === "saving" ||
-              !application.version ||
+              !lifecycle.version ||
               (requiresAudience && !selectedRole)
             }
             type="submit"
@@ -1360,7 +1432,7 @@ function RegistrationSettingsCard({
           <span className="ml-auto text-xs font-bold text-slate-400">
             {t("runtime.app.registration.version", {
               lng: language,
-              version: application.version ?? "—",
+              version: lifecycle.version ?? "—",
             })}
           </span>
         </div>

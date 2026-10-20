@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  AppWindow,
   CreditCard,
   Globe2,
   KeyRound,
@@ -13,14 +14,26 @@ import { PageState } from "@/components/ui/PageState";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useLiveDomainEvent } from "@/hooks/useLiveDomainEvent";
-import { platformBillingApi } from "@/services/api";
+import { platformApplicationsApi, platformBillingApi } from "@/services/api";
 import { liveTypeStartsWith } from "@/utils/liveEvents";
+import {
+  APPLICATION_ACTIONS,
+  DOMAIN_ACTIONS,
+  applicationLifecycle,
+  effectiveApplicationStatus,
+  hasApplicationAction,
+  hasDomainAction,
+  isApplicationDomainEvent,
+  isPlatformSuspension,
+  suspensionDetails,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
 
 const tabs = [
   ["providers", "Ödəniş inteqrasiyaları", KeyRound],
   ["plans", "Planlar", CreditCard],
   ["commerce", "Workspace commerce", ShieldAlert],
   ["transactions", "Əməliyyatlar", RefreshCw],
+  ["applications", "Tətbiq lifecycle", AppWindow],
   ["domains", "Domen nəzarəti", Globe2],
 ];
 
@@ -43,6 +56,7 @@ export default function CommercialCenterPage() {
     plans: [],
     commerceWorkspaces: [],
     transactions: [],
+    applications: [],
     domains: [],
   });
   const [state, setState] = useState({ loading: true, error: "", message: "" });
@@ -50,11 +64,12 @@ export default function CommercialCenterPage() {
   const reload = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const [providers, plans, commerce, transactions, domains] = await Promise.all([
+      const [providers, plans, commerce, transactions, applications, domains] = await Promise.all([
         platformBillingApi.providers(language, token),
         platformBillingApi.plans(language, token),
         platformBillingApi.commerceWorkspaces(language, token),
         platformBillingApi.transactions(language, token),
+        platformApplicationsApi.list(language, token),
         platformBillingApi.domains(language, token),
       ]);
       setData({
@@ -62,6 +77,7 @@ export default function CommercialCenterPage() {
         plans: plans.data.plans ?? [],
         commerceWorkspaces: commerce.data.workspaces ?? [],
         transactions: transactions.data.transactions ?? [],
+        applications: applications.data.applications ?? [],
         domains: domains.data.domains ?? [],
       });
       setState((current) => ({ ...current, loading: false }));
@@ -77,12 +93,14 @@ export default function CommercialCenterPage() {
 
   useLiveDomainEvent(
     (event) =>
+      isApplicationDomainEvent(event) ||
       liveTypeStartsWith(
         event,
         "platform.billing.",
         "platform.payment.",
         "platform.workspace.",
-        "application.domain.",
+        "platform.application.",
+        "builder.application.",
       ),
     () => {
       void reload();
@@ -97,6 +115,7 @@ export default function CommercialCenterPage() {
       await reload();
       setState((current) => ({ ...current, message: success }));
     } catch (error) {
+      await reload();
       setState({ loading: false, error: error.message, message: "" });
     }
   }
@@ -136,8 +155,10 @@ export default function CommercialCenterPage() {
         <CommerceWorkspaces workspaces={data.commerceWorkspaces} run={run} language={language} token={token} />
       ) : tab === "transactions" ? (
         <Transactions transactions={data.transactions} />
+      ) : tab === "applications" ? (
+        <PlatformApplications applications={data.applications} busy={state.loading} run={run} language={language} token={token} />
       ) : (
-        <Domains domains={data.domains} run={run} language={language} token={token} />
+        <Domains domains={data.domains} busy={state.loading} run={run} language={language} token={token} />
       )}
     </div>
   );
@@ -455,9 +476,200 @@ function Transactions({ transactions }) {
   return <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-4">Workspace</th><th className="p-4">Provider</th><th className="p-4">Məbləğ</th><th className="p-4">Status</th><th className="p-4">Tarix</th><th className="p-4" /></tr></thead><tbody>{pagination.rows.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-4 font-bold">{item.workspace?.name}</td><td className="p-4">{item.provider.key}</td><td className="p-4">{(item.amountMinor / 100).toFixed(2)} {item.currency}</td><td className="p-4"><Status value={item.status} /></td><td className="p-4 text-slate-500">{new Date(item.createdAt).toLocaleString()}</td><td className="p-4">{item.provider.key === "MANUAL" && item.status === "PENDING" && <span className="text-xs font-bold text-amber-700">Legacy checkout bağlanıb</span>}</td></tr>)}</tbody></table></div><TablePagination {...pagination} /></section>;
 }
 
-function Domains({ domains, run, language, token }) {
+function PlatformApplications({ applications, busy, run, language, token }) {
+  const [reasons, setReasons] = useState({});
+  if (!applications.length) return <Empty text="Tətbiq qeydi yoxdur." />;
+  return (
+    <section className="grid gap-4 lg:grid-cols-2">
+      {applications.map((application) => {
+        const status = effectiveApplicationStatus(application);
+        const lifecycle = applicationLifecycle(application);
+        const suspension = suspensionDetails(application);
+        const canSuspend = hasApplicationAction(
+          application,
+          APPLICATION_ACTIONS.PLATFORM_SUSPEND,
+        );
+        const canReactivate =
+          isPlatformSuspension(application) &&
+          hasApplicationAction(
+            application,
+            APPLICATION_ACTIONS.PLATFORM_REACTIVATE,
+          );
+        const reason = reasons[application.id] ?? "ROOT_REVIEW";
+        const reasonValid = /^[A-Z][A-Z0-9_]{2,63}$/.test(reason);
+        return (
+          <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" key={application.id}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-black">{application.name}</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {application.workspace?.name ?? application.workspaceId} · {application.slug}
+                </p>
+              </div>
+              <Status value={status} />
+            </div>
+            <div className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
+              <span className="rounded-lg bg-slate-100 px-2 py-1">Version #{lifecycle.version ?? "—"}</span>
+              <span className="rounded-lg bg-slate-100 px-2 py-1">
+                Əvvəlki status: {suspension.statusBeforeSuspension ?? "—"}
+              </span>
+              <span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800">
+                Mənbə: {suspension.source ?? "—"}
+              </span>
+              <span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800">
+                Səbəb: {suspension.reasonCode ?? "—"}
+              </span>
+            </div>
+            {canSuspend && (
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <input
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm"
+                  onChange={(event) =>
+                    setReasons((current) => ({
+                      ...current,
+                      [application.id]: event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9_]/g, ""),
+                    }))
+                  }
+                  placeholder="Reason code"
+                  value={reason}
+                />
+                <Button
+                  disabled={busy || !reasonValid}
+                  variant="secondary"
+                  onClick={() =>
+                    run(
+                      () =>
+                        platformApplicationsApi.suspend(
+                          language,
+                          token,
+                          application.id,
+                          { version: lifecycle.version, reasonCode: reason.trim() },
+                        ),
+                      `${application.name} platform səviyyəsində dayandırıldı.`,
+                    )
+                  }
+                >
+                  Dayandır
+                </Button>
+              </div>
+            )}
+            {canReactivate && (
+              <Button
+                className="mt-4"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    () =>
+                      platformApplicationsApi.reactivate(
+                        language,
+                        token,
+                        application.id,
+                        { version: lifecycle.version },
+                      ),
+                    `${application.name} platform suspension-dan çıxarıldı.`,
+                  )
+                }
+              >
+                Platform suspension-u aç
+              </Button>
+            )}
+            {status === "SUSPENDED" && !canReactivate && (
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                Bu suspension platform mənbəli deyil və ya server reaktivasiya səlahiyyəti verməyib.
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+function Domains({ domains, busy, run, language, token }) {
   if (!domains.length) return <Empty text="Domen qeydi yoxdur." />;
-  return <section className="grid gap-4 lg:grid-cols-2">{domains.map((domain) => <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" key={domain.id}><div className="flex items-start justify-between gap-3"><div><h2 className="font-black">{domain.hostname}</h2><p className="mt-1 text-xs text-slate-500">{domain.application?.workspace?.name} / {domain.application?.name}</p></div><Status value={domain.status} /></div><div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-lg bg-slate-100 px-2 py-1">{domain.type}</span><span className="rounded-lg bg-slate-100 px-2 py-1">TLS: {domain.tlsStatus}</span>{domain.isPrimary && <span className="rounded-lg bg-indigo-50 px-2 py-1 text-indigo-700">PRIMARY</span>}</div>{domain.type === "CUSTOM" && <div className="mt-4 flex gap-2">{domain.status === "SUSPENDED" ? <Button onClick={() => run(() => platformBillingApi.activateDomain(language, token, domain.id, { version: domain.version }), "Domen aktiv edildi.")}>Aktiv et</Button> : <Button variant="secondary" onClick={() => run(() => platformBillingApi.suspendDomain(language, token, domain.id, { version: domain.version, reason: "ROOT_REVIEW" }), "Domen dayandırıldı.")}>Dayandır</Button>}</div>}</article>)}</section>;
+  return (
+    <section className="grid gap-4 lg:grid-cols-2">
+      {domains.map((domain) => {
+        const suspension = suspensionDetails(domain);
+        const canSuspend = hasDomainAction(
+          domain,
+          DOMAIN_ACTIONS.PLATFORM_SUSPEND,
+        );
+        const canReactivate =
+          isPlatformSuspension(domain) &&
+          hasDomainAction(domain, DOMAIN_ACTIONS.PLATFORM_REACTIVATE);
+        return (
+          <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" key={domain.id}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-black">{domain.hostname}</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {domain.application?.workspace?.name} / {domain.application?.name}
+                </p>
+              </div>
+              <Status value={domain.status} />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-lg bg-slate-100 px-2 py-1">{domain.type}</span>
+              <span className="rounded-lg bg-slate-100 px-2 py-1">TLS: {domain.tlsStatus}</span>
+              {domain.isPrimary && <span className="rounded-lg bg-indigo-50 px-2 py-1 text-indigo-700">PRIMARY</span>}
+            </div>
+            {(suspension.source || suspension.reasonCode) && (
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                {suspension.source ?? "UNKNOWN"}
+                {suspension.reasonCode ? ` · ${suspension.reasonCode}` : ""}
+              </p>
+            )}
+            {domain.type === "CUSTOM" && (
+              <div className="mt-4 flex gap-2">
+                {canSuspend && (
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={() =>
+                      run(
+                        () =>
+                          platformBillingApi.suspendDomain(language, token, domain.id, {
+                            version: domain.version,
+                            reasonCode: "ROOT_REVIEW",
+                          }),
+                        "Domen platform səviyyəsində dayandırıldı.",
+                      )
+                    }
+                  >
+                    Dayandır
+                  </Button>
+                )}
+                {canReactivate && (
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () =>
+                          platformBillingApi.reactivateDomain(language, token, domain.id, {
+                            version: domain.version,
+                          }),
+                        "Platform domen suspension-u açıldı.",
+                      )
+                    }
+                  >
+                    Platform suspension-u aç
+                  </Button>
+                )}
+              </div>
+            )}
+            {domain.status === "SUSPENDED" && !canReactivate && (
+              <p className="mt-3 text-xs font-semibold text-slate-500">
+                Başqa mənbənin suspension səbəbi bu səthdən təmizlənmir.
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
 }
 
 function providerForm(provider) { return { displayName: provider?.displayName ?? "", mode: provider?.mode ?? "TEST", instructions: provider?.publicConfig?.instructions ?? "", secretKey: "", webhookSecret: "" }; }

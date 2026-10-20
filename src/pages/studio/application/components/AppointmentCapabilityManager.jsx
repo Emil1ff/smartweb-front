@@ -16,6 +16,10 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import {
+  applicationLifecycle,
+  effectiveApplicationStatus,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
+import {
   APPOINTMENT_STATUS_VALUES,
   APPOINTMENT_VIEW_VALUES,
   addCalendarDays,
@@ -80,14 +84,16 @@ export function AppointmentCapabilityManager({
   const [endTime, setEndTime] = useState("17:00");
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [pendingTransition, setPendingTransition] = useState(null);
+  const lifecycle = applicationLifecycle(application);
+  const applicationStatus = effectiveApplicationStatus(application);
   const runtimePrerequisitesReady =
-    (application.publishedVersion ?? 0) > 0 &&
-    application.status === "ACTIVE" &&
+    Number(lifecycle.publishedVersion ?? 0) > 0 &&
+    applicationStatus === "ACTIVE" &&
     installation.status === "ACTIVE";
   const runtimeRequestKey = [
     applicationId,
-    application.publishedVersion ?? 0,
-    application.status,
+    lifecycle.publishedVersion ?? 0,
+    applicationStatus,
     installation.id,
     installation.version,
     installation.status,

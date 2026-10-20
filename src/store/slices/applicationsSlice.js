@@ -1,5 +1,11 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { applicationsApi } from "@/services/api";
+import {
+  APPLICATION_ACTIONS,
+  hasApplicationAction,
+  isCurrentScopedRequest,
+} from "@/features/applicationLifecycle/applicationLifecyclePolicy";
+import { applyUpdatedApplication } from "./applicationsStatePolicy";
 
 function context(getState) {
   const state = getState();
@@ -47,14 +53,15 @@ export const fetchApplication = createAsyncThunk(
   async (applicationId, { getState, rejectWithValue, signal }) => {
     try {
       const { language, token } = context(getState);
-      const [application, domains] = await Promise.all([
-        applicationsApi.get(language, token, applicationId, signal),
-        applicationsApi.domains(language, token, applicationId, signal),
-      ]);
+      const application = await applicationsApi.get(
+        language,
+        token,
+        applicationId,
+        signal,
+      );
       return {
         application: application.data.application,
         membershipRole: application.data.membershipRole ?? null,
-        domains: domains.data.domains,
       };
     } catch (error) {
       return rejected(error, rejectWithValue);
@@ -64,23 +71,73 @@ export const fetchApplication = createAsyncThunk(
 
 export const fetchApplicationBySlug = createAsyncThunk(
   "applications/fetchOneBySlug",
-  async (slug, { getState, rejectWithValue }) => {
+  async (slug, { getState, rejectWithValue, signal }) => {
     try {
       const { language, token } = context(getState);
       const application = await applicationsApi.getBySlug(
         language,
         token,
         slug,
-      );
-      const domains = await applicationsApi.domains(
-        language,
-        token,
-        application.data.application.id,
+        signal,
       );
       return {
         application: application.data.application,
         membershipRole: application.data.membershipRole ?? null,
-        domains: domains.data.domains,
+      };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+
+export const refreshCurrentApplication = createAsyncThunk(
+  "applications/refreshCurrent",
+  async (applicationId, { getState, rejectWithValue, signal }) => {
+    try {
+      const { language, token } = context(getState);
+      const response = await applicationsApi.get(
+        language,
+        token,
+        applicationId,
+        signal,
+      );
+      return {
+        application: response.data.application,
+        membershipRole: response.data.membershipRole ?? null,
+      };
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+
+export const fetchApplicationDomains = createAsyncThunk(
+  "applications/fetchDomains",
+  async (applicationId, { getState, rejectWithValue, signal }) => {
+    try {
+      const state = getState();
+      const application =
+        state.applications.current?.id === applicationId
+          ? state.applications.current
+          : null;
+      if (
+        !hasApplicationAction(
+          application,
+          APPLICATION_ACTIONS.MANAGE_DOMAINS,
+        )
+      )
+        return { applicationId, domains: [], skipped: true };
+      const { language, token } = context(getState);
+      const response = await applicationsApi.domains(
+        language,
+        token,
+        applicationId,
+        signal,
+      );
+      return {
+        applicationId,
+        domains: response.data.domains ?? [],
+        skipped: false,
       };
     } catch (error) {
       return rejected(error, rejectWithValue);
@@ -101,12 +158,30 @@ export const updateApplication = createAsyncThunk(
   },
 );
 
-export const deleteApplication = createAsyncThunk(
-  "applications/delete",
-  async (applicationId, { getState, rejectWithValue }) => {
+export const changeApplicationLifecycle = createAsyncThunk(
+  "applications/changeLifecycle",
+  async ({ applicationId, status, version }, { getState, rejectWithValue }) => {
     try {
       const { language, token } = context(getState);
-      await applicationsApi.remove(language, token, applicationId);
+      const response = await applicationsApi.changeLifecycle(
+        language,
+        token,
+        applicationId,
+        { status, version },
+      );
+      return response.data.application;
+    } catch (error) {
+      return rejected(error, rejectWithValue);
+    }
+  },
+);
+
+export const deleteApplication = createAsyncThunk(
+  "applications/delete",
+  async ({ applicationId, version }, { getState, rejectWithValue }) => {
+    try {
+      const { language, token } = context(getState);
+      await applicationsApi.remove(language, token, applicationId, { version });
       return applicationId;
     } catch (error) {
       return rejected(error, rejectWithValue);
@@ -128,6 +203,10 @@ const initialState = {
   status: "idle",
   mutationStatus: "idle",
   error: null,
+  listRequestId: null,
+  currentRequestId: null,
+  domainsRequestId: null,
+  currentRefreshRequestId: null,
 };
 
 const applicationsSlice = createSlice({
@@ -138,6 +217,11 @@ const applicationsSlice = createSlice({
     builder
       .addCase(fetchApplications.pending, (state, action) => {
         loading(state);
+        state.listRequestId = action.meta.requestId;
+        state.items = state.items.map((application) => ({
+          ...application,
+          allowedActions: [],
+        }));
         if (state.workspaceId !== action.meta.arg) {
           state.workspaceId = action.meta.arg;
           state.workspace = null;
@@ -147,7 +231,16 @@ const applicationsSlice = createSlice({
         }
       })
       .addCase(fetchApplications.fulfilled, (state, action) => {
-        if (state.workspaceId !== action.payload.workspaceId) return;
+        if (
+          !isCurrentScopedRequest(
+            state.listRequestId,
+            action.meta.requestId,
+            state.workspaceId,
+            action.payload.workspaceId,
+          )
+        )
+          return;
+        state.listRequestId = null;
         state.status = "succeeded";
         state.workspaceId = action.payload.workspaceId;
         state.workspace = action.payload.workspace;
@@ -159,6 +252,44 @@ const applicationsSlice = createSlice({
       .addCase(fetchApplication.fulfilled, applicationFulfilled)
       .addCase(fetchApplicationBySlug.pending, applicationPending)
       .addCase(fetchApplicationBySlug.fulfilled, applicationFulfilled)
+      .addCase(refreshCurrentApplication.pending, (state, action) => {
+        if (state.currentApplicationId !== action.meta.arg) return;
+        state.currentRefreshRequestId = action.meta.requestId;
+        if (state.current)
+          state.current = { ...state.current, allowedActions: [] };
+        state.domains = [];
+      })
+      .addCase(refreshCurrentApplication.fulfilled, (state, action) => {
+        if (
+          state.currentApplicationId !== action.payload.application.id ||
+          state.currentRefreshRequestId !== action.meta.requestId
+        )
+          return;
+        state.currentRefreshRequestId = null;
+        state.current = action.payload.application;
+        state.currentMembershipRole = action.payload.membershipRole;
+        if (
+          !hasApplicationAction(
+            action.payload.application,
+            APPLICATION_ACTIONS.MANAGE_DOMAINS,
+          )
+        )
+          state.domains = [];
+      })
+      .addCase(fetchApplicationDomains.pending, (state, action) => {
+        if (state.currentApplicationId !== action.meta.arg) return;
+        state.domainsRequestId = action.meta.requestId;
+        state.domains = [];
+      })
+      .addCase(fetchApplicationDomains.fulfilled, (state, action) => {
+        if (
+          state.currentApplicationId !== action.payload.applicationId ||
+          state.domainsRequestId !== action.meta.requestId
+        )
+          return;
+        state.domainsRequestId = null;
+        state.domains = action.payload.domains;
+      })
       .addCase(createApplication.pending, mutating)
       .addCase(createApplication.fulfilled, (state, action) => {
         state.mutationStatus = "succeeded";
@@ -172,8 +303,12 @@ const applicationsSlice = createSlice({
       })
       .addCase(updateApplication.pending, mutating)
       .addCase(updateApplication.fulfilled, (state, action) => {
+        applyUpdatedApplication(state, action.payload);
+      })
+      .addCase(changeApplicationLifecycle.pending, mutating)
+      .addCase(changeApplicationLifecycle.fulfilled, (state, action) => {
         state.mutationStatus = "succeeded";
-        state.current = action.payload;
+        if (state.current?.id === action.payload.id) state.current = action.payload;
         const index = state.items.findIndex((item) => item.id === action.payload.id);
         if (index >= 0) state.items[index] = action.payload;
       })
@@ -198,15 +333,40 @@ const applicationsSlice = createSlice({
           if (action.meta?.aborted) return;
           if (
             action.type === fetchApplications.rejected.type &&
-            state.workspaceId !== action.meta.arg
+            (state.workspaceId !== action.meta.arg ||
+              state.listRequestId !== action.meta.requestId)
           )
             return;
           if (
             (action.type === fetchApplication.rejected.type ||
               action.type === fetchApplicationBySlug.rejected.type) &&
-            state.currentApplicationRef !== action.meta.arg
+            (state.currentApplicationRef !== action.meta.arg ||
+              state.currentRequestId !== action.meta.requestId)
           )
             return;
+          if (
+            action.type === fetchApplicationDomains.rejected.type &&
+            (state.currentApplicationId !== action.meta.arg ||
+              state.domainsRequestId !== action.meta.requestId)
+          )
+            return;
+          if (
+            action.type === refreshCurrentApplication.rejected.type &&
+            (state.currentApplicationId !== action.meta.arg ||
+              state.currentRefreshRequestId !== action.meta.requestId)
+          )
+            return;
+          if (action.type === fetchApplications.rejected.type)
+            state.listRequestId = null;
+          if (
+            action.type === fetchApplication.rejected.type ||
+            action.type === fetchApplicationBySlug.rejected.type
+          )
+            state.currentRequestId = null;
+          if (action.type === fetchApplicationDomains.rejected.type)
+            state.domainsRequestId = null;
+          if (action.type === refreshCurrentApplication.rejected.type)
+            state.currentRefreshRequestId = null;
           state.status = state.status === "loading" ? "failed" : state.status;
           state.mutationStatus = state.mutationStatus === "loading" ? "failed" : state.mutationStatus;
           state.error = action.payload;
@@ -223,6 +383,7 @@ function loading(state) {
 function applicationPending(state, action) {
   loading(state);
   state.currentApplicationRef = action.meta.arg;
+  state.currentRequestId = action.meta.requestId;
   // Never keep authorisation from an older/failed application-detail read.
   // The controls stay fail-closed until this exact request succeeds.
   state.currentMembershipRole = null;
@@ -237,12 +398,32 @@ function applicationPending(state, action) {
 }
 
 function applicationFulfilled(state, action) {
-  if (state.currentApplicationRef !== action.meta.arg) return;
+  if (
+    !isCurrentScopedRequest(
+      state.currentRequestId,
+      action.meta.requestId,
+      state.currentApplicationRef,
+      action.meta.arg,
+    )
+  )
+    return;
   state.status = "succeeded";
+  state.currentRequestId = null;
+  const applicationChanged =
+    state.currentApplicationId !== action.payload.application.id;
   state.current = action.payload.application;
   state.currentApplicationId = action.payload.application.id;
   state.currentMembershipRole = action.payload.membershipRole;
-  state.domains = action.payload.domains;
+  if (
+    applicationChanged ||
+    !hasApplicationAction(
+      action.payload.application,
+      APPLICATION_ACTIONS.MANAGE_DOMAINS,
+    )
+  ) {
+    state.domains = [];
+    state.domainsRequestId = null;
+  }
 }
 
 function mutating(state) {

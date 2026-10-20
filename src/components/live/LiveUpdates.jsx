@@ -115,7 +115,10 @@ export function LiveUpdates({ area }) {
       pending.workspaces ||=
         type.startsWith("platform.workspace.") ||
         type.startsWith("workspace.");
-      pending.applications ||= type.startsWith("builder.application.");
+      pending.applications ||=
+        type.startsWith("builder.application.") ||
+        type.startsWith("application.lifecycle.") ||
+        type.startsWith("platform.application.");
       pending.notifications ||=
         type.startsWith("platform.notification.") ||
         type.startsWith("application.notification.");

@@ -47,8 +47,8 @@ export const platformBillingApi = {
       token,
       body,
     }),
-  activateDomain: (language, token, id, body) =>
-    http(`/${language}/platform/domains/${id}/activate`, {
+  reactivateDomain: (language, token, id, body) =>
+    http(`/${language}/platform/domains/${id}/reactivate`, {
       method: "POST",
       token,
       body,
